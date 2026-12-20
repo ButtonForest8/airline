@@ -179,6 +179,7 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
         val cost = newContract.contractCost * -1
         AirlineSource.adjustAirlineBalance(airlineId, cost)
         AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.OIL_CONTRACT, cost))
+        AirlineSource.saveTransaction(AirlineTransaction(airlineId, TransactionType.FUEL_HEDGE_COST, cost))
         Ok(Json.toJson(OilContractWithDetails(newContract, duration, 0, None)))
     }
   }
@@ -197,6 +198,7 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
               val penalty = contract.contractTerminationPenalty(currentCycle) * -1
               AirlineSource.adjustAirlineBalance(airlineId, penalty)
               AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.OIL_CONTRACT, penalty))
+              AirlineSource.saveTransaction(AirlineTransaction(airlineId, TransactionType.FUEL_HEDGE_COST, penalty))
               Ok(Json.obj("id" -> contract.id))
           }
         } else {

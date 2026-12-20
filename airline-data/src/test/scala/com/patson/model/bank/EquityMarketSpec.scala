@@ -84,6 +84,16 @@ class EquityMarketSpec extends FunSuite {
     assert(highRateValue.wacc > lowRateValue.wacc)
   }
 
+  test("pre-operational airline has no artificial minimum enterprise or equity value") {
+    val noAssetsOrCash = EquityMarket.calculateDcfValuation(EquityValuation(0L, 0L, 0L, 0L))
+    val debtOnly = EquityMarket.calculateDcfValuation(EquityValuation(0L, 0L, 500_000L, 0L))
+
+    assert(noAssetsOrCash.enterpriseValue == BigDecimal(0))
+    assert(noAssetsOrCash.equityValue == BigDecimal(0))
+    assert(debtOnly.enterpriseValue == BigDecimal(500_000L))
+    assert(debtOnly.equityValue == BigDecimal(0))
+  }
+
   test("ticker validation accepts one to five letters and normalizes case") {
     assert(EquityMarket.validateTicker("air") == Right("AIR"))
     assert(EquityMarket.validateTicker("A").isRight)

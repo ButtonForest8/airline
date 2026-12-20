@@ -3,7 +3,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title>Airline Club</title>
+    <title>Free Market Airlines</title>
 <!--   	<meta name="google-signin-client_id" content="526466847284-mmk6qg2bc4su9ihgqippccaha28edn81.apps.googleusercontent.com"> -->
     <meta name="description" content="A free and open source Airline Management Simulation Game. Realistic simulation of air travel demand between 4k+ airports with virtual passengers making unique travel choices. ">
     <meta name="keywords" content="Airline Simulation Game,Airline Strategy Game,Airline Management Game,Free Online Game,Open Source">
@@ -33,6 +33,9 @@
 	  <link rel="stylesheet" type="text/css" href='@routes.Assets.versioned("javascripts/splitting/splitting-cells.css")'>
 	  <link rel="stylesheet" type="text/css" href='/assets/stylesheets/classic.css' id="uiTheme">
 	  <link rel="stylesheet" type="text/css" href='@routes.Assets.versioned("stylesheets/mobile.css")'> <!-- this has to be last so it overrides the CSS if mobile-->
+	  @if(!configuration.getOptional[String]("google.mapKey").exists(key => key.trim.nonEmpty && key.trim != "your key")) {
+	    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@@1.9.4/dist/leaflet.css">
+	  }
 
 
     
@@ -250,6 +253,7 @@
 			</div>
 		</div>
   		<div style="display: flex; align-items: center; flex-wrap: wrap;">
+			<span class="gameBrand desktopOnly">Free Market Airlines</span>
 			<span  style="padding: 0 4px;"><img class="clickable" src='@routes.Assets.versioned("images/icons/24px/equalizer.png")' onclick="toggleSettings()" title="Settings"></span>
 			<div style="display: none; display: flex; align-items: center;" id="loginDiv" class="topBarItem">
 				<input type="text" id="loginUserName" placeholder="username" tabindex=1/>
@@ -282,13 +286,7 @@
 <!--			</div>-->
 			<div class="topBarItem no-highlight" id="discordDiv">
 				<a href="https://discord.gg/NHqamFp8hr"  target="_blank">
-					<img src='@routes.Assets.versioned("images/buttons/Discord-Logo-Color.png")' style="max-height: 30px; vertical-align: middle;" title="Official Discord">
-				</a>
-			</div>
-			<div class="topBarItem" id="patreonDiv">
-				<a href="https://www.patreon.com/bePatron?u=13283790"  target="_blank">
-					<img class="desktopOnly" src='@routes.Assets.versioned("images/buttons/become_a_patron_button.png")' style="max-height: 30px; vertical-align: middle;" title="Become a Patreon to support this project!">
-					<img class="mobileOnly" src='@routes.Assets.versioned("images/buttons/patreon_mark_coral.jpg")' style="max-height: 30px; vertical-align: middle;" title="Become a Patreon to support this project!">
+					<img src='@routes.Assets.versioned("images/buttons/Discord-Logo-Color.png")' style="max-height: 30px; vertical-align: middle;" title="Airline Club upstream Discord" aria-label="Airline Club upstream Discord">
 				</a>
 			</div>
 
@@ -2003,17 +2001,29 @@
 			<!-- 					left column -->
 								<div style="height: 100%; float: left; padding-right: 10px; box-sizing: border-box;" class="verticalGroup">
 									<div class="table data section" style="width: 100%;">
-										<h4>Total Income</h4>
+										<h4>Income Statement</h4>
 										<div class="table-row">
-											<div class="cell">Total Revenue:</div>
+											<div class="cell">Operating Revenue:</div>
 											<div id="totalRevenue" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell">Total Expense:</div>
+											<div class="cell">Operating Expenses:</div>
 											<div id="totalExpense" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell">Total Profit:</div>
+											<div class="cell">Operating Profit:</div>
+											<div id="operatingProfit" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row">
+											<div class="cell">Capital Gains/(Losses):</div>
+											<div id="capitalGainLoss" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row">
+											<div class="cell">Interest Expense:</div>
+											<div id="interestExpense" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row">
+											<div class="cell">Profit Before Tax:</div>
 											<div id="totalProfit" class="cell" style="text-align: right;"></div>
 										</div>
 									</div>
@@ -2076,7 +2086,7 @@
 			<!-- 					right column -->
 								<div style="height: 100%; float: right; padding-right: 20px; box-sizing: border-box;" class="verticalGroup">
 									<div class="table data section" style="width: 100%;">
-										<h4>Transactions</h4>
+										<h4>Non-operating &amp; Setup Items</h4>
 										<div class="table-row">
 											<div class="cell">
                                                 Capital Gain/Loss:
@@ -2084,30 +2094,18 @@
                                             </div>
 											<div id="transactionsCapitalGain" class="cell" style="text-align: right;"></div>
 										</div>
-	<!-- 				 	  				<div class="table-row"> -->
-	<!-- 				 	  					<div class="cell">Setup New Flight Route:</div> -->
-	<!-- 				 	  					<div id="transactionsCreateLink" class="cell" style="text-align: right;"></div> -->
-	<!-- 				 	  				</div> -->
 										<div class="table-row">
-											<div class="divider cell"></div>
-											<div class="divider cell"></div>
+											<div class="cell">Route Setup &amp; Lobbying Expense:</div>
+											<div id="transactionsCreateLink" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell">Transactions Revenue:</div>
-											<div id="transactionsRevenue" class="cell" style="text-align: right;"></div>
-										</div>
-										<div class="table-row">
-											<div class="cell">Transactions Expense:</div>
-											<div id="transactionsExpense" class="cell" style="text-align: right;"></div>
-										</div>
-										<div class="table-row">
-											<div class="cell">Transactions Profit:</div>
-											<div id="transactionsProfit" class="cell" style="text-align: right;"></div>
+											<div class="cell">Fuel Hedge Costs:</div>
+											<div id="transactionsFuelHedgeCost" class="cell" style="text-align: right;"></div>
 										</div>
 									</div>
 
 									<div class="table data section" style="width: 100%;">
-										<h4>Other Income</h4>
+										<h4>Other Income Details</h4>
 										<div class="table-row">
 											<div class="cell">Debt Interest:</div>
 											<div id="othersLoanInterest" class="cell" style="text-align: right;"></div>
@@ -2184,19 +2182,61 @@
 								<div style="height: 100%; width: 100%;">
 									<div style="float: left; padding-right: 10px; box-sizing: border-box;" class="verticalGroup">
 										<div class="table data section" style="width: 100%;">
-                                            <h4>Total Cash Flow</h4>
+                                            <h4>Cash Flow Summary</h4>
 											<div class="table-row">
-												<div class="cell">Total Cash Flow:</div>
+												<div class="cell">Operating Activities:</div>
+												<div class="operation cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Investing Activities:</div>
+												<div class="investingCashFlow cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Financing Activities:</div>
+												<div class="financingCashFlow cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Net Change in Cash:</div>
 												<div class="totalCashFlow cell" style="text-align: right;"></div>
+											</div>
+										</div>
+										<div class="table data section" id="cashFlowBridge" style="width: 100%;">
+											<h4>EBIT to Free Cash Flow</h4>
+											<div class="table-row">
+												<div class="cell">EBIT:</div>
+												<div class="ebit cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Add: Depreciation &amp; Amortization:</div>
+												<div class="depreciationAddback cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Other Operating Cash Adjustments:</div>
+												<div class="otherOperatingAdjustments cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Operating Cash Flow:</div>
+												<div class="bridgeOperatingCashFlow cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Investing Cash Flow:</div>
+												<div class="bridgeInvestingCashFlow cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Free Cash Flow:</div>
+												<div class="freeCashFlow cell" style="text-align: right;"></div>
+											</div>
+											<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">
+												Taxes and working-capital movements are not modeled. Free cash flow follows the game's operating plus investing cash-flow definition.
 											</div>
 										</div>
 									</div>
 									<div style="float: left; padding-right: 20px; box-sizing: border-box;" class="verticalGroup">
 										<div class="table data section" style="width: 100%;">
-                                            <h4>Cash Flow Details</h4>
+                                            <h4>Cash Flow Components</h4>
 											<div class="table-row">
-												<div class="cell">Operation Cash Flow:</div>
-												<div class="operation cell" style="text-align: right;"></div>
+												<div class="cell">Net Debt Cash Flow:</div>
+												<div class="debtFinancingCashFlow cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
 												<div class="cell">Debt Interest:</div>
@@ -2233,6 +2273,10 @@
 											<div class="table-row">
 												<div class="cell">Airport Asset Transactions:</div>
 												<div class="assetTransactions cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Loan Proceeds:</div>
+												<div class="loanFinancing cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
 												<div class="cell">Net Bond Proceeds:</div>
@@ -5761,8 +5805,13 @@
 
     <script src="@routes.Assets.versioned("javascripts/chat-popup.js")"></script>
 
-    <script src='https://maps.googleapis.com/maps/api/js?v=3.43&key=@configuration.get[String]("google.mapKey")&libraries=geometry,drawing&callback=initMap'>
-	</script>
+	@if(configuration.getOptional[String]("google.mapKey").exists(key => key.trim.nonEmpty && key.trim != "your key")) {
+      <script src='https://maps.googleapis.com/maps/api/js?v=3.43&key=@configuration.get[String]("google.mapKey")&libraries=geometry,drawing&callback=initMap'></script>
+	} else {
+	  <script src="https://cdn.jsdelivr.net/npm/leaflet@@1.9.4/dist/leaflet.js"></script>
+	  <script src='@routes.Assets.versioned("javascripts/openstreetmap.js")'></script>
+	  <script>initMap();</script>
+	}
 <!-- 	<script src="https://apis.google.com/js/platform.js"></script> -->
   <script src='/assets/firework/fscreen.js'></script>
   <script src='/assets/firework/stage.js'></script>

@@ -169,7 +169,7 @@ class AccountApplication @Inject()(cc: ControllerComponents) extends AbstractCon
           val users = UserSource.loadUsersByCriteria(List(("email", userInput.email)))
           if (users.size > 0) {
             println("Sending email for forgot ID " + users)
-            EmailUtil.sendEmail(userInput.email, fromEmail, "Forgot User Name from airline-club.com", getForgotIdMessage(users))
+            EmailUtil.sendEmail(userInput.email, fromEmail, "Forgot User Name from Free Market Airlines", getForgotIdMessage(users))
           } else {
             println("Sending email for forgot ID but email " + userInput.email + " has no account!")
           }
@@ -196,7 +196,7 @@ class AccountApplication @Inject()(cc: ControllerComponents) extends AbstractCon
             }
 
             val baseUrl = s"$scheme$host/password-reset"
-            EmailUtil.sendEmail(user.email, fromEmail, "Reset password for airline-club.com", getResetPasswordMessage(user, baseUrl))
+            EmailUtil.sendEmail(user.email, fromEmail, "Reset password for Free Market Airlines", getResetPasswordMessage(user, baseUrl))
           } else {
             println("Want to reset password for " + user.userName + " but email does not match!")
           }

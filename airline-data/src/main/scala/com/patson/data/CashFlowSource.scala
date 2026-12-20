@@ -18,7 +18,7 @@ object CashFlowSource {
   def saveCashFlows(cashFlows: List[AirlineCashFlow]) = {
      //open the hsqldb
     val connection = Meta.getConnection()
-    val cashFlowPreparedStatement = connection.prepareStatement("REPLACE INTO " + CASH_FLOW_TABLE + "(airline, cash_flow, operation, loan_interest, loan_principle, base_construction, buy_airplane, sell_airplane, create_link, facility_construction, oil_contract, asset_transactions, bond_financing, equity_financing, period, cycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    val cashFlowPreparedStatement = connection.prepareStatement("REPLACE INTO " + CASH_FLOW_TABLE + "(airline, cash_flow, operation, loan_interest, loan_principle, base_construction, buy_airplane, sell_airplane, create_link, facility_construction, oil_contract, asset_transactions, bond_financing, equity_financing, loan_financing, period, cycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     
     try {
       connection.setAutoCommit(false)
@@ -38,8 +38,9 @@ object CashFlowSource {
           cashFlowPreparedStatement.setLong(12, cashFlow.assetTransactions)
           cashFlowPreparedStatement.setLong(13, cashFlow.bondFinancing)
           cashFlowPreparedStatement.setLong(14, cashFlow.equityFinancing)
-          cashFlowPreparedStatement.setInt(15, period.id)
-          cashFlowPreparedStatement.setInt(16, cashFlow.cycle)
+          cashFlowPreparedStatement.setLong(15, cashFlow.loanFinancing)
+          cashFlowPreparedStatement.setInt(16, period.id)
+          cashFlowPreparedStatement.setInt(17, cashFlow.cycle)
           cashFlowPreparedStatement.addBatch()
       }
       
@@ -120,11 +121,29 @@ object CashFlowSource {
           val assetTransactions = resultSet.getLong("i.asset_transactions")
           val bondFinancing = resultSet.getLong("i.bond_financing")
           val equityFinancing = resultSet.getLong("i.equity_financing")
+          val loanFinancing = resultSet.getLong("i.loan_financing")
           val period = Period(resultSet.getInt("i.period"))
           val cycle = resultSet.getInt("i.cycle")
            
-            //case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Long = 0, loanInterest : Long = 0, loanPrinciple : Long = 0, baseConstruction : Long = 0, buyAirplane : Long = 0, sellAirplane : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0) {
-          cashFlows += AirlineCashFlow(airlineId, cashFlow, operation, loanInterest, loanPrincipal, baseConstruction, buyAirplane, sellAirplane, createLink, facilityConstruction, oilContract, assetTransactions, period, cycle, bondFinancing, equityFinancing)
+          cashFlows += AirlineCashFlow(
+            airlineId,
+            cashFlow,
+            operation,
+            loanInterest,
+            loanPrincipal,
+            baseConstruction,
+            buyAirplane,
+            sellAirplane,
+            createLink,
+            facilityConstruction,
+            oilContract,
+            assetTransactions,
+            period,
+            cycle,
+            bondFinancing,
+            equityFinancing,
+            loanFinancing
+          )
       }
        
        cashFlows.toList

@@ -422,6 +422,7 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
               val cost = Computation.getLinkCreationCost(incomingLink.from, incomingLink.to)
               AirlineSource.adjustAirlineBalance(request.user.id, cost * -1)
               AirlineSource.saveCashFlowItem(AirlineCashFlowItem(request.user.id, CashFlowType.CREATE_LINK, cost * -1))
+              AirlineSource.saveTransaction(AirlineTransaction(request.user.id, TransactionType.CREATE_LINK, cost * -1))
 
               val toAirport = incomingLink.to
               link
@@ -452,6 +453,7 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
       if (lobbyingCost > 0) {
         AirlineSource.adjustAirlineBalance(airline.id, -lobbyingCost)
         AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airline.id, CashFlowType.LOBBYING_APPLICATION, -lobbyingCost))
+        AirlineSource.saveTransaction(AirlineTransaction(airline.id, TransactionType.CREATE_LINK, -lobbyingCost))
         result = result + ("lobbyingCost" -> JsNumber(lobbyingCost))
       }
 

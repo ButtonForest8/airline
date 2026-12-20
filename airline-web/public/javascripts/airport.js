@@ -674,6 +674,11 @@ function getAirports() {
 }
 
 function addMarkers(airports) {
+    if (openStreetMapMode) {
+        addOpenStreetMapAirportMarkers(airports)
+        return
+    }
+
     var infoWindow = new google.maps.InfoWindow({
 		maxWidth : 250
 	})
@@ -806,6 +811,12 @@ function planToAirportFromInfoWindow() {
 }
 
 function removeMarkers() {
+    if (openStreetMapMode) {
+        clearOpenStreetMapAirportMarkers()
+        markers = {}
+        return
+    }
+
 	$.each(markers, function(key, marker) {
 		marker.setMap(null)
 	});
@@ -1147,6 +1158,11 @@ function addContestedMarker(airportMarker) {
 
 
 function updateAirportBaseMarkers(newBaseAirports, relatedFlightPaths) {
+    if (openStreetMapMode) {
+        updateOpenStreetMapAirlineMarkers(newBaseAirports)
+        return
+    }
+
     //reset baseMarkers
     $.each(baseMarkers, function(index, marker) {
         marker.setIcon(marker.originalIcon)

@@ -96,7 +96,6 @@ object EquityMarket {
   val SEASONED_FEE_RATE = BigDecimal("0.025")
   val BUYBACK_PREMIUM = BigDecimal("0.05")
   val MINIMUM_SHARE_PRICE = BigDecimal("0.01")
-  val MINIMUM_EQUITY_VALUE = BigDecimal(1_000_000L)
   val MINIMUM_CASH_RESERVE = 500_000L
   val DEFAULT_DEBT_SPREAD = BigDecimal("0.025")
   val EQUITY_RISK_PREMIUM = BigDecimal("0.06")
@@ -119,9 +118,9 @@ object EquityMarket {
       .max(BigDecimal("0.06"))
       .min(BigDecimal("0.35"))
     val assetValue = BigDecimal(Math.max(0L, valuation.cash)) + BigDecimal(Math.max(0L, valuation.assets))
-    val minimumEnterpriseValue = BigDecimal(Math.max(0L, valuation.debt)) + MINIMUM_EQUITY_VALUE
+    val minimumEnterpriseValue = BigDecimal(Math.max(0L, valuation.debt))
     val annualFreeCashFlow = BigDecimal(Math.max(0L, valuation.annualFreeCashFlow))
-    var equityEstimate = BigDecimal(valuation.bookEquity).max(MINIMUM_EQUITY_VALUE)
+    var equityEstimate = BigDecimal(valuation.bookEquity).max(BigDecimal(0))
     var currentWacc = costOfEquity
     var enterpriseValue = minimumEnterpriseValue.max(assetValue)
 
@@ -139,7 +138,7 @@ object EquityMarket {
         else annualFreeCashFlow * (BigDecimal(1) + LONG_RUN_GROWTH_RATE) /
           (currentWacc - LONG_RUN_GROWTH_RATE)
       enterpriseValue = dcfEnterpriseValue.max(assetValue).max(minimumEnterpriseValue)
-      equityEstimate = (enterpriseValue - BigDecimal(Math.max(0L, valuation.debt))).max(MINIMUM_EQUITY_VALUE)
+      equityEstimate = (enterpriseValue - BigDecimal(Math.max(0L, valuation.debt))).max(BigDecimal(0))
     }
 
     DcfValuation(

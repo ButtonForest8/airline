@@ -424,6 +424,9 @@ function updateIncomeSheet(airlineIncome) {
 		$("#totalProfit").text('$' + commaSeparateNumber(airlineIncome.totalProfit))
         $("#totalRevenue").text('$' + commaSeparateNumber(airlineIncome.totalRevenue))
         $("#totalExpense").text('$' + commaSeparateNumber(airlineIncome.totalExpense))
+		$("#operatingProfit").text('$' + commaSeparateNumber(airlineIncome.operatingProfit))
+		$("#capitalGainLoss").text('$' + commaSeparateNumber(airlineIncome.capitalGainLoss))
+		$("#interestExpense").text('$' + commaSeparateNumber(-airlineIncome.interestExpense))
         $("#linksProfit").text('$' + commaSeparateNumber(airlineIncome.linksProfit))
         $("#linksRevenue").text('$' + commaSeparateNumber(airlineIncome.linksRevenue))
         $("#linksExpense").text('$' + commaSeparateNumber(airlineIncome.linksExpense))
@@ -440,7 +443,8 @@ function updateIncomeSheet(airlineIncome) {
         $("#transactionsRevenue").text('$' + commaSeparateNumber(airlineIncome.transactionsRevenue))
         $("#transactionsExpense").text('$' + commaSeparateNumber(airlineIncome.transactionsExpense))
         $("#transactionsCapitalGain").text('$' + commaSeparateNumber(airlineIncome.transactionsCapitalGain))
-        //$("#transactionsCreateLink").text('$' + commaSeparateNumber(airlineIncome.transactionsCreateLink))
+        $("#transactionsCreateLink").text('$' + commaSeparateNumber(airlineIncome.transactionsCreateLink))
+        $("#transactionsFuelHedgeCost").text('$' + commaSeparateNumber(airlineIncome.transactionsFuelHedgeCost))
         $("#othersProfit").text('$' + commaSeparateNumber(airlineIncome.othersProfit))
         $("#othersRevenue").text('$' + commaSeparateNumber(airlineIncome.othersRevenue))
         $("#othersExpense").text('$' + commaSeparateNumber(airlineIncome.othersExpense))
@@ -487,7 +491,10 @@ function updateCashFlowSheet(airlineCashFlow) {
 		
 		$("#officeCycleText").text(cycleText)
 		$("#cashFlowSheet .totalCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.totalCashFlow))
-        $("#cashFlowSheet .operation").text('$' + commaSeparateNumber(airlineCashFlow.operation))
+        $("#cashFlowSheet .operation").text('$' + commaSeparateNumber(airlineCashFlow.operatingCashFlow))
+        $("#cashFlowSheet .investingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.investingCashFlow))
+        $("#cashFlowSheet .financingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.financingCashFlow))
+        $("#cashFlowSheet .debtFinancingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.debtFinancingCashFlow))
         $("#cashFlowSheet .loanInterest").text('$' + commaSeparateNumber(airlineCashFlow.loanInterest))
         $("#cashFlowSheet .loanPrincipal").text('$' + commaSeparateNumber(airlineCashFlow.loanPrincipal))
         $("#cashFlowSheet .baseConstruction").text('$' + commaSeparateNumber(airlineCashFlow.baseConstruction))
@@ -499,7 +506,32 @@ function updateCashFlowSheet(airlineCashFlow) {
         $("#cashFlowSheet .assetTransactions").text('$' + commaSeparateNumber(airlineCashFlow.assetTransactions))
         $("#cashFlowSheet .bondFinancing").text('$' + commaSeparateNumber(airlineCashFlow.bondFinancing))
         $("#cashFlowSheet .equityFinancing").text('$' + commaSeparateNumber(airlineCashFlow.equityFinancing))
+        $("#cashFlowSheet .loanFinancing").text('$' + commaSeparateNumber(airlineCashFlow.loanFinancing))
+        updateCashFlowBridge(airlineCashFlow)
 	}
+}
+
+function updateCashFlowBridge(airlineCashFlow) {
+	var incomeHistory = loadedIncomes[airlineCashFlow.period] || []
+	var matchingIncome = $.grep(incomeHistory, function (airlineIncome) {
+		return airlineIncome.cycle === airlineCashFlow.cycle
+	})[0]
+	var bridge = $("#cashFlowBridge")
+	if (!matchingIncome) {
+		bridge.find(".ebit, .depreciationAddback, .otherOperatingAdjustments, .bridgeOperatingCashFlow, .bridgeInvestingCashFlow, .freeCashFlow").text("-")
+		return
+	}
+
+	var depreciationAddback = -(Number(matchingIncome.linksDepreciation || 0) + Number(matchingIncome.othersDepreciation || 0))
+	var otherOperatingAdjustments = airlineCashFlow.operatingCashFlow - matchingIncome.operatingProfit - depreciationAddback
+	var freeCashFlow = airlineCashFlow.operatingCashFlow + airlineCashFlow.investingCashFlow
+
+	bridge.find(".ebit").text('$' + commaSeparateNumber(matchingIncome.operatingProfit))
+	bridge.find(".depreciationAddback").text('$' + commaSeparateNumber(depreciationAddback))
+	bridge.find(".otherOperatingAdjustments").text('$' + commaSeparateNumber(otherOperatingAdjustments))
+	bridge.find(".bridgeOperatingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.operatingCashFlow))
+	bridge.find(".bridgeInvestingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.investingCashFlow))
+	bridge.find(".freeCashFlow").text('$' + commaSeparateNumber(freeCashFlow))
 }
 
 function setTargetServiceQuality(targetServiceQuality) {
@@ -1036,7 +1068,7 @@ function updateChampionedAirportsDetails() {
 
 	    	populateNavigation($('#championedAirportsList'))
 	    	
-	    	if ($(championedAirports).length == 0) {
+            if (championedInfo.airports.length == 0) {
 	    		var row = $("<div class='table-row'></div>")
 	    		row.append("<div class='cell'>-</div>")
 	    		row.append("<div class='cell'>-</div>")
@@ -1057,6 +1089,9 @@ function updateChampionedAirportsDetails() {
 function selectSheet(tab, sheet) {
     tab.siblings().removeClass("selected")
 	tab.addClass("selected")
+	sheet.siblings(".sheet").hide()
+	sheet.show()
+
     var type = tab.data('type')
     if (type === 'income') {
         updateIncomeSheet(loadedIncomes[officePeriod][officeSheetPage])
@@ -1065,9 +1100,6 @@ function selectSheet(tab, sheet) {
         updateCashFlowSheet(loadedCashFlows[officePeriod][officeSheetPage])
     	updateCashFlowChart()
     }
-
-	sheet.siblings(".sheet").hide()
-	sheet.show()
 }
 
 

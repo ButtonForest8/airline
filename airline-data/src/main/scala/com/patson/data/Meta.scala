@@ -298,6 +298,7 @@ object Meta {
     createAirplaneRenewal(connection)
     createAirplaneConfiguration(connection)
     createAlliance(connection)
+    createAllianceMissionTables(connection)
     createLounge(connection)
     createLoungeConsumption(connection)
     createShuttleService(connection)
@@ -849,6 +850,7 @@ object Meta {
       "expense LONG, " +
       "capital_gain LONG," +
       "create_link LONG," +
+      "fuel_hedge_cost LONG," +
       "period INTEGER," +
       "cycle INTEGER," +
       "PRIMARY KEY (airline, period, cycle)" +
@@ -906,6 +908,7 @@ object Meta {
       "asset_transactions BIGINT(20), " +
       "bond_financing BIGINT(20) NOT NULL DEFAULT 0, " +
       "equity_financing BIGINT(20) NOT NULL DEFAULT 0, " +
+      "loan_financing BIGINT(20) NOT NULL DEFAULT 0, " +
       "period INTEGER," +
       "cycle INTEGER," +
       "PRIMARY KEY (airline, period, cycle)" +
@@ -1660,6 +1663,14 @@ object Meta {
       statement.execute()
       statement.close()
     }
+  }
+
+  def addLoanFinancingCashFlowColumn(connection: Connection): Unit = {
+    addColumnIfMissing(connection, CASH_FLOW_TABLE, "loan_financing", "BIGINT(20) NOT NULL DEFAULT 0")
+  }
+
+  def addFuelHedgeCostIncomeColumn(connection: Connection): Unit = {
+    addColumnIfMissing(connection, TRANSACTIONS_INCOME_TABLE, "fuel_hedge_cost", "BIGINT NOT NULL DEFAULT 0")
   }
 
   def addEquityTickerColumn(connection: Connection): Unit = {
@@ -2438,127 +2449,114 @@ object Meta {
   }
 
   def createAllianceMission(connection : Connection): Unit = {
+    val tablesToDrop = List(
+      ALLIANCE_MISSION_PROPERTY_TABLE,
+      ALLIANCE_MISSION_PROPERTY_HISTORY_TABLE,
+      ALLIANCE_MISSION_REWARD_PROPERTY_TABLE,
+      ALLIANCE_MISSION_REWARD_TABLE,
+      ALLIANCE_MISSION_TABLE,
+      ALLIANCE_STATS_TABLE,
+      ALLIANCE_MISSION_STATS_TABLE
+    )
+    tablesToDrop.foreach { tableName =>
+      val statement = connection.prepareStatement("DROP TABLE IF EXISTS " + tableName)
+      try statement.execute()
+      finally statement.close()
+    }
 
-    var statement = connection.prepareStatement("DROP TABLE IF EXISTS " + ALLIANCE_MISSION_PROPERTY_TABLE)
-    statement.execute()
-    statement.close()
-    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + ALLIANCE_MISSION_PROPERTY_HISTORY_TABLE)
-    statement.execute()
-    statement.close()
+    createAllianceMissionTables(connection)
+  }
 
-    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + ALLIANCE_MISSION_REWARD_PROPERTY_TABLE)
-    statement.execute()
-    statement.close()
+  def createAllianceMissionTables(connection: Connection): Unit = {
+    val tableDefinitions = List(
+      "CREATE TABLE IF NOT EXISTS " + ALLIANCE_MISSION_TABLE + "(" +
+        "id INTEGER PRIMARY KEY AUTO_INCREMENT," +
+        "start_cycle INTEGER, " +
+        "mission_type VARCHAR(256), " +
+        "duration INTEGER," +
+        "alliance INTEGER, " +
+        "status VARCHAR(256), " +
+        "FOREIGN KEY(alliance) REFERENCES " + ALLIANCE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+        ")",
+      "CREATE TABLE IF NOT EXISTS " + ALLIANCE_MISSION_PROPERTY_TABLE + "(" +
+        "mission INTEGER, " +
+        "property VARCHAR(256), " +
+        "value BIGINT, " +
+        "PRIMARY KEY (mission, property)," +
+        "FOREIGN KEY(mission) REFERENCES " + ALLIANCE_MISSION_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+        ")",
+      "CREATE TABLE IF NOT EXISTS " + ALLIANCE_MISSION_PROPERTY_HISTORY_TABLE + "(" +
+        "mission INTEGER, " +
+        "property VARCHAR(256), " +
+        "cycle INT, " +
+        "value BIGINT, " +
+        "PRIMARY KEY (mission, property, cycle)," +
+        "FOREIGN KEY(mission) REFERENCES " + ALLIANCE_MISSION_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+        ")",
+      "CREATE TABLE IF NOT EXISTS " + ALLIANCE_MISSION_REWARD_TABLE + "(" +
+        "id INTEGER PRIMARY KEY AUTO_INCREMENT," +
+        "airline INTEGER, " +
+        "mission INTEGER, " +
+        "reward_type VARCHAR(256), " +
+        "available TINYINT(1), " +
+        "claimed TINYINT(1), " +
+        "FOREIGN KEY(mission) REFERENCES " + ALLIANCE_MISSION_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
+        "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+        ")",
+      "CREATE TABLE IF NOT EXISTS " + ALLIANCE_MISSION_REWARD_PROPERTY_TABLE + "(" +
+        "reward INTEGER, " +
+        "property VARCHAR(256), " +
+        "value BIGINT, " +
+        "PRIMARY KEY (reward, property)," +
+        "FOREIGN KEY(reward) REFERENCES " + ALLIANCE_MISSION_REWARD_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+        ")",
+      "CREATE TABLE IF NOT EXISTS " + ALLIANCE_STATS_TABLE + "(" +
+        "alliance INTEGER, " +
+        "cycle INTEGER, " +
+        "property VARCHAR(256), " +
+        "value BIGINT, " +
+        "PRIMARY KEY (alliance, cycle, property)," +
+        "FOREIGN KEY(alliance) REFERENCES " + ALLIANCE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+        ")",
+      "CREATE TABLE IF NOT EXISTS " + ALLIANCE_MISSION_STATS_TABLE + "(" +
+        "alliance INTEGER, " +
+        "cycle INTEGER, " +
+        "property VARCHAR(256), " +
+        "value BIGINT, " +
+        "PRIMARY KEY (alliance, cycle, property)," +
+        "FOREIGN KEY(alliance) REFERENCES " + ALLIANCE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+        ")"
+    )
 
-    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + ALLIANCE_MISSION_REWARD_TABLE)
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + ALLIANCE_MISSION_TABLE)
-    statement.execute()
-    statement.close()
-
-
-    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + ALLIANCE_STATS_TABLE)
-    statement.execute()
-    statement.close()
-
-
-    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + ALLIANCE_MISSION_STATS_TABLE)
-    statement.execute()
-    statement.close()
-
-
-
-
-    statement = connection.prepareStatement("CREATE TABLE " + ALLIANCE_MISSION_TABLE + "(" +
-      "id INTEGER PRIMARY KEY AUTO_INCREMENT," +
-      "start_cycle INTEGER, " +
-      "mission_type VARCHAR(256), " +
-      "duration INTEGER," +
-      "alliance INTEGER, " +
-      "status VARCHAR(256), " +
-      "FOREIGN KEY(alliance) REFERENCES " + ALLIANCE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + ALLIANCE_MISSION_PROPERTY_TABLE + "(" +
-      "mission INTEGER, " +
-      "property VARCHAR(256), " +
-      "value BIGINT, " +
-      "PRIMARY KEY (mission, property)," +
-      "FOREIGN KEY(mission) REFERENCES " + ALLIANCE_MISSION_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-
-
-    statement = connection.prepareStatement("CREATE TABLE " + ALLIANCE_MISSION_PROPERTY_HISTORY_TABLE + "(" +
-      "mission INTEGER, " +
-      "property VARCHAR(256), " +
-      "cycle INT, " +
-      "value BIGINT, " +
-      "PRIMARY KEY (mission, property, cycle)," +
-      "FOREIGN KEY(mission) REFERENCES " + ALLIANCE_MISSION_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-
-    statement = connection.prepareStatement("CREATE TABLE " + ALLIANCE_MISSION_REWARD_TABLE + "(" +
-      "id INTEGER PRIMARY KEY AUTO_INCREMENT," +
-      "airline INTEGER, " +
-      "mission INTEGER, " +
-      "reward_type VARCHAR(256), " +
-      "available TINYINT(1), " +
-      "claimed TINYINT(1), " +
-      "FOREIGN KEY(mission) REFERENCES " + ALLIANCE_MISSION_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + ALLIANCE_MISSION_REWARD_PROPERTY_TABLE + "(" +
-      "reward INTEGER, " +
-      "property VARCHAR(256), " +
-      "value BIGINT, " +
-      "PRIMARY KEY (reward, property)," +
-      "FOREIGN KEY(reward) REFERENCES " + ALLIANCE_MISSION_REWARD_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-
-    statement = connection.prepareStatement("CREATE TABLE " + ALLIANCE_STATS_TABLE + "(" +
-      "alliance INTEGER, " +
-      "cycle INTEGER, " +
-      "property VARCHAR(256), " +
-      "value BIGINT, " +
-      "PRIMARY KEY (alliance, cycle, property)," +
-      "FOREIGN KEY(alliance) REFERENCES " + ALLIANCE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + ALLIANCE_MISSION_STATS_TABLE + "(" +
-      "alliance INTEGER, " +
-      "cycle INTEGER, " +
-      "property VARCHAR(256), " +
-      "value BIGINT, " +
-      "PRIMARY KEY (alliance, cycle, property)," +
-      "FOREIGN KEY(alliance) REFERENCES " + ALLIANCE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
+    tableDefinitions.foreach { definition =>
+      val statement = connection.prepareStatement(definition)
+      try statement.execute()
+      finally statement.close()
+    }
   }
 
 
 
   def isTableExist(connection : Connection, tableName : String): Boolean = {
     val tables = connection.getMetaData.getTables(null, null, tableName, null)
-    tables.next()
+    try tables.next()
+    finally tables.close()
+  }
+
+  def missingAllianceSimulationTables(connection: Connection): List[String] = {
+    val requiredTables = List(
+      ALLIANCE_TABLE,
+      ALLIANCE_MEMBER_TABLE,
+      ALLIANCE_HISTORY_TABLE,
+      ALLIANCE_MISSION_TABLE,
+      ALLIANCE_MISSION_PROPERTY_TABLE,
+      ALLIANCE_MISSION_PROPERTY_HISTORY_TABLE,
+      ALLIANCE_MISSION_REWARD_TABLE,
+      ALLIANCE_MISSION_REWARD_PROPERTY_TABLE,
+      ALLIANCE_STATS_TABLE,
+      ALLIANCE_MISSION_STATS_TABLE
+    )
+    requiredTables.filterNot(isTableExist(connection, _))
   }
 
 }

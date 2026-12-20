@@ -40,6 +40,16 @@ object MainSimulation {
   }
 
   def startCycle(cycle : Int) = {
+      val schemaConnection = Meta.getConnection()
+      val missingAllianceTables = try Meta.missingAllianceSimulationTables(schemaConnection)
+      finally schemaConnection.close()
+      if (missingAllianceTables.nonEmpty) {
+        throw new IllegalStateException(
+          s"Cannot start cycle; missing alliance simulation tables: ${missingAllianceTables.mkString(", ")}. " +
+            "Run `java -jar sbt-launch.jar \"project airlineData\" \"runMain com.patson.patch.AllianceSchemaPatcher\"` first."
+        )
+      }
+
       val cycleStartTime = System.currentTimeMillis()
       println("cycle " + cycle + " starting!")
       if (cycle == 0) { //initialize it

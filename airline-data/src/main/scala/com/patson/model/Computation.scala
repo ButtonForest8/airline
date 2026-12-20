@@ -88,8 +88,7 @@ object Computation {
   val SELL_RATE = 0.8
   
   def calculateAirplaneSellValue(airplane : Airplane) : Int = {
-    val value = airplane.value * airplane.purchaseRate * SELL_RATE //airplane.purchase < 1 means it was bought with a discount, selling should be lower price
-    if (value < 0) 0 else value.toInt
+    (airplane.value * SELL_RATE).toInt
   }
   
   def calculateDistance(fromAirport : Airport, toAirport : Airport) : Int = {

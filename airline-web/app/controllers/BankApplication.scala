@@ -77,6 +77,9 @@ class BankApplication @Inject()(cc: ControllerComponents) extends AbstractContro
           case Some(loan) =>
             BankSource.saveLoan(loan.copy(airlineId = request.user.id, creationCycle = currentCycle))
             AirlineSource.adjustAirlineBalance(request.user.id, loan.principal)
+            AirlineSource.saveCashFlowItem(
+              AirlineCashFlowItem(request.user.id, CashFlowType.LOAN_PROCEEDS, loan.principal)
+            )
             Ok(Json.toJson(loan)(new LoanWrites(currentCycle)))
           case None => BadRequest("Bad loan term [" + requestedTerm + "]")
         }
@@ -115,7 +118,18 @@ class BankApplication @Inject()(cc: ControllerComponents) extends AbstractContro
           if (balance < loan.earlyRepayment(currentCycle)) {
             BadRequest("Not enough cash to repay this loan")
           } else {
-            AirlineSource.adjustAirlineBalance(request.user.id, -1 * loan.earlyRepayment(currentCycle))
+            val repayment = loan.earlyRepayment(currentCycle)
+            val principal = loan.remainingPrincipal(currentCycle)
+            val interestAndFee = repayment - principal
+            AirlineSource.adjustAirlineBalance(request.user.id, -1 * repayment)
+            AirlineSource.saveCashFlowItem(
+              AirlineCashFlowItem(request.user.id, CashFlowType.LOAN_PRINCIPAL_REPAYMENT, -principal)
+            )
+            if (interestAndFee > 0) {
+              AirlineSource.saveCashFlowItem(
+                AirlineCashFlowItem(request.user.id, CashFlowType.LOAN_INTEREST_PAYMENT, -interestAndFee)
+              )
+            }
             BankSource.deleteLoan(loanId)
             Ok
           }

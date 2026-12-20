@@ -16,6 +16,48 @@ case class CorporateBond(
 ) extends IdObject {
   def weeklyCoupon: Long = Math.ceil(principal * annualYield.toDouble / 52).toLong
 
+  def effectiveInterestExpense(fromCycleExclusive: Int, throughCycle: Int): Long = {
+    val firstAccrualCycle = settlementCycle + 1
+    val lastAccrualCycle = Math.min(throughCycle, maturityCycle)
+    if (lastAccrualCycle < firstAccrualCycle || principal <= underwritingFee) {
+      0L
+    } else {
+      val rate = effectiveWeeklyRate
+      var carryingAmount = (principal - underwritingFee).toDouble
+      var totalInterest = 0.0
+      var cycle = firstAccrualCycle
+      while (cycle <= lastAccrualCycle) {
+        val effectiveInterest = carryingAmount * rate
+        if (cycle > fromCycleExclusive) {
+          totalInterest += effectiveInterest
+        }
+        carryingAmount += effectiveInterest - weeklyCoupon
+        cycle += 1
+      }
+      Math.round(totalInterest)
+    }
+  }
+
+  private def effectiveWeeklyRate: Double = {
+    val periods = maturityCycle - settlementCycle
+    val proceeds = (principal - underwritingFee).toDouble
+    val coupon = weeklyCoupon.toDouble
+
+    def presentValue(rate: Double): Double =
+      (1 to periods).map(period => coupon / Math.pow(1 + rate, period)).sum +
+        principal / Math.pow(1 + rate, periods)
+
+    var low = 0.0
+    var high = 1.0
+    var iteration = 0
+    while (iteration < 80) {
+      val mid = (low + high) / 2
+      if (presentValue(mid) > proceeds) low = mid else high = mid
+      iteration += 1
+    }
+    (low + high) / 2
+  }
+
   def cashFlowsAt(cycle: Int, renewAtMaturity: Boolean = false): BondCashFlows = {
     val settlementDue = lastPaymentCycle < settlementCycle && cycle >= settlementCycle
     val lastPaymentAfterSettlement = if (settlementDue) settlementCycle else lastPaymentCycle

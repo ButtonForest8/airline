@@ -8,6 +8,10 @@ case class Airplane(model : Model, var owner : Airline, constructedCycle : Int, 
   val dealerValue = {
     (value * dealerRatio).toInt
   }
+
+  def carryingValue: Long = Math.max(0L, Math.round(value.toDouble * purchaseRate))
+
+  def depreciationExpense: Long = Math.max(0L, Math.round(depreciationRate.toDouble * purchaseRate))
   
   def sellToDealer() = {
     dealerRatio = Airplane.DEFAULT_DEALER_RATIO

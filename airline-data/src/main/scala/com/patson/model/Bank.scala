@@ -1,6 +1,6 @@
 package com.patson.model
 
-import com.patson.data.BankSource
+import com.patson.data.{AirportAssetSource, BankSource}
 import com.patson.data.IncomeSource
 import com.patson.data.CycleSource
 import com.patson.data.AirlineSource
@@ -36,7 +36,7 @@ object Bank {
     //base on previous month
     val previousMonthCycle = currentCycle - currentCycle % 4 - 1
     
-    val creditFromProfit : Option[Long] = IncomeSource.loadIncomeByAirline(airlineId, previousMonthCycle, Period.MONTHLY).map(_.links.profit * 13 * 2)  //2 * yearly link profit
+    val creditFromProfit : Option[Long] = IncomeSource.loadIncomeByAirline(airlineId, previousMonthCycle, Period.MONTHLY).map(_.operatingProfit * 13 * 2)
     
     val totalAssets = getAssets(airlineId)
     
@@ -92,7 +92,11 @@ object Bank {
     }
     
     AirplaneSource.loadAirplanesByOwner(airlineId).foreach { airplane =>
-      totalAssets = totalAssets + airplane.value
+      totalAssets = totalAssets + airplane.carryingValue
+    }
+
+    AirportAssetSource.loadAirportAssetsByAirline(airlineId).foreach { asset =>
+      totalAssets += asset.value
     }
     
     totalAssets
@@ -135,7 +139,7 @@ object Bank {
         val previousMonthCycle = currentCycle - currentCycle % 4 - 1
         val annualOperatingProfit = IncomeSource
           .loadIncomeByAirline(airlineId, previousMonthCycle, Period.MONTHLY)
-          .map(_.links.profit * 13)
+          .map(_.operatingProfit * 13)
           .getOrElse(0L)
         val maxIssueAmount =
           if (activeBonds.size >= BondMarket.MAX_OUTSTANDING_BONDS) 0L

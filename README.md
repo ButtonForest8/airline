@@ -1,9 +1,8 @@
-An opensource airline game. 
+# Free Market Airlines
 
-Live at https://www.airline-club.com/
+An open-source airline management game and independent fork of Airline Club, with expanded financial simulation.
 
-Version 2.1 released at https://v2.airline-club.com
-
+The original upstream project is available at https://github.com/patsonluk/airline. Its live sites are not deployments of this fork.
 
 ![Screenshot 1](https://user-images.githubusercontent.com/2895902/74759887-5a966380-522e-11ea-9e54-2252af63d5ea.gif)
 ![Screenshot 2](https://user-images.githubusercontent.com/2895902/74759902-6124db00-522e-11ea-9f81-8b4af7f7027e.gif)
@@ -54,7 +53,7 @@ You need Java 17 and a local MySQL-compatible database. Docker with the Compose 
    java -jar sbt-launch.jar "project airlineWeb" run
    ```
 
-5. Open [http://localhost:9000](http://localhost:9000), register an account, and create an airline. A Google Maps API key is optional for previewing, but map features may be unavailable without one.
+5. Open [http://localhost:9000](http://localhost:9000), register an account, and create an airline. A Google Maps API key is optional: without one, the airport-selection map uses Leaflet and OpenStreetMap tiles so you can choose a headquarters. This keyless fallback covers airport selection; legacy route-path and airport-detail map views still require Google Maps. The public OpenStreetMap tile service has a fair-use policy and is intended here for local testing, not as an unlimited production map service.
 
 Stop the web process with Ctrl-C (and the simulation too, if you started it). `docker compose down` stops MySQL but preserves its named data volume, so your game is still there next time. The Compose credentials are for local development only.
 
@@ -70,6 +69,16 @@ java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.Corpora
 
 Bond auto-renewal can be enabled per bond from the financing screen. At maturity, the game attempts to refinance the face value at the then-current market yield and deducts the new underwriting fee; if the market will not underwrite the issue, the bond matures normally and principal is repaid.
 
+## Existing database update: alliance simulation tables
+
+For an existing database, run this once from the repository root before advancing a simulation cycle. It creates any missing alliance mission and statistics tables without dropping existing data:
+
+```sh
+java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.AllianceSchemaPatcher"
+```
+
+The single-cycle runner is not transactional: if a cycle fails partway through, earlier simulation stages may already have written data even though the cycle counter did not advance. Fix the reported error before trying again, and keep a database backup before resuming.
+
 ### Existing database update: equity market
 
 For an existing database, run this from the repository root before starting the application. It creates the equity listing, price-history, and corporate-action tables and adds equity financing to cash-flow records without resetting game data. The patcher is safe to rerun after upgrades to add the new ticker and DCF-history fields:
@@ -79,6 +88,16 @@ java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.EquityM
 ```
 
 The equity screen models an IPO with a 20% initial public float and a 5% underwriting fee, follow-on offerings with a 2.5% fee, and per-share dividends or public-float buybacks subject to cash and earnings limits. IPO pricing uses a simple perpetuity DCF of annualized free cash flow, weighted average cost of capital, and the residual after interest-bearing debt. The simulated SOFR informs the cost of equity and debt; the UI shows the DCF inputs, WACC, and the cash-flow history used. Cash plus operating assets provide an asset-value floor, and at least 13 weekly records are required before annualizing FCF for the DCF. Tickers are unique and contain 1-5 letters. Listed share prices move toward the DCF equity value per share each cycle with bounded market shocks. Market-cap and firm-value rankings include listed airlines only. Shares are held by a modeled outside investor pool; player-to-player stock trading is not implemented.
+
+### Existing database update: accounting statements
+
+For an existing database, run this once from the repository root before using the Office financial statements. It adds the financing and fuel-hedge columns without resetting game data:
+
+```sh
+java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.AccountingStatementsPatcher"
+```
+
+The Office statements are IFRS-inspired rather than a complete IFRS implementation. Aircraft are capitalized at purchase consideration, disposal gains/losses compare proceeds with carrying value, bond issuance costs are amortized into effective interest expense, and cash flows are grouped into operating, investing, and financing activities. Previously saved periods cannot be fully reclassified where the game did not retain the underlying loan-proceeds events; complete loan financing detail is available for cycles recorded after this update.
 
 The Oil screen calls legacy fixed-volume oil contracts **jet fuel swaps** and shows an indicative maturity curve based on simulated spot, carry, and a maturity risk spread. This is a simplified in-game curve, not a live commodity-market feed.
 

@@ -1,6 +1,7 @@
 var map
 var airportMap
 var markers
+var openStreetMapMode = false
 var baseMarkers = []
 var activeAirline
 var activeUser
@@ -136,6 +137,18 @@ function refreshMobileLayout() {
 		$("#reputationLevel").hide()
     } else {
         $("#reputationLevel").show()
+	}
+	if (openStreetMapMode) {
+	    if (map) {
+	        map.invalidateSize()
+	    }
+	    if (airports) {
+	        addMarkers(airports)
+	    }
+	    if (activeAirline) {
+	        updateAirportMarkers(activeAirline)
+	    }
+	    return
 	}
 	delete(map)
 	//yike, what if we miss something...the list below is kinda random
@@ -316,6 +329,12 @@ function hideUserSpecificElements() {
 
 function initMap() {
 	initStyles()
+  if (!window.google || !window.google.maps) {
+    openStreetMapMode = true
+    map = initOpenStreetMapMap()
+    return
+  }
+
   map = new google.maps.Map(document.getElementById('map'), {
 	center: {lat: 20, lng: 150.644},
    	zoom : 2,
@@ -384,6 +403,10 @@ function addCustomMapControls(map) {
 }
 
 function addAirlineSpecificMapControls(map) {
+    if (openStreetMapMode) {
+        return
+    }
+
     var toggleHeatmapButton = $('<div id="toggleMapHeatmapButton" class="googleMapIcon" onclick="toggleHeatmap()" align="center"  style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/table-heatmap.png" title=\'toggle heatmap\' style="vertical-align: middle;"/></div>')
 
     toggleHeatmapButton.index = 4

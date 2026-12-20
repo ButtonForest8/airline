@@ -451,9 +451,12 @@ package object controllers {
      def writes(airlineIncome : AirlineIncome): JsValue = {
       JsObject(List(
         "airlineId" -> JsNumber(airlineIncome.airlineId),
-        "totalProfit" -> JsNumber(airlineIncome.profit),
-        "totalRevenue" -> JsNumber(airlineIncome.revenue),
-        "totalExpense" -> JsNumber(airlineIncome.expense),
+        "totalProfit" -> JsNumber(airlineIncome.profitBeforeTax),
+        "totalRevenue" -> JsNumber(airlineIncome.operatingRevenue),
+        "totalExpense" -> JsNumber(airlineIncome.operatingExpense),
+        "operatingProfit" -> JsNumber(airlineIncome.operatingProfit),
+        "capitalGainLoss" -> JsNumber(airlineIncome.transactions.capitalGain),
+        "interestExpense" -> JsNumber(airlineIncome.interestExpense),
         "linksProfit" -> JsNumber(airlineIncome.links.profit),
         "linksRevenue" -> JsNumber(airlineIncome.links.revenue),
         "linksExpense" -> JsNumber(airlineIncome.links.expense),
@@ -471,6 +474,7 @@ package object controllers {
         "transactionsExpense" -> JsNumber(airlineIncome.transactions.expense),
         "transactionsCapitalGain" -> JsNumber(airlineIncome.transactions.capitalGain),
         "transactionsCreateLink" -> JsNumber(airlineIncome.transactions.createLink),
+        "transactionsFuelHedgeCost" -> JsNumber(airlineIncome.transactions.fuelHedgeCost),
         "othersProfit" -> JsNumber(airlineIncome.others.profit),
         "othersRevenue" -> JsNumber(airlineIncome.others.revenue),
         "othersExpense" -> JsNumber(airlineIncome.others.expense),
@@ -495,8 +499,12 @@ package object controllers {
      def writes(airlineCashFlow : AirlineCashFlow): JsValue = {
       JsObject(List(
         "airlineId" -> JsNumber(airlineCashFlow.airlineId),
-        "totalCashFlow" -> JsNumber(airlineCashFlow.cashFlow),
+        "totalCashFlow" -> JsNumber(airlineCashFlow.netCashChange),
         "operation" -> JsNumber(airlineCashFlow.operation),
+        "operatingCashFlow" -> JsNumber(airlineCashFlow.operatingCashFlow),
+        "investingCashFlow" -> JsNumber(airlineCashFlow.investingCashFlow),
+        "financingCashFlow" -> JsNumber(airlineCashFlow.financingCashFlow),
+        "debtFinancingCashFlow" -> JsNumber(airlineCashFlow.debtFinancingCashFlow),
         "loanInterest" -> JsNumber(airlineCashFlow.loanInterest),
         "loanPrincipal" -> JsNumber(airlineCashFlow.loanPrincipal),
         "baseConstruction" -> JsNumber(airlineCashFlow.baseConstruction),
@@ -508,6 +516,7 @@ package object controllers {
         "assetTransactions" -> JsNumber(airlineCashFlow.assetTransactions),
         "bondFinancing" -> JsNumber(airlineCashFlow.bondFinancing),
         "equityFinancing" -> JsNumber(airlineCashFlow.equityFinancing),
+        "loanFinancing" -> JsNumber(airlineCashFlow.loanFinancing),
         "period" -> JsString(airlineCashFlow.period.toString()),
         "cycle" -> JsNumber(airlineCashFlow.cycle)))
     }

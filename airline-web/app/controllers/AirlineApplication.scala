@@ -519,8 +519,19 @@ class AirlineApplication @Inject()(cc: ControllerComponents) extends AbstractCon
               AirportAssetSource.deleteAirportAsset(asset.id)
               AirlineSource.adjustAirlineBalance(airlineId, asset.sellValue)
               AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.ASSET_TRANSACTION, asset.sellValue))
+              AirlineSource.saveTransaction(
+                AirlineTransaction(airlineId, TransactionType.CAPITAL_GAIN, asset.sellValue - asset.value)
+              )
             }
 
+            AirlineSource.saveTransaction(
+              AirlineTransaction(airlineId, TransactionType.CAPITAL_GAIN, -base.getValue)
+            )
+            AirlineSource.loadLoungeByAirlineAndAirport(airlineId, airportId).foreach { lounge =>
+              AirlineSource.saveTransaction(
+                AirlineTransaction(airlineId, TransactionType.CAPITAL_GAIN, -lounge.getValue)
+              )
+            }
             base.delete()
             Ok(Json.toJson(base))
         }

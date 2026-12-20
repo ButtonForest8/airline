@@ -110,7 +110,16 @@ object AirlineSimulation {
               val existingAmount = summary.getOrElse(transaction.transactionType, 0L)
               summary.put(transaction.transactionType, existingAmount + transaction.amount)
             }
-            TransactionsIncome(airline.id, revenue - expense, revenue, expense, capitalGain = summary.getOrElse(TransactionType.CAPITAL_GAIN, 0), createLink = summary.getOrElse(TransactionType.CREATE_LINK, 0), cycle = currentCycle)
+            TransactionsIncome(
+              airline.id,
+              revenue - expense,
+              revenue,
+              expense,
+              capitalGain = summary.getOrElse(TransactionType.CAPITAL_GAIN, 0),
+              createLink = summary.getOrElse(TransactionType.CREATE_LINK, 0),
+              cycle = currentCycle,
+              fuelHedgeCost = summary.getOrElse(TransactionType.FUEL_HEDGE_COST, 0)
+            )
           }
           case None => TransactionsIncome(airline.id, 0, 0, 0, capitalGain = 0, createLink = 0, cycle = currentCycle)
         }
@@ -168,16 +177,25 @@ object AirlineSimulation {
 
 
         val allAirplanesDepreciation = airplanesByAirline.getOrElse(airline.id, List.empty).foldLeft(0L) {
-          case(depreciation, airplane) => (depreciation + airplane.depreciationRate)
+          case(depreciation, airplane) => depreciation + airplane.depreciationExpense
         }
 
         val unassignedAirplanesDepreciation = allAirplanesDepreciation - linksDepreciation //account depreciation on planes that are without assigned links
         othersSummary.put(OtherIncomeItemType.DEPRECIATION, -1 * unassignedAirplanesDepreciation) //not a cash expense
 
+        val transactionalCashFlowItems: scala.collection.immutable.Map[CashFlowType.Value, Long] =
+          allTransactionalCashFlowItems.get(airline.id) match {
+            case Some(items) => items.groupBy(_.cashFlowType).view.mapValues(_.map(_.amount).sum).toMap
+            case None => scala.collection.immutable.Map.empty
+          }
+        val earlyLoanInterest = transactionalCashFlowItems.getOrElse(CashFlowType.LOAN_INTEREST_PAYMENT, 0L)
+        val earlyLoanPrincipal = transactionalCashFlowItems.getOrElse(CashFlowType.LOAN_PRINCIPAL_REPAYMENT, 0L)
+
         val paymentCycle = currentCycle + 1 //the completed week is booked at the start of the next cycle
         val (loanPayment, interestPayment) = updateLoans(airline, paymentCycle)
-        val (bondProceeds, bondInterest, bondPrincipal) = updateBonds(airline, paymentCycle)
-        othersSummary.put(OtherIncomeItemType.LOAN_INTEREST, -1 * (interestPayment + bondInterest))
+        val (bondProceeds, bondInterest, bondPrincipal, bondInterestExpense) = updateBonds(airline, paymentCycle)
+        val interestExpense = interestPayment + bondInterestExpense - earlyLoanInterest
+        othersSummary.put(OtherIncomeItemType.LOAN_INTEREST, -1 * interestExpense)
         totalCashExpense += loanPayment + bondInterest + bondPrincipal
 
         val loungeUpkeep = loungesByAirlineId.get(airline.id) match {
@@ -313,11 +331,6 @@ object AirlineSimulation {
 
         //below is for accounting purpose
         //cash flow item that is already applied during this week, still need to load them for accounting purpose
-        val transactionalCashFlowItems : scala.collection.immutable.Map[CashFlowType.Value, Long] = allTransactionalCashFlowItems.get(airline.id) match {
-          case Some(items) => items.groupBy(_.cashFlowType).view.mapValues( itemsByType => itemsByType.map(_.amount).sum).toMap
-          case None => scala.collection.immutable.Map.empty
-        }
-
         //include cash flow during the week, only use for accounting purpose here
         val baseConstruction = transactionalCashFlowItems.getOrElse(CashFlowType.BASE_CONSTRUCTION, 0L)
         val buyAirplane = transactionalCashFlowItems.getOrElse(CashFlowType.BUY_AIRPLANE, 0L)
@@ -327,6 +340,7 @@ object AirlineSimulation {
         val facilityConstruction = transactionalCashFlowItems.getOrElse(CashFlowType.FACILITY_CONSTRUCTION, 0L)
         val oilContract = transactionalCashFlowItems.getOrElse(CashFlowType.OIL_CONTRACT, 0L)
         val assetTransactions = transactionalCashFlowItems.getOrElse(CashFlowType.ASSET_TRANSACTION, 0L)
+        val loanFinancing = transactionalCashFlowItems.getOrElse(CashFlowType.LOAN_PROCEEDS, 0L)
         val equityFinancing = List(
           CashFlowType.INITIAL_PUBLIC_OFFERING,
           CashFlowType.SEASONED_EQUITY,
@@ -334,10 +348,32 @@ object AirlineSimulation {
           CashFlowType.SHARE_BUYBACK
         ).map(transactionalCashFlowItems.getOrElse(_, 0L)).sum
 
-        val accountingCashFlow = totalCashFlow + baseConstruction + buyAirplane + sellAirplane + createLink + facilityConstruction + oilContract + assetTransactions + equityFinancing
+        val loanPrincipalCashFlow = -(loanPayment - interestPayment + bondPrincipal) + earlyLoanPrincipal
+        val loanInterestCashFlow = -(interestPayment + bondInterest) + earlyLoanInterest
+        val operatingCashFlowWithTransactions = operationCashFlow + createLink + oilContract
+        val investingCashFlow = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions
+        val financingCashFlow =
+          loanFinancing + bondProceeds + loanPrincipalCashFlow + loanInterestCashFlow + equityFinancing
+        val accountingCashFlow = operatingCashFlowWithTransactions + investingCashFlow + financingCashFlow
 
-        val loanPrincipal = loanPayment - interestPayment + bondPrincipal
-        val airlineWeeklyCashFlow = AirlineCashFlow(airline.id, cashFlow = accountingCashFlow, operation = operationCashFlow, loanInterest = (interestPayment + bondInterest) * -1, loanPrincipal = loanPrincipal * -1, baseConstruction = baseConstruction, buyAirplane = buyAirplane, sellAirplane = sellAirplane, createLink = createLink, facilityConstruction = facilityConstruction, oilContract = oilContract, assetTransactions = assetTransactions, cycle = currentCycle, bondFinancing = bondProceeds, equityFinancing = equityFinancing)
+        val airlineWeeklyCashFlow = AirlineCashFlow(
+          airlineId = airline.id,
+          cashFlow = accountingCashFlow,
+          operation = operationCashFlow,
+          loanInterest = loanInterestCashFlow,
+          loanPrincipal = loanPrincipalCashFlow,
+          baseConstruction = baseConstruction,
+          buyAirplane = buyAirplane,
+          sellAirplane = sellAirplane,
+          createLink = createLink,
+          facilityConstruction = facilityConstruction,
+          oilContract = oilContract,
+          assetTransactions = assetTransactions,
+          cycle = currentCycle,
+          bondFinancing = bondProceeds,
+          equityFinancing = equityFinancing,
+          loanFinancing = loanFinancing
+        )
         allCashFlows += airlineWeeklyCashFlow
         allCashFlows ++= computeAccumulateCashFlow(airlineWeeklyCashFlow)
 
@@ -565,12 +601,14 @@ object AirlineSimulation {
     (totalLoanPayment, totalLoanInterest)
   }
 
-  def updateBonds(airline: Airline, paymentCycle: Int): (Long, Long, Long) = {
+  def updateBonds(airline: Airline, paymentCycle: Int): (Long, Long, Long, Long) = {
     var netProceeds = 0L
     var interestPayment = 0L
     var principalPayment = 0L
+    var interestExpense = 0L
 
     BankSource.loadCorporateBondsByAirline(airline.id).foreach { bond =>
+      interestExpense += bond.effectiveInterestExpense(bond.lastPaymentCycle, paymentCycle)
       val renewalOffer =
         if (bond.autoRenew && paymentCycle >= bond.maturityCycle) {
           Bank.getBondMarket(airline.id, paymentCycle) match {
@@ -606,7 +644,7 @@ object AirlineSimulation {
       }
     }
 
-    (netProceeds, interestPayment, principalPayment)
+    (netProceeds, interestPayment, principalPayment, interestExpense)
   }
   
 //  def getTargetQuality(serviceFunding : Int, links : List[Link]) : Double = {

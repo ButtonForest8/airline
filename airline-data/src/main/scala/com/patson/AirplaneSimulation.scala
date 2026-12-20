@@ -125,9 +125,8 @@ object AirplaneSimulation {
 
              if (newCost <= airlinesByid(airplane.owner.id).getBalance()) {
                println("auto renewing " + airplane)
-               val lossOnSelling = sellValue - airplane.value
-               val gainOnDiscount = originalModel.price - adjustedModel.price
-               val newCapitalGain = existingCapitalGain + lossOnSelling + gainOnDiscount
+               val disposalGainLoss = sellValue - airplane.carryingValue
+               val newCapitalGain = existingCapitalGain + disposalGainLoss
                costsByAirline.put(airlineId, (newCost, newBuyPlane, newSellPlane, newCapitalGain))
                if (airplane.condition >= Airplane.BAD_CONDITION) { //create a clone as the sold airplane
                  secondHandAirplanes.append(airplane.copy(isSold = true, dealerRatio = Airplane.DEFAULT_DEALER_RATIO, configuration = AirplaneConfiguration.empty, id = 0))

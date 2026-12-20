@@ -409,18 +409,19 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
                         BadRequest("Configuration is not owned by this airline/model")
                       } else {
                         val dealerValue = airplane.dealerValue
-                        val actualValue = airplane.value
-                        airplane.buyFromDealer(airline, CycleSource.loadCycle())
-                        airplane.home = homeBase.airport
-                        airplane.purchaseRate = 1 //no discount
+                        val purchaseRate = dealerValue.toDouble / airplane.model.price
+                        val purchasedAirplane = airplane.copy(
+                          value = airplane.model.price,
+                          purchaseRate = purchaseRate
+                        )
+                        purchasedAirplane.buyFromDealer(airline, CycleSource.loadCycle())
+                        purchasedAirplane.home = homeBase.airport
                         configuration.foreach { configuration =>
-                          airplane.configuration = configuration
+                          purchasedAirplane.configuration = configuration
                         }
 
-                        if (AirplaneSource.updateAirplanes(List(airplane)) == 1) {
-                          val capitalGain = actualValue - dealerValue
+                        if (AirplaneSource.updateAirplanes(List(purchasedAirplane)) == 1) {
                           AirlineSource.adjustAirlineBalance(airline.id, dealerValue * -1)
-                          AirlineSource.saveTransaction(AirlineTransaction(airlineId = airline.id, transactionType = TransactionType.CAPITAL_GAIN, amount = capitalGain))
                           AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.BUY_AIRPLANE, dealerValue * -1))
                           Ok(Json.obj())
                         } else {
@@ -478,7 +479,7 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
             if (updateCount == 1) {
               AirlineSource.adjustAirlineBalance(airlineId, sellValue)
 
-              AirlineSource.saveTransaction(AirlineTransaction(airlineId, TransactionType.CAPITAL_GAIN, sellValue - airplane.value))
+              AirlineSource.saveTransaction(AirlineTransaction(airlineId, TransactionType.CAPITAL_GAIN, sellValue - airplane.carryingValue))
               AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.SELL_AIRPLANE, sellValue))
 
 
@@ -523,9 +524,8 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
               if (updateCount == 1) {
                 AirlineSource.adjustAirlineBalance(airlineId, -1 * replaceCost)
 
-                val sellAirplaneLoss = sellValue - airplane.value
-                val discountAirplaneGain = originalModel.price - model.price
-                AirlineSource.saveTransaction(AirlineTransaction(airlineId, TransactionType.CAPITAL_GAIN, sellAirplaneLoss + discountAirplaneGain))
+                val disposalGainLoss = sellValue - airplane.carryingValue
+                AirlineSource.saveTransaction(AirlineTransaction(airlineId, TransactionType.CAPITAL_GAIN, disposalGainLoss))
 
                 AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.SELL_AIRPLANE, sellValue))
                 AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.BUY_AIRPLANE, model.price * -1))
@@ -595,9 +595,6 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
                   AirlineSource.adjustAirlineBalance(airlineId, amount)
                   AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.BUY_AIRPLANE, amount))
 
-                  if (originalModel.price != model.price) { //if discounted, count as capital gain
-                    AirlineSource.saveTransaction(AirlineTransaction(airlineId = airline.id, transactionType = TransactionType.CAPITAL_GAIN, amount = (originalModel.price - model.price) * updateCount))
-                  }
                   Accepted(Json.obj("updateCount" -> updateCount))
                 } else {
                   UnprocessableEntity("Cannot save airplane")

@@ -275,6 +275,9 @@ class AirportAssetApplication @Inject()(cc: ControllerComponents) extends Abstra
               AirportAssetSource.deleteAirportAsset(assetId)
               AirlineSource.adjustAirlineBalance(airline.id, asset.sellValue)
               AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airline.id, CashFlowType.ASSET_TRANSACTION, asset.sellValue))
+              AirlineSource.saveTransaction(
+                AirlineTransaction(airline.id, TransactionType.CAPITAL_GAIN, asset.sellValue - asset.value)
+              )
               Ok(Json.toJson(asset)(OwnedAirportAssetWrites))
             }
           case None =>
@@ -303,6 +306,9 @@ class AirportAssetApplication @Inject()(cc: ControllerComponents) extends Abstra
                       val newAsset = asset.levelDown(name)
                       AirportAssetSource.updateAirportAsset(newAsset)
                       AirportAssetSource.updateAirportAssetLevel(newAsset.id, newAsset.airport.id, newAsset.level)
+                      AirlineSource.saveTransaction(
+                        AirlineTransaction(airline.id, TransactionType.CAPITAL_GAIN, newAsset.value - asset.value)
+                      )
                       Ok(Json.toJson(newAsset)(OwnedAirportAssetWrites))
                   }
               }

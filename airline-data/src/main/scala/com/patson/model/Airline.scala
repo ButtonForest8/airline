@@ -174,7 +174,7 @@ case class AirlineInfo(var balance : Long, var currentServiceQuality : Double, v
 
 object TransactionType extends Enumeration {
   type TransactionType = Value
-  val CAPITAL_GAIN, CREATE_LINK = Value
+  val CAPITAL_GAIN, CREATE_LINK, FUEL_HEDGE_COST = Value
 }
 
 object OtherIncomeItemType extends Enumeration {
@@ -185,7 +185,7 @@ object OtherIncomeItemType extends Enumeration {
 object CashFlowType extends Enumeration {
   type CashFlowType = Value
   val BASE_CONSTRUCTION, BUY_AIRPLANE, SELL_AIRPLANE, CREATE_LINK, FACILITY_CONSTRUCTION, OIL_CONTRACT, ASSET_TRANSACTION, LOBBYING_APPLICATION,
-    INITIAL_PUBLIC_OFFERING, SEASONED_EQUITY, DIVIDEND, SHARE_BUYBACK = Value
+    INITIAL_PUBLIC_OFFERING, SEASONED_EQUITY, DIVIDEND, SHARE_BUYBACK, LOAN_PROCEEDS, LOAN_PRINCIPAL_REPAYMENT, LOAN_INTEREST_PAYMENT = Value
 }
 
 object Period extends Enumeration {
@@ -196,6 +196,20 @@ object Period extends Enumeration {
 
 case class AirlineTransaction(airlineId : Int, transactionType : TransactionType.Value, amount : Long, var cycle : Int = 0)
 case class AirlineIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, links : LinksIncome, transactions : TransactionsIncome, others : OthersIncome, period : Period.Value = Period.WEEKLY, var cycle : Int = 0) {
+  def operatingRevenue: Long = links.revenue + others.revenue
+
+  def interestExpense: Long = Math.max(0L, -others.loanInterest)
+
+  def operatingExpense: Long =
+    links.expense +
+      others.expense - interestExpense +
+      Math.max(0L, -transactions.createLink) +
+      Math.max(0L, -transactions.fuelHedgeCost)
+
+  def operatingProfit: Long = operatingRevenue - operatingExpense
+
+  def profitBeforeTax: Long = operatingProfit + transactions.capitalGain - interestExpense
+
   /**
    * Current income is expected to be MONTHLY/YEARLY. Adds parameter (WEEKLY income) to this current income object and return a new Airline income with period same as this object but cycle as the parameter
    */
@@ -230,7 +244,7 @@ case class LinksIncome(airlineId : Int, profit : Long = 0, revenue : Long = 0, e
         cycle = income2.cycle)
   }
 }
-case class TransactionsIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, capitalGain : Long = 0, createLink : Long = 0,  period : Period.Value = Period.WEEKLY, var cycle : Int = 0) {
+case class TransactionsIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, capitalGain : Long = 0, createLink : Long = 0,  period : Period.Value = Period.WEEKLY, var cycle : Int = 0, fuelHedgeCost: Long = 0) {
   def update(income2 : TransactionsIncome) : TransactionsIncome = {
     TransactionsIncome(airlineId, 
         profit = profit + income2.profit,
@@ -239,7 +253,8 @@ case class TransactionsIncome(airlineId : Int, profit : Long = 0, revenue: Long 
         capitalGain = capitalGain + income2.capitalGain,
         createLink = createLink + income2.createLink,
         period = period,
-        cycle = income2.cycle)
+        cycle = income2.cycle,
+        fuelHedgeCost = fuelHedgeCost + income2.fuelHedgeCost)
   }  
 }
 case class OthersIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, loanInterest : Long = 0, baseUpkeep : Long = 0, overtimeCompensation : Long = 0, serviceInvestment : Long = 0, advertisement : Long = 0, loungeUpkeep : Long = 0, loungeCost : Long = 0, loungeIncome : Long = 0, assetExpense : Long = 0, assetRevenue : Long = 0, fuelProfit : Long = 0, depreciation : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0) {
@@ -267,7 +282,17 @@ case class OthersIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, e
 
 
 case class AirlineCashFlowItem(airlineId : Int, cashFlowType : CashFlowType.Value, amount : Long, var cycle : Int = 0)
-case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Long = 0, loanInterest : Long = 0, loanPrincipal : Long = 0, baseConstruction : Long = 0, buyAirplane : Long = 0, sellAirplane : Long = 0,  createLink : Long = 0, facilityConstruction : Long = 0, oilContract : Long = 0, assetTransactions : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0, bondFinancing: Long = 0, equityFinancing: Long = 0) {
+case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Long = 0, loanInterest : Long = 0, loanPrincipal : Long = 0, baseConstruction : Long = 0, buyAirplane : Long = 0, sellAirplane : Long = 0,  createLink : Long = 0, facilityConstruction : Long = 0, oilContract : Long = 0, assetTransactions : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0, bondFinancing: Long = 0, equityFinancing: Long = 0, loanFinancing: Long = 0) {
+  def operatingCashFlow: Long = operation + createLink + oilContract
+
+  def investingCashFlow: Long = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions
+
+  def debtFinancingCashFlow: Long = loanFinancing + bondFinancing + loanPrincipal + loanInterest
+
+  def financingCashFlow: Long = debtFinancingCashFlow + equityFinancing
+
+  def netCashChange: Long = operatingCashFlow + investingCashFlow + financingCashFlow
+
 /**
    * Current income is expected to be MONTHLY/YEARLY. Adds parameter (WEEKLY income) to this current income object and return a new Airline income with period same as this object but cycle as the parameter
    */
@@ -287,7 +312,8 @@ case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Lon
         period = period,
         cycle = cashFlow2.cycle,
         bondFinancing = bondFinancing + cashFlow2.bondFinancing,
-        equityFinancing = equityFinancing + cashFlow2.equityFinancing)
+        equityFinancing = equityFinancing + cashFlow2.equityFinancing,
+        loanFinancing = loanFinancing + cashFlow2.loanFinancing)
   }
 }
 

@@ -19,7 +19,7 @@ object EquityValuationSource {
       else boundedLong(weeklyFreeCashFlows.foldLeft(BigInt(0))(_ + _) * WEEKS_PER_YEAR / weeklyFreeCashFlows.size)
     val annualOperatingProfit = IncomeSource
       .loadIncomeByAirline(airlineId, currentCycle - 1, Period.WEEKLY)
-      .map(income => boundedLong(BigInt(income.profit) * WEEKS_PER_YEAR))
+      .map(income => boundedLong(BigInt(income.operatingProfit) * WEEKS_PER_YEAR))
       .getOrElse(0L)
     val riskFreeRate = BankSource.loadLoanInterestRatesFromCycle(0)
       .filter(_.cycle <= currentCycle)
@@ -41,14 +41,7 @@ object EquityValuationSource {
   }
 
   private def freeCashFlow(flow: AirlineCashFlow): BigInt =
-    BigInt(flow.operation) +
-      BigInt(flow.baseConstruction) +
-      BigInt(flow.buyAirplane) +
-      BigInt(flow.sellAirplane) +
-      BigInt(flow.createLink) +
-      BigInt(flow.facilityConstruction) +
-      BigInt(flow.oilContract) +
-      BigInt(flow.assetTransactions)
+    BigInt(flow.operatingCashFlow) + BigInt(flow.investingCashFlow)
 
   private def boundedLong(value: BigInt): Long =
     value.max(BigInt(Long.MinValue)).min(BigInt(Long.MaxValue)).toLong

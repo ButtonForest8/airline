@@ -342,7 +342,7 @@ object LinkSimulation {
     inServiceAssignedAirplanes.foreach {
       case(airplane, _) =>
         //link.getAssignedAirplanes().toList.map(_._1).foldLeft(0)(_ + _.depreciationRate)
-        depreciation += (airplane.depreciationRate * assignmentWeights(airplane)).toInt
+        depreciation += (airplane.depreciationExpense * assignmentWeights(airplane)).toInt
     }
 
     var inflightCost, crewCost, revenue = 0

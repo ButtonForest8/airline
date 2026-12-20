@@ -1043,26 +1043,27 @@ function plotIncomeChart(airlineIncomes, period, container) {
 	}))
 	
 	var data = {}
-	data["total"] = []
-	data["links"] = []
-	data["transactions"] = []
-	data["others"] = []
+	data["profitBeforeTax"] = []
+	data["operatingProfit"] = []
+	data["capitalGainLoss"] = []
+	data["interestExpense"] = []
 	var category = []
-	 
-	var profitByMonth = {}
-	var monthOrder = []
+	var periodName = period === "MONTHLY" ? "Month" : period === "YEARLY" ? "Year" : "Week"
 	
 	$.each(airlineIncomes, function(key, airlineIncome) {
-		data["total"].push({ value : airlineIncome.totalProfit })
-		data["links"].push({ value : airlineIncome.linksProfit })
-		data["transactions"].push({ value : airlineIncome.transactionsProfit })
-		data["others"].push({ value : airlineIncome.othersProfit })
-		category.push({ "label" : airlineIncome.cycle.toString() })
+		data["profitBeforeTax"].push({ value : airlineIncome.totalProfit })
+		data["operatingProfit"].push({ value : airlineIncome.operatingProfit })
+		data["capitalGainLoss"].push({ value : airlineIncome.capitalGainLoss })
+		data["interestExpense"].push({ value : -airlineIncome.interestExpense })
+		var periodNumber = period === "MONTHLY"
+			? Math.ceil(airlineIncome.cycle / 4)
+			: period === "YEARLY" ? Math.ceil(airlineIncome.cycle / 52) : airlineIncome.cycle
+		category.push({ "label" : periodName + " " + periodNumber })
 	})
 
 	var chartConfig = {
-                  	    		"xAxisname": "Week",
-                  	    		"yAxisName": "Profit",
+		"xAxisname": periodName,
+		"yAxisName": "Profit / Loss",
                   	    		"numberPrefix": "$",
                   	    		"useroundedges": "1",
                   	    		"animation": "1",
@@ -1070,7 +1071,7 @@ function plotIncomeChart(airlineIncomes, period, container) {
                                   "toolTipBorderRadius": "2",
                                   "toolTipPadding": "5",
                                   "bgAlpha":"0",
-                                  "showValues":"1",
+                                  "showValues":"0",
                                   "showZeroPlane": "1",
                                   "zeroPlaneColor": "#222222",
                                   "zeroPlaneThickness": "2",
@@ -1089,10 +1090,10 @@ function plotIncomeChart(airlineIncomes, period, container) {
 	    	"chart": chartConfig,
 	    	"categories" : [{ "category" : category}],
 			"dataset" : [ 
-				{ "seriesname": "Total Income", "data" : data["total"]},
-				{ "seriesname": "Flight Income", "data" : data["links"], "visible" : "0"},
-				{ "seriesname": "Transaction Income", "data" : data["transactions"], "visible" : "0"},
-				{ "seriesname": "Other Income", "data" : data["others"], "visible" : "0"}]
+				{ "seriesname": "Profit Before Tax", "data" : data["profitBeforeTax"]},
+				{ "seriesname": "Operating Profit", "data" : data["operatingProfit"]},
+				{ "seriesname": "Capital Gains / Losses", "data" : data["capitalGainLoss"]},
+				{ "seriesname": "Interest Expense", "data" : data["interestExpense"]}]
 	    	            
 	    }
 	})
@@ -1104,20 +1105,27 @@ function plotCashFlowChart(airlineCashFlows, period, container) {
 	}))
 	
 	var data = {}
-	data["cashFlow"] = []
+	data["operating"] = []
+	data["investing"] = []
+	data["financing"] = []
+	data["netChange"] = []
 	var category = []
-	 
-	var profitByMonth = {}
-	var monthOrder = []
+	var periodName = period === "MONTHLY" ? "Month" : period === "YEARLY" ? "Year" : "Week"
 	
 	$.each(airlineCashFlows, function(key, airlineCashFlow) {
-		data["cashFlow"].push({ value : airlineCashFlow.totalCashFlow })
-		category.push({ "label" : airlineCashFlow.cycle.toString() })
+		data["operating"].push({ value : airlineCashFlow.operatingCashFlow })
+		data["investing"].push({ value : airlineCashFlow.investingCashFlow })
+		data["financing"].push({ value : airlineCashFlow.financingCashFlow })
+		data["netChange"].push({ value : airlineCashFlow.totalCashFlow })
+		var periodNumber = period === "MONTHLY"
+			? Math.ceil(airlineCashFlow.cycle / 4)
+			: period === "YEARLY" ? Math.ceil(airlineCashFlow.cycle / 52) : airlineCashFlow.cycle
+		category.push({ "label" : periodName + " " + periodNumber })
 	})
 
 	var chartConfig = {
-                      	    		"xAxisname": "Week",
-                      	    		"yAxisName": "Profit",
+		"xAxisname": periodName,
+		"yAxisName": "Cash Flow",
                       	    		"numberPrefix": "$",
                       	    		"useroundedges": "1",
                       	    		"animation": "1",
@@ -1125,7 +1133,7 @@ function plotCashFlowChart(airlineCashFlows, period, container) {
                                       "toolTipBorderRadius": "2",
                                       "toolTipPadding": "5",
                                       "bgAlpha":"0",
-                                      "showValues":"1",
+                                      "showValues":"0",
                                       "showZeroPlane": "1",
                                       "zeroPlaneColor": "#222222",
                                       "zeroPlaneThickness": "2",
@@ -1142,7 +1150,10 @@ function plotCashFlowChart(airlineCashFlows, period, container) {
 	    	"chart": chartConfig,
 	    	"categories" : [{ "category" : category}],
 			"dataset" : [ 
-				{ "seriesname": "Total CashFlow", "data" : data["cashFlow"] }
+				{ "seriesname": "Operating Activities", "data" : data["operating"] },
+				{ "seriesname": "Investing Activities", "data" : data["investing"] },
+				{ "seriesname": "Financing Activities", "data" : data["financing"] },
+				{ "seriesname": "Net Change in Cash", "data" : data["netChange"] }
 			]
 	    }
 	})

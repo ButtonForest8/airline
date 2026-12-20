@@ -2,6 +2,7 @@ package com.patson
 
 import com.patson.data._
 import com.patson.model.oil.OilPrice
+import scala.util.Random
 
 object OilSimulation {
   def simulate(cycle: Int) : Unit = {
@@ -46,71 +47,46 @@ object OilSimulation {
   
 //  val MAX_ACCELERATION = 3
 //  val MAX_ACCELERATION_DELTA = 1
-  val MAX_VELOCITY = 10
-  val MAX_VELOCITY_DELTA_FACTOR = 3.25
-  val MIN_PRICE = 10
-  val MAX_PRICE = OilPrice.DEFAULT_PRICE * 2 - MIN_PRICE
-  val BOUNDARY_ZONE_FACTOR = 0.35
-  val BOUNDARY_ZONE_VELOCITY_ADJUSTMENT = 3
-  val HIGH_PRICE_THRESHOLD = MAX_PRICE - (MAX_PRICE - MIN_PRICE) * BOUNDARY_ZONE_FACTOR
-  val LOW_PRICE_THRESHOLD = MIN_PRICE + (MAX_PRICE - MIN_PRICE) * BOUNDARY_ZONE_FACTOR 
-  
-//  def computeNextPrice(previousPrice : Double, previousVelocity : Double , previousAcceleration : Double) : Double = {
-//     val accelerationDelta = (Math.random() - 0.5) * 2 * MAX_ACCELERATION_DELTA
-//     var newAcceleration = previousAcceleration + accelerationDelta
-//     newAcceleration = Math.min(MAX_ACCELERATION, newAcceleration)
-//     newAcceleration = Math.max(MAX_ACCELERATION * -1, newAcceleration)
-//     
-//     var newVelocity = previousVelocity + newAcceleration
-//     
-//     //now adjust the acceleration if it's very close to boundary zone
-//     if (previousPrice <= LOW_PRICE_THRESHOLD && newVelocity < 0) { //still dropping
-//       newVelocity += BOUNDARY_ZONE_VELOCITY_ADJUSTMENT   
-//     } else if (previousPrice >= HIGH_PRICE_THRESHOLD && newVelocity > 0) { //still rising
-//       newVelocity -= BOUNDARY_ZONE_VELOCITY_ADJUSTMENT
-//     }
-//     
-//     newVelocity = Math.min(MAX_VELOCITY, newVelocity)
-//     newVelocity = Math.max(MAX_VELOCITY * -1, newVelocity)
-//     
-//     var newPrice = previousPrice + newVelocity
-//     newPrice = Math.min(MAX_PRICE, newPrice)
-//     newPrice = Math.max(MIN_PRICE, newPrice)
-//     
-////     println("pa " + previousAcceleration + " pv " +  previousVelocity + " pp " + previousPrice + " a " + newAcceleration + " v " + newVelocity + " p " + newPrice)
-//     
-//     newPrice
-//  }
-  
-  def computeNextPrice(previousPrice : Double, previousVelocity : Double) : Double = {
-    var bellRandom = 0.0
-    for (i <- 0 to 2) {
-      bellRandom += Util.getBellRandom(0)
-    }
-    bellRandom /= 2
-    
-    
-    var acceleration =  bellRandom * MAX_VELOCITY_DELTA_FACTOR * (3.5 + Math.abs(previousVelocity))
-    
-     
-     var newVelocity = previousVelocity / 5 + acceleration
-     
-     //now adjust the acceleration if it's very close to boundary zone
-     if (previousPrice <= LOW_PRICE_THRESHOLD && newVelocity < 0) { //still dropping
-       newVelocity += BOUNDARY_ZONE_VELOCITY_ADJUSTMENT   
-     } else if (previousPrice >= HIGH_PRICE_THRESHOLD && newVelocity > 0) { //still rising
-       newVelocity -= BOUNDARY_ZONE_VELOCITY_ADJUSTMENT
-     }
-     
-     newVelocity = Math.min(MAX_VELOCITY, newVelocity)
-     newVelocity = Math.max(MAX_VELOCITY * -1, newVelocity)
-     
-     var newPrice = previousPrice + newVelocity
-     newPrice = Math.min(MAX_PRICE, newPrice)
-     newPrice = Math.max(MIN_PRICE, newPrice)
-     
-     println(" pv " +  previousVelocity + " pp " + previousPrice  + " v " + newVelocity + " p " + newPrice)
-     
-     BigDecimal(newPrice).setScale(2, BigDecimal.RoundingMode.HALF_UP).toDouble
+  val MIN_PRICE = OilPrice.MIN_PRICE
+  val MAX_PRICE = OilPrice.MAX_PRICE
+  val LONG_RUN_PRICE = OilPrice.DEFAULT_PRICE
+  val MAX_WEEKLY_CHANGE = 45.0
+  val MOMENTUM_FACTOR = 0.50
+  val MEAN_REVERSION_FACTOR = 0.04
+  val WEEKLY_NOISE_STANDARD_DEVIATION = 1.5
+  val SUPPLY_SHOCK_PROBABILITY = 0.001
+  val DEMAND_SHOCK_PROBABILITY = 0.001
+  val HIGH_PRICE_THRESHOLD = 180.0
+  val LOW_PRICE_THRESHOLD = 45.0
+
+  def computeNextPrice(previousPrice: Double, previousVelocity: Double): Double = {
+    computeNextPrice(previousPrice, previousVelocity, Random)
+  }
+
+  private[patson] def computeNextPrice(
+    previousPrice: Double,
+    previousVelocity: Double,
+    random: Random
+  ): Double = {
+    val noise = random.nextGaussian() * WEEKLY_NOISE_STANDARD_DEVIATION
+    val shock =
+      if (random.nextDouble() < SUPPLY_SHOCK_PROBABILITY) {
+        55 + random.nextDouble() * 35
+      } else if (random.nextDouble() < DEMAND_SHOCK_PROBABILITY) {
+        -(30 + random.nextDouble() * 25)
+      } else {
+        0.0
+      }
+
+    computeNextPrice(previousPrice, previousVelocity, noise, shock)
+  }
+
+  private[patson] def computeNextPrice(previousPrice: Double, previousVelocity: Double, noise: Double, shock: Double): Double = {
+    val meanReversion = (LONG_RUN_PRICE - previousPrice) * MEAN_REVERSION_FACTOR
+    val marketVelocity = previousVelocity * MOMENTUM_FACTOR + meanReversion + noise
+    val boundedVelocity = Math.max(-MAX_WEEKLY_CHANGE, Math.min(MAX_WEEKLY_CHANGE, marketVelocity))
+    val newPrice = Math.max(MIN_PRICE, Math.min(MAX_PRICE, previousPrice + boundedVelocity + shock))
+
+    BigDecimal(newPrice).setScale(2, BigDecimal.RoundingMode.HALF_UP).toDouble
   }
 }

@@ -78,6 +78,10 @@ object Meta {
     statement.execute()
     statement.close()
 
+    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + CORPORATE_BOND_TABLE)
+    statement.execute()
+    statement.close()
+
     statement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRLINE_TABLE)
     statement.execute()
     statement.close()
@@ -270,6 +274,7 @@ object Meta {
     createCashFlow(connection)
     createAirportImage(connection)
     createLoan(connection)
+    createCorporateBond(connection, resetExisting = true)
     createCountryMarketShare(connection)
     createCountryAirlineTitle(connection)
     createAirlineLogo(connection)
@@ -886,6 +891,7 @@ object Meta {
       "facility_construction BIGINT(20), " +
       "oil_contract BIGINT(20), " +
       "asset_transactions BIGINT(20), " +
+      "bond_financing BIGINT(20) NOT NULL DEFAULT 0, " +
       "period INTEGER," +
       "cycle INTEGER," +
       "PRIMARY KEY (airline, period, cycle)" +
@@ -923,6 +929,31 @@ object Meta {
       "creation_cycle INTEGER," +
       "last_payment_cycle INTEGER," +
       "term LONG," +
+      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+      ")")
+    statement.execute()
+    statement.close()
+  }
+
+  def createCorporateBond(connection: Connection, resetExisting: Boolean = false): Unit = {
+    if (resetExisting) {
+      val dropStatement = connection.prepareStatement("DROP TABLE IF EXISTS " + CORPORATE_BOND_TABLE)
+      dropStatement.execute()
+      dropStatement.close()
+    }
+
+    val statement = connection.prepareStatement("CREATE TABLE IF NOT EXISTS " + CORPORATE_BOND_TABLE + "(" +
+      "id INTEGER PRIMARY KEY AUTO_INCREMENT, " +
+      "airline INTEGER NOT NULL, " +
+      "principal LONG NOT NULL, " +
+      "annual_yield DECIMAL(7,6) NOT NULL, " +
+      "issue_cycle INTEGER NOT NULL, " +
+      "settlement_cycle INTEGER NOT NULL, " +
+      "maturity_cycle INTEGER NOT NULL, " +
+      "last_payment_cycle INTEGER NOT NULL, " +
+      "underwriting_fee LONG NOT NULL, " +
+      "auto_renew BOOLEAN NOT NULL DEFAULT FALSE, " +
+      "INDEX corporate_bond_airline_index (airline), " +
       "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
       ")")
     statement.execute()
@@ -1520,12 +1551,44 @@ object Meta {
 
 
     statement = connection.prepareStatement("CREATE TABLE " + LOAN_INTEREST_RATE_TABLE + "(" +
-      "rate DECIMAL(5,2), " +
+      "rate DECIMAL(6,4), " +
       "cycle INTEGER," +
       "PRIMARY KEY (cycle)" +
       ")")
     statement.execute()
     statement.close()
+  }
+
+  def updateLoanInterestRatePrecision(connection: Connection): Unit = {
+    val statement = connection.prepareStatement(
+      "ALTER TABLE " + LOAN_INTEREST_RATE_TABLE + " MODIFY COLUMN rate DECIMAL(6,4)"
+    )
+    statement.execute()
+    statement.close()
+  }
+
+  def addBondFinancingCashFlowColumn(connection: Connection): Unit = {
+    val columns = connection.getMetaData.getColumns(connection.getCatalog, null, CASH_FLOW_TABLE, "bond_financing")
+    val exists = try columns.next() finally columns.close()
+    if (!exists) {
+      val statement = connection.prepareStatement(
+        "ALTER TABLE " + CASH_FLOW_TABLE + " ADD COLUMN bond_financing BIGINT(20) NOT NULL DEFAULT 0"
+      )
+      statement.execute()
+      statement.close()
+    }
+  }
+
+  def addCorporateBondAutoRenewColumn(connection: Connection): Unit = {
+    val columns = connection.getMetaData.getColumns(connection.getCatalog, null, CORPORATE_BOND_TABLE, "auto_renew")
+    val exists = try columns.next() finally columns.close()
+    if (!exists) {
+      val statement = connection.prepareStatement(
+        "ALTER TABLE " + CORPORATE_BOND_TABLE + " ADD COLUMN auto_renew BOOLEAN NOT NULL DEFAULT FALSE"
+      )
+      statement.execute()
+      statement.close()
+    }
   }
 
   def createLinkChangeHistory(connection: Connection) = {

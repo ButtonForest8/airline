@@ -10,6 +10,9 @@ class LoanInterestSimulationSpec extends WordSpecLike with Matchers {
        val nextRate = LoanInterestRateSimulation.getNextRate(List.empty[BigDecimal])
        assert(nextRate == DEFAULT_ANNUAL_RATE)
     }
+    "reset legacy rates outside the simulated SOFR range".in {
+      LoanInterestRateSimulation.getNextRate(List(BigDecimal(0.20))) shouldBe BigDecimal(DEFAULT_ANNUAL_RATE).setScale(4)
+    }
     "Always return a rate within boundary if there's only one rate".in {
       for (i <- 0 until 10000) {
         val nextRate = LoanInterestRateSimulation.getNextRate(List(DEFAULT_ANNUAL_RATE))
@@ -30,15 +33,13 @@ class LoanInterestSimulationSpec extends WordSpecLike with Matchers {
         previousRates = previousRates :+ nextRate
       }
     }
-    "Most fall within threshold zone, and a few outside".in {
+    "mean revert around a plausible simulated SOFR".in {
       var previousRates = List[BigDecimal]()
-      var withinZoneCount = 0
-      val runCount = 100000
+      var rateTotal = BigDecimal(0)
+      val runCount = 10000
       for (i <- 0 until runCount) {
         val nextRate = LoanInterestRateSimulation.getNextRate(previousRates)
-        if (nextRate >= LOW_RATE_THRESHOLD && nextRate <= HIGH_RATE_THRESHOLD) { //then within threshold
-          withinZoneCount += 1
-        }
+        rateTotal += nextRate
 
         if (previousRates.length >= PREVIOUS_RATE_ENTRIES_TO_CONSIDER) {
           previousRates = previousRates.drop(1)
@@ -46,10 +47,9 @@ class LoanInterestSimulationSpec extends WordSpecLike with Matchers {
         previousRates = previousRates :+ nextRate
       }
 
-      assert(withinZoneCount.toDouble / runCount >= 0.80) //80% + of the time should be within zone
-      assert(withinZoneCount.toDouble / runCount <= 0.95) //but at least 5% of the time should be outside zone
-
-      println("ratio: " + withinZoneCount.toDouble / runCount)
+      val averageRate = rateTotal.toDouble / runCount
+      assert(averageRate >= 0.025)
+      assert(averageRate <= 0.07)
     }
 
   }

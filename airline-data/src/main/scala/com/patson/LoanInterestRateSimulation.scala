@@ -25,12 +25,15 @@ object LoanInterestRateSimulation {
   }
 
   val toBigDecimal : Double => BigDecimal =  (in: Double) => {
-    BigDecimal.valueOf(in).setScale(2)
+    BigDecimal.valueOf(in).setScale(4)
   }
   
   def getNextRate(previousRates : List[BigDecimal]) : BigDecimal = {
     if (previousRates.isEmpty) {
       return DEFAULT_ANNUAL_RATE
+    }
+    if (previousRates.last < MIN_RATE || previousRates.last > MAX_RATE) {
+      return BigDecimal(DEFAULT_ANNUAL_RATE).setScale(4, BigDecimal.RoundingMode.HALF_UP)
     }
     //check when was the last time a rate changed
     var walker = previousRates.last
@@ -69,13 +72,13 @@ object LoanInterestRateSimulation {
     }
   }
 
-  val DEFAULT_ANNUAL_RATE : Double = 0.12 //12%
-  val MAX_DELTA : BigDecimal = 0.01
-  val RATE_STEP : BigDecimal= 0.001 // 0.1 % is a step
-  val MIN_RATE : BigDecimal= 0.01 //min rate is 1%
-  val MAX_RATE = DEFAULT_ANNUAL_RATE * 2 - MIN_RATE //max rate is 23% annual
+  val DEFAULT_ANNUAL_RATE : Double = 0.045
+  val MAX_DELTA : BigDecimal = 0.0025
+  val RATE_STEP : BigDecimal= 0.0005
+  val MIN_RATE : BigDecimal= 0.005
+  val MAX_RATE: BigDecimal = BigDecimal(0.10)
   val BOUNDARY_ZONE_FACTOR : BigDecimal = 0.25 //top 25% and bottom 25% are considered outside of boundary
-  val BOUNDARY_ZONE_DELTA_ADJUSTMENT = 0.003 // 0.3% adjustment if it's considered in abnormal range (ie > HIGH or < LOW threshold)
+  val BOUNDARY_ZONE_DELTA_ADJUSTMENT = 0.0005
   val HIGH_RATE_THRESHOLD = MAX_RATE - (MAX_RATE - MIN_RATE) * BOUNDARY_ZONE_FACTOR
   val LOW_RATE_THRESHOLD = MIN_RATE + (MAX_RATE - MIN_RATE) * BOUNDARY_ZONE_FACTOR
 
@@ -88,19 +91,8 @@ object LoanInterestRateSimulation {
 
      //now adjust it based on previous delta - if it was dropping, then it's more likely to just drop more
 
-     
-     //now adjust the delta if it's very close to boundary zone
-     if (previousRate <= LOW_RATE_THRESHOLD && newDelta < 0) { //still dropping
-       newDelta += BOUNDARY_ZONE_DELTA_ADJUSTMENT
-     } else if (previousRate >= HIGH_RATE_THRESHOLD && newDelta > 0) { //still rising
-       newDelta -= BOUNDARY_ZONE_DELTA_ADJUSTMENT
-     }
-
-    if (newDelta > MAX_DELTA) {
-      newDelta = MAX_DELTA
-    } else if (newDelta < MAX_DELTA * -1) {
-      newDelta = MAX_DELTA * -1
-    }
+     newDelta += (BigDecimal(DEFAULT_ANNUAL_RATE) - previousRate) * 0.1 + previousDelta * 0.2
+     newDelta = newDelta.max(MAX_DELTA * -1).min(MAX_DELTA)
 
      var newRate = previousRate + newDelta
      if (newRate > MAX_RATE) {
@@ -108,7 +100,6 @@ object LoanInterestRateSimulation {
      } else if (newRate < MIN_RATE) {
        newRate = MIN_RATE
      }
-     //BigDecimal(newPrice).setScale(2, BigDecimal.RoundingMode.HALF_UP).toDouble
-     newRate
+     newRate.setScale(4, BigDecimal.RoundingMode.HALF_UP)
   }
 }

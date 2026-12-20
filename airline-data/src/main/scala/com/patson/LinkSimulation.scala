@@ -22,7 +22,7 @@ import java.util.concurrent.ThreadLocalRandom
 object LinkSimulation {
 
 
-  private val FUEL_UNIT_COST = 0.0043 //for easier flight monitoring, let's make it the default unit price here
+  private val FUEL_UNIT_COST = 0.0052 //normalized to the $85-per-barrel benchmark
   private val MAX_ASCEND_DISTANCE_1 = 180
   private val MAX_ASCEND_DISTANCE_2 = 250
   private val MAX_ASCEND_DISTANCE_3 = 1000

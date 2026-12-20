@@ -13,6 +13,7 @@ import com.patson.model.oil.OilPrice
 import com.patson.model.oil.OilInventoryPolicy
 import com.patson.model.oil.OilConsumptionHistory
 import com.patson.model.oil.OilConsumptionType
+import com.patson.model.bank.BondMarket
 import com.patson.util.{AirportChampionInfo, ChampionUtil, CountryChampionInfo}
 
 object AirlineSimulation {
@@ -173,9 +174,11 @@ object AirlineSimulation {
         val unassignedAirplanesDepreciation = allAirplanesDepreciation - linksDepreciation //account depreciation on planes that are without assigned links
         othersSummary.put(OtherIncomeItemType.DEPRECIATION, -1 * unassignedAirplanesDepreciation) //not a cash expense
 
-        val (loanPayment, interestPayment) = updateLoans(airline, currentCycle + 1) //have to plus one here, as this is supposed to be done postcycle, but for accounting purpose we have to put it here
-        othersSummary.put(OtherIncomeItemType.LOAN_INTEREST, -1 * interestPayment)
-        totalCashExpense += loanPayment //paying both principle + interest
+        val paymentCycle = currentCycle + 1 //the completed week is booked at the start of the next cycle
+        val (loanPayment, interestPayment) = updateLoans(airline, paymentCycle)
+        val (bondProceeds, bondInterest, bondPrincipal) = updateBonds(airline, paymentCycle)
+        othersSummary.put(OtherIncomeItemType.LOAN_INTEREST, -1 * (interestPayment + bondInterest))
+        totalCashExpense += loanPayment + bondInterest + bondPrincipal
 
         val loungeUpkeep = loungesByAirlineId.get(airline.id) match {
           case Some(lounges) => lounges.map(_.getUpkeep).sum
@@ -303,9 +306,9 @@ object AirlineSimulation {
         allIncomes ++= computeAccumulateIncome(airlineWeeklyIncome)
 
         //cash flow computation
-        val totalCashFlow = totalCashRevenue - totalCashExpense
+        val totalCashFlow = totalCashRevenue - totalCashExpense + bondProceeds
 
-        val operationCashFlow = totalCashFlow + loanPayment //exclude both interest and principle here, which WAS included in the total cash flow
+        val operationCashFlow = totalCashFlow + loanPayment + bondInterest + bondPrincipal - bondProceeds
         cashFlows.put(airline, totalCashFlow) //this is week end flow, used for actual adjustment
 
         //below is for accounting purpose
@@ -327,8 +330,8 @@ object AirlineSimulation {
 
         val accountingCashFlow = totalCashFlow + baseConstruction + buyAirplane + sellAirplane + createLink + facilityConstruction + oilContract + assetTransactions
 
-        val loanPrincipal = loanPayment - interestPayment
-        val airlineWeeklyCashFlow = AirlineCashFlow(airline.id, cashFlow = accountingCashFlow, operation = operationCashFlow, loanInterest = interestPayment * -1, loanPrincipal = loanPrincipal * -1, baseConstruction = baseConstruction, buyAirplane = buyAirplane, sellAirplane = sellAirplane, createLink = createLink, facilityConstruction = facilityConstruction, oilContract = oilContract, assetTransactions = assetTransactions, cycle = currentCycle)
+        val loanPrincipal = loanPayment - interestPayment + bondPrincipal
+        val airlineWeeklyCashFlow = AirlineCashFlow(airline.id, cashFlow = accountingCashFlow, operation = operationCashFlow, loanInterest = (interestPayment + bondInterest) * -1, loanPrincipal = loanPrincipal * -1, baseConstruction = baseConstruction, buyAirplane = buyAirplane, sellAirplane = sellAirplane, createLink = createLink, facilityConstruction = facilityConstruction, oilContract = oilContract, assetTransactions = assetTransactions, cycle = currentCycle, bondFinancing = bondProceeds)
         allCashFlows += airlineWeeklyCashFlow
         allCashFlows ++= computeAccumulateCashFlow(airlineWeeklyCashFlow)
 
@@ -554,6 +557,50 @@ object AirlineSimulation {
     }
     
     (totalLoanPayment, totalLoanInterest)
+  }
+
+  def updateBonds(airline: Airline, paymentCycle: Int): (Long, Long, Long) = {
+    var netProceeds = 0L
+    var interestPayment = 0L
+    var principalPayment = 0L
+
+    BankSource.loadCorporateBondsByAirline(airline.id).foreach { bond =>
+      val renewalOffer =
+        if (bond.autoRenew && paymentCycle >= bond.maturityCycle) {
+          Bank.getBondMarket(airline.id, paymentCycle) match {
+            case Left(reason) =>
+              println(s"Auto-renewal unavailable for bond ${bond.id}: $reason; principal will be repaid")
+              None
+            case Right(market) =>
+              BondMarket.estimateOffer(bond.principal, bond.maturityCycle - bond.settlementCycle, market) match {
+                case Left(reason) =>
+                  println(s"Auto-renewal rejected for bond ${bond.id}: $reason; principal will be repaid")
+                  None
+                case Right(offer) => Some(offer)
+              }
+          }
+        } else {
+          None
+        }
+      val cashFlows = bond.cashFlowsAt(paymentCycle, renewAtMaturity = renewalOffer.isDefined)
+      netProceeds += cashFlows.netProceeds
+      interestPayment += cashFlows.interest
+      principalPayment += cashFlows.principal
+
+      if (cashFlows.matured) {
+        renewalOffer match {
+          case Some(offer) =>
+            BankSource.rolloverCorporateBond(bond.id, bond.renewedAt(paymentCycle, offer))
+            netProceeds -= offer.underwritingFee
+          case None =>
+            BankSource.deleteCorporateBond(bond.id)
+        }
+      } else if (cashFlows.nextPaymentCycle > bond.lastPaymentCycle) {
+        BankSource.updateCorporateBondLastPaymentCycle(bond.id, cashFlows.nextPaymentCycle)
+      }
+    }
+
+    (netProceeds, interestPayment, principalPayment)
   }
   
 //  def getTargetQuality(serviceFunding : Int, links : List[Link]) : Double = {

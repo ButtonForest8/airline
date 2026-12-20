@@ -506,6 +506,7 @@ package object controllers {
         "facilityConstruction" -> JsNumber(airlineCashFlow.facilityConstruction),
         "oilContract" -> JsNumber(airlineCashFlow.oilContract),
         "assetTransactions" -> JsNumber(airlineCashFlow.assetTransactions),
+        "bondFinancing" -> JsNumber(airlineCashFlow.bondFinancing),
         "period" -> JsString(airlineCashFlow.period.toString()),
         "cycle" -> JsNumber(airlineCashFlow.cycle)))
     }

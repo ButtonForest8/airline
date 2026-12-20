@@ -5,6 +5,7 @@ import com.patson.data.IncomeSource
 import com.patson.data.CycleSource
 import com.patson.data.AirlineSource
 import com.patson.data.AirplaneSource
+import com.patson.model.bank.{BondMarket, BondMarketSnapshot, BondOffer}
 
 object Bank {
   //val LOAN_TERMS = Map(52 -> 0.25 , 2 * 52 -> 0.28, 3 *52 -> 0.32, 5 * 52 -> 0.35)
@@ -14,6 +15,8 @@ object Bank {
   val MIN_LOAN_AMOUNT = 10000
   val MAX_LOAN_AMOUNT = 500000000 //500 million as max
   val LOAN_REAPPLY_MIN_INTERVAL = 13 //only every quarter
+  val LOAN_BASE_SPREAD = BigDecimal(0.04)
+  val BOND_MARKET_RATE_UNAVAILABLE = "The simulated SOFR market rate is not available yet"
   def getMaxLoan(airlineId : Int) : LoanReply = {
     val existingLoans = BankSource.loadLoansByAirline(airlineId)
     
@@ -61,7 +64,7 @@ object Bank {
     val currentCycle = CycleSource.loadCycle()
     BankSource.loadLoanInterestRateByCycle(currentCycle) match {
       case Some(currentRate) =>
-        getLoanOptions(principal, currentRate.annualRate, currentCycle)
+        getLoanOptions(principal, currentRate.annualRate + LOAN_BASE_SPREAD, currentCycle)
       case None =>
         List.empty[Loan]
     }
@@ -93,6 +96,42 @@ object Bank {
     }
     
     totalAssets
+  }
+
+  def getBondMarket(airlineId: Int, currentCycle: Int): Either[String, BondMarketSnapshot] = {
+    BankSource.loadLoanInterestRateByCycle(currentCycle) match {
+      case None => Left(BOND_MARKET_RATE_UNAVAILABLE)
+      case Some(marketRate) =>
+        val loans = BankSource.loadLoansByAirline(airlineId)
+        val bonds = BankSource.loadCorporateBondsByAirline(airlineId)
+        val activeBonds = bonds.filter(_.maturityCycle > currentCycle)
+        val outstandingDebt = loans.map(_.remainingPrincipal(currentCycle).max(0L)).sum +
+          activeBonds.map(_.principal).sum
+        val balance = AirlineSource.loadAirlineById(airlineId, false).map(_.getBalance()).getOrElse(0L)
+        val assetBase = Math.max(0L, getAssets(airlineId) + Math.max(0L, balance))
+        val previousMonthCycle = currentCycle - currentCycle % 4 - 1
+        val annualOperatingProfit = IncomeSource
+          .loadIncomeByAirline(airlineId, previousMonthCycle, Period.MONTHLY)
+          .map(_.links.profit * 13)
+          .getOrElse(0L)
+        val maxIssueAmount =
+          if (activeBonds.size >= BondMarket.MAX_OUTSTANDING_BONDS) 0L
+          else BondMarket.maxIssueAmount(assetBase, outstandingDebt, annualOperatingProfit)
+
+        Right(BondMarketSnapshot(
+          cycle = currentCycle,
+          sofr = marketRate.annualRate,
+          maxIssueAmount = maxIssueAmount,
+          outstandingDebt = outstandingDebt,
+          assetBase = assetBase,
+          annualOperatingProfit = annualOperatingProfit,
+          outstandingBondCount = activeBonds.size
+        ))
+    }
+  }
+
+  def getBondOffer(airlineId: Int, principal: Long, term: Int, currentCycle: Int): Either[String, BondOffer] = {
+    getBondMarket(airlineId, currentCycle).flatMap(BondMarket.estimateOffer(principal, term, _))
   }
   
   case class LoanReply(maxLoan : Long, rejectionOption : Option[String])

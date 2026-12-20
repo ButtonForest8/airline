@@ -26,6 +26,16 @@ Version 2.1 released at https://v2.airline-club.com
 1. Open another terminal, navigate to `airline-web`, run the web server by `activator run`
 1. The application should be accessible at `localhost:9000`
 
+### Existing database update: corporate bonds
+
+Fresh databases create the corporate bond table, track net bond proceeds in cash flow, and use the required market-rate precision during initialization. For an existing database, run this once from the repository root before starting the application; it adds missing bond columns, including the per-bond auto-renew setting:
+
+```sh
+java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.CorporateBondPatcher"
+```
+
+Bond auto-renewal can be enabled per bond from the bank screen. At maturity, the game attempts to refinance the face value at the then-current market yield and deducts the new underwriting fee; if the market will not underwrite the issue, the bond matures normally and principal is repaid.
+
 ## Banners
 Self notes, too much trouble for other people to set it up right now. Just do NOT enable the banner. (disabled by default, to enable change `bannerEnabled` in `application.conf`
 

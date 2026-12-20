@@ -464,6 +464,7 @@ function updateCashFlowSheet(airlineCashFlow) {
         $("#cashFlowSheet .facilityConstruction").text('$' + commaSeparateNumber(airlineCashFlow.facilityConstruction))
         $("#cashFlowSheet .oilContract").text('$' + commaSeparateNumber(airlineCashFlow.oilContract))
         $("#cashFlowSheet .assetTransactions").text('$' + commaSeparateNumber(airlineCashFlow.assetTransactions))
+        $("#cashFlowSheet .bondFinancing").text('$' + commaSeparateNumber(airlineCashFlow.bondFinancing))
 	}
 }
 

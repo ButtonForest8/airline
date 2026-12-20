@@ -2,6 +2,7 @@ package controllers
 
 import com.patson.data.{AirlineSource, BankSource, CycleSource}
 import com.patson.model.{Loan, _}
+import com.patson.model.bank.{BondMarket, CorporateBond}
 import com.patson.model.bank.LoanInterestRate
 import controllers.AuthenticationObject.AuthenticatedAirline
 import javax.inject.Inject
@@ -26,12 +27,35 @@ class BankApplication @Inject()(cc: ControllerComponents) extends AbstractContro
   }
 
   case class LoanRequest(requestedAmount: Long, requestedTerm: Int)
+  case class BondRequest(requestedAmount: Long, requestedTerm: Int)
   val loanForm = Form(
     Forms.mapping(
       "requestedAmount" -> Forms.longNumber,
       "requestedTerm" -> Forms.number
     )(LoanRequest.apply)(LoanRequest.unapply)
   )
+  val bondForm = Form(
+    Forms.mapping(
+      "requestedAmount" -> Forms.longNumber,
+      "requestedTerm" -> Forms.number
+    )(BondRequest.apply)(BondRequest.unapply)
+  )
+
+  private def bondJson(bond: CorporateBond, currentCycle: Int): JsObject = {
+    Json.obj(
+      "id" -> bond.id,
+      "principal" -> bond.principal,
+      "annualYield" -> bond.annualYield,
+      "underwritingFee" -> bond.underwritingFee,
+      "weeklyCoupon" -> bond.weeklyCoupon,
+      "issueCycle" -> bond.issueCycle,
+      "settlementCycle" -> bond.settlementCycle,
+      "maturityCycle" -> bond.maturityCycle,
+      "autoRenew" -> bond.autoRenew,
+      "remainingTerm" -> Math.max(0, bond.maturityCycle - currentCycle),
+      "status" -> (if (currentCycle < bond.settlementCycle) "Pending settlement" else "Outstanding")
+    )
+  }
 
   def viewLoans(airlineId : Int) = AuthenticatedAirline(airlineId) { request : AuthenticatedRequest[Any, Airline] =>
     Ok(Json.toJson(BankSource.loadLoansByAirline(request.user.id))(Writes.list(new LoanWrites(CycleSource.loadCycle()))))
@@ -105,5 +129,99 @@ class BankApplication @Inject()(cc: ControllerComponents) extends AbstractContro
     val currentCycle = CycleSource.loadCycle()
     val rates = BankSource.loadLoanInterestRatesFromCycle(currentCycle - 100).sortBy(_.cycle)
     Ok(Json.toJson(rates))
+  }
+
+  def getBondMarket(airlineId: Int) = AuthenticatedAirline(airlineId) { request =>
+    val currentCycle = CycleSource.loadCycle()
+    Bank.getBondMarket(request.user.id, currentCycle) match {
+      case Left(reason) => ServiceUnavailable(reason)
+      case Right(market) =>
+        Ok(Json.obj(
+          "sofr" -> market.sofr,
+          "maxIssueAmount" -> market.maxIssueAmount,
+          "outstandingDebt" -> market.outstandingDebt,
+          "assetBase" -> market.assetBase,
+          "annualOperatingProfit" -> market.annualOperatingProfit,
+          "outstandingBondCount" -> market.outstandingBondCount,
+          "terms" -> BondMarket.TERMS
+        ))
+    }
+  }
+
+  def getBondOffer(airlineId: Int, requestedAmount: Long, requestedTerm: Int) =
+    AuthenticatedAirline(airlineId) { request =>
+      val currentCycle = CycleSource.loadCycle()
+      Bank.getBondMarket(request.user.id, currentCycle) match {
+        case Left(reason) => ServiceUnavailable(reason)
+        case Right(market) =>
+          BondMarket.estimateOffer(requestedAmount, requestedTerm, market) match {
+            case Left(reason) =>
+              BadRequest(Json.obj("rejection" -> reason, "maxIssueAmount" -> market.maxIssueAmount))
+            case Right(offer) =>
+              Ok(Json.obj(
+                "principal" -> offer.principal,
+                "term" -> offer.term,
+                "sofr" -> offer.sofr,
+                "annualYield" -> offer.annualYield,
+                "underwritingFee" -> offer.underwritingFee,
+                "netProceeds" -> offer.netProceeds,
+                "weeklyCoupon" -> offer.weeklyCoupon,
+                "debtToAssetRatio" -> offer.debtToAssetRatio,
+                "maxIssueAmount" -> market.maxIssueAmount
+              ))
+          }
+      }
+    }
+
+  def viewBonds(airlineId: Int) = AuthenticatedAirline(airlineId) { request =>
+    val currentCycle = CycleSource.loadCycle()
+    Ok(Json.toJson(BankSource.loadCorporateBondsByAirline(request.user.id).map(bondJson(_, currentCycle))))
+  }
+
+  def setBondAutoRenew(airlineId: Int, bondId: Int) = AuthenticatedAirline(airlineId) { request =>
+    val enabledValue = request.body.asFormUrlEncoded.flatMap(_.get("enabled").flatMap(_.headOption))
+    enabledValue match {
+      case Some(value) if value == "true" || value == "false" =>
+        val enabled = value == "true"
+        val currentCycle = CycleSource.loadCycle()
+        BankSource.loadCorporateBondsByAirline(request.user.id).find(_.id == bondId) match {
+          case None => NotFound
+          case Some(bond) if bond.maturityCycle <= currentCycle =>
+            BadRequest("Cannot change auto-renewal after a bond has matured")
+          case Some(bond) =>
+            BankSource.updateCorporateBondAutoRenew(bondId, enabled)
+            Ok(bondJson(bond.copy(autoRenew = enabled), currentCycle))
+        }
+      case _ => BadRequest("Provide enabled=true or enabled=false")
+    }
+  }
+
+  def issueBond(airlineId: Int) = AuthenticatedAirline(airlineId) { implicit request =>
+    bondForm.bindFromRequest().fold(
+      formWithErrors => BadRequest(formWithErrors.errors.map(error => s"${error.key}: ${error.message}").mkString("; ")),
+      bondRequest => {
+        val currentCycle = CycleSource.loadCycle()
+        Bank.getBondMarket(request.user.id, currentCycle) match {
+          case Left(reason) => ServiceUnavailable(reason)
+          case Right(market) =>
+            BondMarket.estimateOffer(bondRequest.requestedAmount, bondRequest.requestedTerm, market) match {
+              case Left(reason) => BadRequest(reason)
+              case Right(offer) =>
+                val settlementCycle = currentCycle + 1
+                val bond = BankSource.saveCorporateBond(CorporateBond(
+                  airlineId = request.user.id,
+                  principal = offer.principal,
+                  annualYield = offer.annualYield,
+                  issueCycle = currentCycle,
+                  settlementCycle = settlementCycle,
+                  maturityCycle = settlementCycle + offer.term,
+                  lastPaymentCycle = currentCycle,
+                  underwritingFee = offer.underwritingFee
+                ))
+                Ok(bondJson(bond, currentCycle) + ("netProceeds" -> JsNumber(offer.netProceeds)))
+            }
+        }
+      }
+    )
   }
 }

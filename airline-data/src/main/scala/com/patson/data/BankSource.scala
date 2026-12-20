@@ -6,10 +6,39 @@ import com.patson.model._
 import java.sql.Connection
 
 import com.patson.model.bank.LoanInterestRate
+import com.patson.model.bank.CorporateBond
 
 
 
 object BankSource {
+  def loadCorporateBondsByAirline(airlineId: Int): List[CorporateBond] = {
+    CorporateBondSource.loadByAirline(airlineId)
+  }
+
+  def saveCorporateBond(bond: CorporateBond): CorporateBond = {
+    CorporateBondSource.save(bond)
+  }
+
+  def rolloverCorporateBond(maturedBondId: Int, renewal: CorporateBond): CorporateBond = {
+    CorporateBondSource.rollover(maturedBondId, renewal)
+  }
+
+  def updateCorporateBondLastPaymentCycle(bondId: Int, cycle: Int): Unit = {
+    CorporateBondSource.updateLastPaymentCycle(bondId, cycle)
+  }
+
+  def updateCorporateBondAutoRenew(bondId: Int, enabled: Boolean): Unit = {
+    CorporateBondSource.updateAutoRenew(bondId, enabled)
+  }
+
+  def deleteCorporateBond(bondId: Int): Unit = {
+    CorporateBondSource.delete(bondId)
+  }
+
+  def deleteCorporateBondsByAirline(airlineId: Int): Unit = {
+    CorporateBondSource.deleteByAirline(airlineId)
+  }
+
 //case class Loan(airlineId : Int, principal : Long, annualRate : BigDecimal, creationCycle : Int, lastPaymentCycle : Int, term : Int, var id : Int = 0) extends IdObject {
   def saveLoan(loan: Loan) = {
      //open the hsqldb

@@ -2865,8 +2865,10 @@ function getLinkNegotiation(callback) {
                 var negotiationInfo = result.negotiationInfo
                 negotiationOddsLookup = negotiationInfo.odds
                 var antitrustInfo = result.antitrust
-                var antitrustText = 'Local antitrust in ' + antitrustInfo.countryName + ': ' +
-                    antitrustInfo.maximumMarketSharePercent + '% market-share limit after ' +
+                var antitrustText = 'Competition authority status - ' + antitrustInfo.status + ' in ' +
+                    antitrustInfo.countryName + ': current market share ' +
+                    Number(antitrustInfo.currentMarketSharePercent).toFixed(1) + '%; local cap ' +
+                    antitrustInfo.maximumMarketSharePercent + '% after ' +
                     antitrustInfo.routeCountExemption + ' routes (' + antitrustInfo.routeCount + ' currently).'
                 if (antitrustInfo.restrictionReason) {
                     antitrustText += ' ' + antitrustInfo.restrictionReason

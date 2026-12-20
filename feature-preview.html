@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Airline Manager — Feature Preview</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172437;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --paper: #ffffff;
+      --wash: #f3f6fa;
+      --navy: #172b4d;
+      --blue: #2874c8;
+      --blue-wash: #eaf3ff;
+      --green: #14804a;
+      --green-wash: #eaf8f0;
+      --amber: #9a5b08;
+      --amber-wash: #fff6e5;
+      --red: #b42318;
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; color: var(--ink); background: var(--wash); }
+
+    button, input, select { font: inherit; }
+
+    .app { display: grid; min-height: 100vh; grid-template-columns: 220px minmax(0, 1fr); }
+
+    aside { padding: 26px 16px; color: #e8eef7; background: var(--navy); }
+
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 28px; font-size: 17px; font-weight: 750; }
+    .brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: #347ac5; }
+    .nav-label { margin: 18px 10px 8px; color: #a7b7cc; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .nav-button { display: flex; width: 100%; gap: 10px; align-items: center; padding: 11px 12px; border: 0; border-radius: 8px; color: #dce5f1; background: transparent; text-align: left; cursor: pointer; }
+    .nav-button:hover, .nav-button.active { color: #fff; background: #28466f; }
+    .nav-icon { width: 18px; text-align: center; }
+    .airline-chip { margin: 40px 8px 0; padding: 12px; border: 1px solid #ffffff24; border-radius: 9px; color: #dce5f1; font-size: 12px; }
+    .airline-chip strong { display: block; margin-bottom: 3px; color: #fff; font-size: 13px; }
+
+    main { min-width: 0; padding: 26px clamp(18px, 4vw, 52px) 48px; }
+    .topline { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 30px; }
+    .crumb { color: var(--muted); font-size: 13px; }
+    .profile { display: flex; align-items: center; gap: 9px; color: #34445a; font-size: 13px; }
+    .avatar { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 50%; color: #fff; background: #4077ad; font-weight: 700; }
+    .demo { display: inline-flex; gap: 7px; align-items: center; padding: 6px 10px; border: 1px solid #f1d38f; border-radius: 20px; color: #805100; background: var(--amber-wash); font-size: 12px; font-weight: 650; }
+    h1 { margin: 0; color: #142238; font-size: clamp(26px, 3vw, 34px); letter-spacing: -.03em; }
+    h2 { margin: 0; font-size: 18px; }
+    h3 { margin: 0 0 4px; font-size: 15px; }
+    p { margin: 0; }
+    .subheading { margin-top: 5px; color: var(--muted); }
+    .page-heading { display: flex; justify-content: space-between; gap: 20px; align-items: end; margin-bottom: 25px; }
+    .heading-actions { display: flex; gap: 8px; }
+    .button { padding: 9px 13px; border: 1px solid var(--line); border-radius: 7px; color: #334155; background: #fff; font-weight: 650; cursor: pointer; }
+    .button.primary { border-color: var(--blue); color: #fff; background: var(--blue); }
+    .button:disabled { color: #94a3b8; background: #f1f5f9; cursor: not-allowed; }
+
+    .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .metric, .card { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); box-shadow: 0 2px 6px #17243708; }
+    .metric { padding: 16px 18px; }
+    .metric-label { color: var(--muted); font-size: 12px; }
+    .metric-value { margin-top: 4px; color: #192b44; font-size: 23px; font-weight: 750; letter-spacing: -.02em; }
+    .metric-note { margin-top: 2px; color: var(--green); font-size: 12px; }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); gap: 16px; align-items: start; }
+    .stack { display: grid; gap: 16px; }
+    .card { padding: 20px; }
+    .card-heading { display: flex; justify-content: space-between; gap: 12px; align-items: start; margin-bottom: 17px; }
+    .card-description { margin-top: 4px; color: var(--muted); font-size: 13px; }
+    .pill { padding: 4px 8px; border-radius: 20px; color: #17653d; background: var(--green-wash); font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .pill.blue { color: #1b5b9c; background: var(--blue-wash); }
+    .pill.amber { color: var(--amber); background: var(--amber-wash); }
+    .bond-inputs { display: grid; grid-template-columns: 1fr 145px; gap: 12px; margin: 15px 0; }
+    label { display: grid; gap: 6px; color: #475569; font-size: 12px; font-weight: 650; }
+    input, select { width: 100%; padding: 10px 11px; border: 1px solid #cbd5e1; border-radius: 7px; color: var(--ink); background: white; }
+    .quote { padding: 14px; border: 1px solid #d5e6f8; border-radius: 8px; background: #f5faff; }
+    .quote-main { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    .yield { color: #175c9e; font-size: 22px; font-weight: 760; }
+    .quote-details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #dbe8f5; }
+    .detail-label { color: var(--muted); font-size: 11px; }
+    .detail-value { margin-top: 2px; font-size: 13px; font-weight: 700; }
+    .footnote { margin-top: 10px; color: var(--muted); font-size: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+    th { padding: 9px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 650; }
+    td { padding: 12px 8px; border-bottom: 1px solid #edf1f5; font-size: 13px; }
+    tr:last-child td { border-bottom: 0; }
+    .renew-toggle { position: relative; width: 42px; height: 24px; padding: 0; border: 0; border-radius: 20px; background: #cbd5e1; cursor: pointer; vertical-align: middle; }
+    .renew-toggle::after { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0003; content: ""; transition: transform .18s ease; }
+    .renew-toggle[aria-checked="true"] { background: #1b8c56; }
+    .renew-toggle[aria-checked="true"]::after { transform: translateX(18px); }
+    .toggle-label { display: inline-block; min-width: 25px; margin-left: 6px; color: #516173; font-size: 11px; }
+    .callout { padding: 12px 13px; border-left: 3px solid #dfa329; border-radius: 5px; color: #654307; background: var(--amber-wash); font-size: 12px; }
+    .callout.success { border-color: #31a56b; color: #155e3a; background: var(--green-wash); }
+    .chart { width: 100%; height: auto; margin: 3px 0 0; }
+    .chart-labels { display: flex; justify-content: space-between; color: #8491a1; font-size: 10px; }
+    .share-row { margin: 16px 0; }
+    .share-title { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: 13px; }
+    .track { height: 10px; overflow: hidden; border-radius: 8px; background: #e8edf3; }
+    .fill { height: 100%; border-radius: inherit; background: #3582ce; }
+    .fill.limit { background: #da9d27; }
+    .market-note { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+    .disabled-route { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); }
+    .fuel-price { color: #173c60; font-size: 30px; font-weight: 760; letter-spacing: -.04em; }
+    .range-labels { display: flex; justify-content: space-between; margin-top: 7px; color: var(--muted); font-size: 11px; }
+    .fuel-range { position: relative; height: 8px; margin: 17px 0 4px; border-radius: 8px; background: linear-gradient(90deg, #39a878 0%, #e0b449 48%, #de7a48 75%, #b83333 100%); }
+    .fuel-marker { position: absolute; top: -5px; left: 25%; width: 18px; height: 18px; border: 3px solid white; border-radius: 50%; background: #245c93; box-shadow: 0 0 0 1px #245c93; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .notice { margin-top: 24px; padding: 13px 15px; border: 1px solid #d7e3ef; border-radius: 8px; color: #496177; background: #eef5fb; font-size: 12px; }
+    .small { color: var(--muted); font-size: 11px; }
+
+    @media (max-width: 900px) {
+      .content-grid { grid-template-columns: 1fr; }
+      .app { grid-template-columns: 180px minmax(0, 1fr); }
+    }
+    @media (max-width: 650px) {
+      .app { display: block; }
+      aside { padding: 10px 12px; }
+      .brand { padding: 3px 6px 10px; }
+      .nav-label, .airline-chip { display: none; }
+      .nav-list { display: flex; gap: 4px; overflow-x: auto; }
+      .nav-button { width: auto; flex: 0 0 auto; padding: 8px 10px; }
+      main { padding: 18px 14px 32px; }
+      .topline { margin-bottom: 22px; }
+      .page-heading { align-items: start; flex-direction: column; }
+      .metrics { grid-template-columns: 1fr; gap: 9px; }
+      .metric { padding: 12px 14px; }
+      .metric-value { font-size: 20px; }
+      .bond-inputs { grid-template-columns: 1fr; }
+      .quote-details { grid-template-columns: 1fr; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand"><span class="brand-mark">✈</span> Airline Manager</div>
+      <div class="nav-label">Company</div>
+      <div class="nav-list" role="navigation" aria-label="Feature preview">
+        <button class="nav-button active" data-section="finance"><span class="nav-icon">▤</span> Finance</button>
+        <button class="nav-button" data-section="competition"><span class="nav-icon">◎</span> Competition</button>
+        <button class="nav-button" data-section="fuel"><span class="nav-icon">◒</span> Fuel market</button>
+      </div>
+      <div class="airline-chip"><strong>Northstar Air</strong>Player airline · United States</div>
+    </aside>
+
+    <main>
+      <div class="topline">
+        <div class="crumb">Northstar Air <span aria-hidden="true">/</span> Management</div>
+        <div class="profile"><span class="demo">● Visual demo · sample data</span><span class="avatar">N</span></div>
+      </div>
+
+      <div class="page-heading">
+        <div>
+          <h1 id="page-title">Finance</h1>
+          <p class="subheading" id="page-subtitle">Manage borrowing, issue bonds, and monitor your capital position.</p>
+        </div>
+        <div class="heading-actions"><button class="button">Current cycle: 248</button></div>
+      </div>
+
+      <div class="metrics" aria-label="Sample company metrics">
+        <div class="metric"><div class="metric-label">Available cash</div><div class="metric-value">$178.4M</div><div class="metric-note">Cash balance</div></div>
+        <div class="metric"><div class="metric-label">Annual operating profit</div><div class="metric-value">$24.8M</div><div class="metric-note">Last 12 months</div></div>
+        <div class="metric"><div class="metric-label">Simulated SOFR</div><div class="metric-value">4.50%</div><div class="metric-note">Benchmark for new debt</div></div>
+      </div>
+
+      <section class="section active" id="finance">
+        <div class="content-grid">
+          <div class="stack">
+            <article class="card">
+              <div class="card-heading">
+                <div><h2>Issue a corporate bond</h2><p class="card-description">Preview the market's estimated terms before issuing.</p></div>
+                <span class="pill blue">Market open</span>
+              </div>
+              <div class="bond-inputs">
+                <label>Issue amount
+                  <input aria-label="Issue amount" value="$50,000,000" readonly>
+                </label>
+                <label>Term
+                  <select aria-label="Bond term"><option>5 years</option></select>
+                </label>
+              </div>
+              <div class="quote">
+                <div class="quote-main"><div><div class="detail-label">Estimated annual yield</div><div class="yield">8.15%</div></div><div class="small">SOFR 4.50% + credit spread</div></div>
+                <div class="quote-details">
+                  <div><div class="detail-label">Underwriting fee</div><div class="detail-value">$750,000</div></div>
+                  <div><div class="detail-label">Net proceeds</div><div class="detail-value">$49,250,000</div></div>
+                  <div><div class="detail-label">Weekly coupon</div><div class="detail-value">$78,366</div></div>
+                </div>
+                <p class="footnote">Net proceeds arrive next cycle. Yield reflects leverage, profitability, company size, issue size, term, and market rates.</p>
+              </div>
+              <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="button primary" type="button" disabled>Issue Bond · demo only</button></div>
+            </article>
+
+            <article class="card">
+              <div class="card-heading">
+                <div><h2>Outstanding bonds</h2><p class="card-description">Choose whether to refinance each bond at maturity.</p></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Face value</th><th>Yield</th><th>Weekly coupon</th><th>Maturity</th><th>Auto-renew</th></tr></thead>
+                  <tbody>
+                    <tr>
+                      <td>$50,000,000</td><td>8.15%</td><td>$78,366</td><td>3 years</td>
+                      <td><button class="renew-toggle" type="button" role="switch" aria-checked="true" aria-label="Turn auto-renew off"></button><span class="toggle-label">On</span></td>
+                    </tr>
+                    <tr>
+                      <td>$12,000,000</td><td>7.40%</td><td>$17,077</td><td>5 years</td>
+                      <td><button class="renew-toggle" type="button" role="switch" aria-checked="false" aria-label="Turn auto-renew on"></button><span class="toggle-label">Off</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="callout success" id="renew-status" style="margin-top:13px">Auto-renew is on for the first bond. At maturity, it will be refinanced at the then-current yield if the market approves it.</div>
+              <p class="footnote">Refinancing avoids a principal cash-out, but the new underwriting fee is charged. If the market declines the issue, principal is repaid normally.</p>
+            </article>
+          </div>
+
+          <div class="stack">
+            <article class="card">
+              <div class="card-heading"><div><h2>Credit profile</h2><p class="card-description">What the bond market sees today</p></div></div>
+              <div class="share-row"><div class="share-title"><span>Debt / asset base</span><strong>42%</strong></div><div class="track"><div class="fill" style="width:42%"></div></div></div>
+              <div class="share-row"><div class="share-title"><span>Operating margin</span><strong>8.6%</strong></div><div class="track"><div class="fill" style="width:68%"></div></div></div>
+              <div class="callout">These are illustrative figures. Actual quotes depend on current airline finances and market conditions.</div>
+            </article>
+            <article class="card">
+              <div class="card-heading"><div><h2>Rate history</h2><p class="card-description">Simulated secured overnight financing rate</p></div></div>
+              <svg class="chart" viewBox="0 0 420 150" role="img" aria-label="Illustrative SOFR history chart">
+                <path d="M32 20H410M32 55H410M32 90H410M32 125H410" stroke="#e8edf3" fill="none"/>
+                <path d="M32 106 L65 99 L98 102 L131 83 L164 88 L197 73 L230 78 L263 59 L296 64 L329 47 L362 53 L395 43" fill="none" stroke="#3681c8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M32 106 L65 99 L98 102 L131 83 L164 88 L197 73 L230 78 L263 59 L296 64 L329 47 L362 53 L395 43 L395 130 L32 130Z" fill="#3681c8" opacity=".08"/>
+                <text x="2" y="24" fill="#8794a3" font-size="10">6%</text><text x="2" y="94" fill="#8794a3" font-size="10">4%</text><text x="2" y="129" fill="#8794a3" font-size="10">3%</text>
+              </svg>
+              <div class="chart-labels"><span>Cycle 144</span><span>Cycle 248</span></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="competition">
+        <div class="content-grid">
+          <article class="card">
+            <div class="card-heading"><div><h2>Local competition rules</h2><p class="card-description">Illustrative U.S. market share and legal cap</p></div><span class="pill amber">Approaching limit</span></div>
+            <div class="share-row"><div class="share-title"><span>Northstar Air market share</span><strong>43% of 50%</strong></div><div class="track"><div class="fill limit" style="width:86%"></div></div></div>
+            <div class="market-note"><span>Current share</span><strong>43%</strong></div>
+            <div class="market-note"><span>Local legal cap</span><strong>50%</strong></div>
+            <div class="callout" style="margin-top:18px">Route growth and capacity increases can be restricted when the airline reaches the local competition limit. Limits depend on country and market size.</div>
+          </article>
+          <article class="card">
+            <div class="card-heading"><div><h2>Route capacity</h2><p class="card-description">Example of a route blocked by local law</p></div></div>
+            <div class="share-title"><span>New York (JFK) → Chicago (ORD)</span><span class="pill amber">Capacity locked</span></div>
+            <p class="card-description" style="margin:12px 0 16px">This expansion would take your airline above the current local market-share limit.</p>
+            <button class="button" type="button" disabled>Increase capacity · blocked by law</button>
+            <p class="footnote">Sample screen only; the live game applies its country-specific rules and early-growth threshold.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="fuel">
+        <div class="content-grid">
+          <div class="stack">
+            <article class="card">
+              <div class="card-heading"><div><h2>Jet fuel market</h2><p class="card-description">Illustrative oil-price history per barrel</p></div><span class="pill">Normal market</span></div>
+              <div class="fuel-price">$87.40 <span class="small">/ barrel</span></div>
+              <div class="fuel-range"><span class="fuel-marker"></span></div>
+              <div class="range-labels"><span>$25 floor</span><span>$85 benchmark</span><span>$280 ceiling</span></div>
+              <svg class="chart" viewBox="0 0 600 190" role="img" aria-label="Illustrative jet fuel price history with rare spikes">
+                <path d="M35 25H590M35 65H590M35 105H590M35 145H590" stroke="#e8edf3" fill="none"/>
+                <path d="M35 116 L67 113 L99 120 L131 108 L163 112 L195 104 L227 111 L259 105 L291 108 L323 101 L355 106 L387 98 L419 101 L451 93 L483 100 L515 80 L547 88 L579 84" fill="none" stroke="#31866a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M483 100 L515 80 L547 88 L579 84" fill="none" stroke="#d98532" stroke-width="3" stroke-linecap="round"/>
+                <text x="2" y="29" fill="#8794a3" font-size="10">$250</text><text x="2" y="109" fill="#8794a3" font-size="10">$100</text><text x="2" y="149" fill="#8794a3" font-size="10">$25</text>
+              </svg>
+              <div class="chart-labels"><span>Older cycles</span><span>Current cycle</span></div>
+            </article>
+          </div>
+          <article class="card">
+            <div class="card-heading"><div><h2>Price model</h2><p class="card-description">Most weeks stay near the benchmark</p></div></div>
+            <div class="callout success">Normal weeks use modest price noise and mean reversion. Rare supply or demand shocks can move prices sharply.</div>
+            <div class="market-note"><span>Long-run benchmark</span><strong>$85</strong></div>
+            <div class="market-note"><span>Hard lower bound</span><strong>$25</strong></div>
+            <div class="market-note"><span>Hard upper bound</span><strong>$280</strong></div>
+            <p class="footnote">Rock-bottom and extreme-spike prices are unusual, not everyday prices. This demo chart is hand-drawn sample data, not a live simulation.</p>
+          </article>
+        </div>
+      </section>
+
+      <div class="notice">This is a static visual preview with sample values. Controls only demonstrate the interface; no account, game data, pricing API, or simulation is connected.</div>
+    </main>
+  </div>
+  <script>
+    const titles = {
+      finance: ["Finance", "Manage borrowing, issue bonds, and monitor your capital position."],
+      competition: ["Competition rules", "See how local market-share limits affect route growth."],
+      fuel: ["Fuel market", "Follow normal price movement and rare supply or demand shocks."]
+    };
+
+    document.querySelectorAll(".nav-button").forEach((button) => {
+      button.addEventListener("click", () => {
+        const selected = button.dataset.section;
+        document.querySelectorAll(".nav-button").forEach((item) => item.classList.toggle("active", item === button));
+        document.querySelectorAll(".section").forEach((section) => section.classList.toggle("active", section.id === selected));
+        document.querySelector("#page-title").textContent = titles[selected][0];
+        document.querySelector("#page-subtitle").textContent = titles[selected][1];
+      });
+    });
+
+    document.querySelectorAll(".renew-toggle").forEach((toggle, index) => {
+      toggle.addEventListener("click", () => {
+        const enabled = toggle.getAttribute("aria-checked") !== "true";
+        toggle.setAttribute("aria-checked", String(enabled));
+        toggle.setAttribute("aria-label", `Turn auto-renew ${enabled ? "off" : "on"}`);
+        toggle.nextElementSibling.textContent = enabled ? "On" : "Off";
+        document.querySelector("#renew-status").textContent = enabled
+          ? `Auto-renew is on for bond ${index + 1}. At maturity, it will be refinanced at the then-current yield if the market approves it.`
+          : `Auto-renew is off for bond ${index + 1}. Its principal will be due at maturity.`;
+      });
+    });
+  </script>
+</body>
+</html>

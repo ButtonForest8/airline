@@ -11,20 +11,54 @@ Version 2.1 released at https://v2.airline-club.com
 
 
 
-## Setup
-1. install git :D of course
-1. clone this repo ;D , to setup for V2 use `git checkout v2`
-1. Install at least java development kit 8+
-1. The 2 main projects are : airline-web (all the front-end stuff) and airline-data (the backend simulation).(Optional) If you want to import them to Scala IDE (if you want to code), goto the folder of those and run `activator eclipse` to generate the eclipse project files and then import those projects into your IDE
-1. This runs on mysql db (install veresion 5.x, i heard newest version 8.x? might not work). install Mysql server and then create database `airline_v2_1`, create a user `sa`, for password you might use `admin` or change it to something else. Make sure you change the corresponding password logic in the code to match that (https://github.com/patsonluk/airline/blob/master/airline-data/src/main/scala/com/patson/data/Constants.scala#L99)
-1. `airline-web` has dependency on `airline-data`, hence navigate to `airline-data` and run `activator publishLocal`. If you see [encoding error](https://github.com/patsonluk/airline/issues/267), add character_set_server=utf8mb4 to your /etc/my.cnf and restart mysql. it's a unicode characters issue, see https://stackoverflow.com/questions/10957238/incorrect-string-value-when-trying-to-insert-utf-8-into-mysql-via-jdbc
-1. You would need to initialize the DB and data on first run. In `airline-data`, run `activator run`, then choose the one that runs `MainInit`. It will take awhile to init everything.
-1. Set `google.mapKey` in [`application.conf`](https://github.com/patsonluk/airline/blob/master/airline-web/conf/application.conf#L69) with ur google map API key value. This might not necessary if you run on local host (?) , but if you want to host a public one, your probably need to apply one from google and enable the map API. Be careful with setting budget and limit, google gives some free credit but it CAN go over and you might get charged!
-1. (Optional) For the "Flight search" function to work, install elastic search 7.x, see https://www.elastic.co/guide/en/elasticsearch/reference/current/install-elasticsearch.html . For windows, I recommand downloading the zip archive and just unzip it - the MSI installer did not work on my PC
-1. (Optional) For airport image search and email service for user pw reset - refer to https://github.com/patsonluk/airline/blob/master/airline-web/README
-1. Now run the background simulation by staying in `airline-data`, run `activator run`, select option `MainSimulation`. It should now run the backgroun simulation
-1. Open another terminal, navigate to `airline-web`, run the web server by `activator run`
-1. The application should be accessible at `localhost:9000`
+## Local preview
+
+For a no-install visual tour of the new screens, open [feature-preview.html](./feature-preview.html) directly in a browser. Its controls are illustrative only and do not connect to the game.
+
+You need Java 17 and a local MySQL-compatible database. Docker with the Compose plugin is one way to start MySQL 5.7 with development-only credentials; an already-running local MySQL or MariaDB server also works when configured for the game.
+
+1. Start the database from the repository root and wait for it to become healthy:
+
+   ```sh
+   docker compose up -d --wait db
+   ```
+
+2. On the first run only, initialize the database and reference data, then publish the data module for the web app:
+
+   ```sh
+   (cd airline-data && java -jar ../sbt-launch.jar "runMain com.patson.init.MainInit")
+   java -jar sbt-launch.jar "project airlineData" publishLocal
+   ```
+
+   Initialization can take a while. Run `MainInit` from `airline-data` because it reads reference files relative to that directory.
+
+3. Optional: to advance the game, start the simulation in a terminal:
+
+   ```sh
+   java -jar sbt-launch.jar "project airlineData" "runMain com.patson.MainSimulation"
+   ```
+
+   For a UI-only preview, skip this step; the simulation is a separate process.
+
+   To advance exactly one cycle and exit instead of starting the recurring simulation:
+
+   ```sh
+   java -jar sbt-launch.jar "project airlineData" "runMain com.patson.MainSingleCycle"
+   ```
+
+   This runs the normal cycle and post-cycle jobs, increments the saved cycle, then exits. It permanently changes the selected database; do not run it if you only want to inspect the UI.
+
+4. Start the website:
+
+   ```sh
+   java -jar sbt-launch.jar "project airlineWeb" run
+   ```
+
+5. Open [http://localhost:9000](http://localhost:9000), register an account, and create an airline. A Google Maps API key is optional for previewing, but map features may be unavailable without one.
+
+Stop the web process with Ctrl-C (and the simulation too, if you started it). `docker compose down` stops MySQL but preserves its named data volume, so your game is still there next time. The Compose credentials are for local development only.
+
+Optional: Elasticsearch 7.x is needed for flight search. Airport image search and password-reset email need additional Google/API configuration; they are not required for a basic preview.
 
 ### Existing database update: corporate bonds
 
@@ -34,7 +68,32 @@ Fresh databases create the corporate bond table, track net bond proceeds in cash
 java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.CorporateBondPatcher"
 ```
 
-Bond auto-renewal can be enabled per bond from the bank screen. At maturity, the game attempts to refinance the face value at the then-current market yield and deducts the new underwriting fee; if the market will not underwrite the issue, the bond matures normally and principal is repaid.
+Bond auto-renewal can be enabled per bond from the financing screen. At maturity, the game attempts to refinance the face value at the then-current market yield and deducts the new underwriting fee; if the market will not underwrite the issue, the bond matures normally and principal is repaid.
+
+### Existing database update: equity market
+
+For an existing database, run this from the repository root before starting the application. It creates the equity listing, price-history, and corporate-action tables and adds equity financing to cash-flow records without resetting game data. The patcher is safe to rerun after upgrades to add the new ticker and DCF-history fields:
+
+```sh
+java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.EquityMarketPatcher"
+```
+
+The equity screen models an IPO with a 20% initial public float and a 5% underwriting fee, follow-on offerings with a 2.5% fee, and per-share dividends or public-float buybacks subject to cash and earnings limits. IPO pricing uses a simple perpetuity DCF of annualized free cash flow, weighted average cost of capital, and the residual after interest-bearing debt. The simulated SOFR informs the cost of equity and debt; the UI shows the DCF inputs, WACC, and the cash-flow history used. Cash plus operating assets provide an asset-value floor, and at least 13 weekly records are required before annualizing FCF for the DCF. Tickers are unique and contain 1-5 letters. Listed share prices move toward the DCF equity value per share each cycle with bounded market shocks. Market-cap and firm-value rankings include listed airlines only. Shares are held by a modeled outside investor pool; player-to-player stock trading is not implemented.
+
+The Oil screen calls legacy fixed-volume oil contracts **jet fuel swaps** and shows an indicative maturity curve based on simulated spot, carry, and a maturity risk spread. This is a simplified in-game curve, not a live commodity-market feed.
+
+## Cloudflare deployment
+
+This project is not a Worker that can be deployed by simply connecting this repository to Workers Builds. It is a Scala/Play JVM application plus a separate MySQL database and a stateful Pekko simulation process.
+
+Cloudflare **Containers** can run Linux applications such as a Java app, but require a Worker to start and route requests to the container, and are available on a Workers Paid plan. A Cloudflare deployment would still need:
+
+- A container image and a Worker/Container gateway for the Play web app.
+- A MySQL database reachable by the app. Hyperdrive is a Worker binding; this Java process cannot use that binding directly. Cloudflare D1 is SQLite and is not a drop-in replacement for this application's MySQL JDBC database.
+- A safe scheduled simulation design. `MainSingleCycle` now runs one full cycle and exits, but it does not yet use a database lock or idempotency key. A Cloudflare schedule must prevent retries or overlapping triggers from advancing the shared cycle twice. Cloudflare's Cron Container example is designed for short-lived tasks, so first measure whether one complete cycle fits the platform's limits.
+- A replacement or reconfiguration for Pekko remoting: the current simulation and web processes assume localhost networking, which will not work unchanged across separate hosted containers.
+
+So, yes, Cloudflare Containers may be a future hosting option, but connecting Git alone and scheduling a couple of jobs is not enough. For the quickest deployment of the current code, use a JVM-capable container host or VM with a managed MySQL database; Cloudflare can still provide DNS/CDN/proxying. For Containers, first build and test the app image and one-cycle job, then add a Worker gateway and Cron Trigger. See Cloudflare's [Containers](https://developers.cloudflare.com/containers/), [Cron Container example](https://developers.cloudflare.com/containers/examples/cron/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), and [Git integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/) documentation.
 
 ## Banners
 Self notes, too much trouble for other people to set it up right now. Just do NOT enable the banner. (disabled by default, to enable change `bannerEnabled` in `application.conf`

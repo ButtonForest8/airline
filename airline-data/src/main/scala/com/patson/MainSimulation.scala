@@ -14,17 +14,17 @@ import scala.concurrent.Await
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.duration.Duration
 
-object MainSimulation extends App {
+object MainSimulation {
   val CYCLE_DURATION : Int = 30 * 60
   var currentWeek: Int = 0
+
+  def main(args: Array[String]): Unit = mainFlow()
 
 //  implicit val actorSystem = ActorSystem("rabbit-akka-stream")
 
 //  import actorSystem.dispatcher
 
 //  implicit val materializer = FlowMaterializer()
-  
-  mainFlow
   
   def mainFlow() = {
     val actor = actorSystem.actorOf(Props[MainSimulationActor])
@@ -72,6 +72,8 @@ object MainSimulation extends App {
       val airplanes = AirplaneSimulation.airplaneSimulation(cycle)
       println("Airline simulation")
       AirlineSimulation.airlineSimulation(cycle, flightLinkResult, loungeResult, airplanes)
+      println("Equity market simulation")
+      EquityMarketSimulation.simulate(cycle)
       println("Country simulation")
       val countryChampionInfo = CountrySimulation.simulate(cycle)
 

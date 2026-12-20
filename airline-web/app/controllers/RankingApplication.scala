@@ -36,6 +36,7 @@ class RankingApplication @Inject()(cc: ControllerComponents) extends AbstractCon
       ranking.entry match {
         case airline : Airline =>
           result = result + ("airlineName" -> JsString(airline.name)) + ("airlineId" -> JsNumber(airline.id)) + ("airlineSlogan" -> JsString(airline.slogan.getOrElse("")))
+          ranking.ticker.foreach(ticker => result = result + ("ticker" -> JsString(ticker)))
         case link : Link =>
           val fromJson = Json.toJson(link.from)(SimpleAirportWrites)
           val toJson = Json.toJson(link.to)(SimpleAirportWrites)

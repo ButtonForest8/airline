@@ -1638,9 +1638,22 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
     val country = CountryCache.getCountry(incomingLink.from.countryCode)
       .orElse(CountrySource.loadCountryByCode(incomingLink.from.countryCode))
       .getOrElse(Country.fromCode(incomingLink.from.countryCode))
+    val countryMarketShares = CountrySource.loadMarketSharesByCountryCode(incomingLink.from.countryCode)
+    val totalCountryPassengers = countryMarketShares.map(_.airlineShares.values.foldLeft(BigInt(0))(_ + _)).getOrElse(BigInt(0))
+    val currentAirlinePassengers = countryMarketShares.flatMap(_.airlineShares.get(airlineId)).getOrElse(0L)
+    val currentMarketSharePercent =
+      if (totalCountryPassengers <= 0) BigDecimal(0)
+      else BigDecimal(currentAirlinePassengers) * 100 / BigDecimal(totalCountryPassengers)
+    val maximumMarketSharePercent = AntitrustLaw.maximumMarketShare(country) * 100
+    val competitionStatus =
+      if (routeCount < AntitrustLaw.ROUTE_COUNT_EXEMPTION) "Exempt by airline size"
+      else if (currentMarketSharePercent >= BigDecimal(maximumMarketSharePercent)) "At or above the local cap"
+      else "Below the local cap"
     var antitrustInfo = Json.obj(
       "countryName" -> JsString(country.name),
-      "maximumMarketSharePercent" -> JsNumber(AntitrustLaw.maximumMarketShare(country) * 100),
+      "maximumMarketSharePercent" -> JsNumber(maximumMarketSharePercent),
+      "currentMarketSharePercent" -> JsNumber(currentMarketSharePercent),
+      "status" -> JsString(competitionStatus),
       "routeCount" -> JsNumber(routeCount),
       "routeCountExemption" -> JsNumber(AntitrustLaw.ROUTE_COUNT_EXEMPTION)
     )

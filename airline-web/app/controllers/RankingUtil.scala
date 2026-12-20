@@ -1,7 +1,7 @@
 package controllers
 
-import com.patson.data.{AirlineSource, AirportSource, CycleSource, LinkSource, LoungeHistorySource}
-import com.patson.model._
+import com.patson.data.{AirlineSource, AirportSource, CycleSource, EquityMarketSource, LinkSource, LoungeHistorySource}
+import com.patson.model.{Airline, Bank, _}
  
 
 object RankingUtil {
@@ -13,13 +13,14 @@ object RankingUtil {
   
   def getRankings() : Map[RankingType.Value, List[Ranking]] = {
     checkCache()
+    refreshEquityRankings()
     cachedRankings
   }
   
   private def checkCache() = {
     val currentCycle = CycleSource.loadCycle()
     synchronized {
-      if (currentCycle != loadedCycle) {
+      if (currentCycle != loadedCycle || cachedRankings.isEmpty) {
         println("Updating ranking cache on cycle " + currentCycle)
         updateRankings() //get ranking on previous cycle
         println("Updated ranking cache on cycle " + currentCycle)
@@ -56,10 +57,65 @@ object RankingUtil {
     updatedRankings.put(RankingType.PASSENGER_NA, getPassengerByZoneRanking(linkConsumptionsByAirlineAndZone, airlinesById, RankingType.PASSENGER_NA, "NA"))
     updatedRankings.put(RankingType.PASSENGER_SA, getPassengerByZoneRanking(linkConsumptionsByAirlineAndZone, airlinesById, RankingType.PASSENGER_SA, "SA"))
     updatedRankings.put(RankingType.AVIATION_HUB, getAviationHubRanking())
+    updatedRankings ++= getEquityRankings(airlinesById, CycleSource.loadCycle())
     
     updateMovements(cachedRankings, updatedRankings.toMap)
     
     cachedRankings = updatedRankings.toMap
+  }
+
+  private def getEquityRankings(
+    airlinesById: Map[Int, Airline],
+    currentCycle: Int
+  ): Map[RankingType.Value, List[Ranking]] = {
+    val listings = EquityMarketSource.loadAllListings().flatMap { listing =>
+      airlinesById.get(listing.airlineId)
+        .filterNot(_.isGenerated)
+        .map(airline => (listing, airline, Bank.getOutstandingDebt(listing.airlineId, currentCycle)))
+    }
+
+    def ranked(
+      rankingType: RankingType.Value,
+      value: ((com.patson.model.bank.EquityListing, Airline, Long)) => BigDecimal
+    ): List[Ranking] =
+      listings.map { entry => (entry, value(entry)) }
+        .sortBy(_._2)(Ordering[BigDecimal].reverse)
+        .zipWithIndex
+        .map { case ((entry, rankedValue), index) =>
+          Ranking(
+            rankingType = rankingType,
+            key = entry._1.airlineId,
+            entry = entry._2,
+            ranking = index + 1,
+            rankedValue = rankedValue,
+            ticker = entry._1.ticker
+          )
+        }
+
+    Map(
+      RankingType.MARKET_CAP -> ranked(RankingType.MARKET_CAP, _._1.marketCapitalization),
+      RankingType.FIRM_VALUE -> ranked(
+        RankingType.FIRM_VALUE,
+        entry => entry._1.marketCapitalization + BigDecimal(entry._3)
+      )
+    )
+  }
+
+  private def refreshEquityRankings(): Unit = synchronized {
+    val airlinesById = AirlineSource.loadAllAirlines(fullLoad = true).map(airline => airline.id -> airline).toMap
+    val latest = getEquityRankings(airlinesById, CycleSource.loadCycle())
+    val rankingTypes = Set(RankingType.MARKET_CAP, RankingType.FIRM_VALUE)
+    val current = cachedRankings.filter { case (rankingType, _) => rankingTypes.contains(rankingType) }
+    val currentValues = current.map { case (rankingType, rankings) =>
+      rankingType -> rankings.map(ranking => (ranking.key, ranking.ranking, ranking.rankedValue))
+    }
+    val latestValues = latest.map { case (rankingType, rankings) =>
+      rankingType -> rankings.map(ranking => (ranking.key, ranking.ranking, ranking.rankedValue))
+    }
+    if (currentValues != latestValues) {
+      updateMovements(current, latest)
+      cachedRankings = (cachedRankings -- rankingTypes) ++ latest
+    }
   }
   
   private[this] def getPassengerRanking(linkConsumptions : Map[Int, List[LinkConsumptionDetails]], airlinesById : Map[Int, Airline]) : List[Ranking] = {
@@ -266,11 +322,19 @@ object RankingUtil {
 
 object RankingType extends Enumeration {
   type RankingType = Value
-  val PASSENGER, PASSENGER_MILE, REPUTATION, SERVICE_QUALITY, LINK_COUNT, LINK_PROFIT, LOUNGE, AIRPORT, INTERNATIONAL_PAX, DOMESTIC_PAX, PASSENGER_AS, PASSENGER_AF, PASSENGER_OC, PASSENGER_EU, PASSENGER_NA, PASSENGER_SA, AVIATION_HUB = Value
+  val PASSENGER, PASSENGER_MILE, REPUTATION, SERVICE_QUALITY, LINK_COUNT, LINK_PROFIT, LOUNGE, AIRPORT, INTERNATIONAL_PAX, DOMESTIC_PAX, PASSENGER_AS, PASSENGER_AF, PASSENGER_OC, PASSENGER_EU, PASSENGER_NA, PASSENGER_SA, AVIATION_HUB, MARKET_CAP, FIRM_VALUE = Value
 }
 
 
-case class Ranking(rankingType : RankingType.Value, key : Any, entry : Any, ranking : Int, rankedValue : Number, var movement : Int = 0)
+case class Ranking(
+  rankingType : RankingType.Value,
+  key : Any,
+  entry : Any,
+  ranking : Int,
+  rankedValue : Number,
+  var movement : Int = 0,
+  ticker: Option[String] = None
+)
 
 
 //class AirlineRanking(rankingType : RankingType.Value, airline : Airline, ranking : Int, rankedValue : Number, var movement : Int = 0) extends Ranking(rankingType, airline, ranking, rankedValue, movement) {

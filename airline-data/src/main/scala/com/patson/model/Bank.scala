@@ -98,15 +98,38 @@ object Bank {
     totalAssets
   }
 
+  def getOutstandingDebt(airlineId: Int, currentCycle: Int): Long = {
+    val loanPrincipal = BankSource.loadLoansByAirline(airlineId)
+      .filter(_.remainingTerm(currentCycle) > 0)
+      .map(loan => BigInt(Math.max(0L, loan.remainingPrincipal(currentCycle))))
+      .foldLeft(BigInt(0))(_ + _)
+    val bondPrincipal = BankSource.loadCorporateBondsByAirline(airlineId)
+      .filter(_.maturityCycle > currentCycle)
+      .map(bond => BigInt(Math.max(0L, bond.principal)))
+      .foldLeft(BigInt(0))(_ + _)
+    (loanPrincipal + bondPrincipal).min(BigInt(Long.MaxValue)).toLong
+  }
+
+  def getAnnualDebtCost(airlineId: Int, currentCycle: Int): Option[BigDecimal] = {
+    val loans = BankSource.loadLoansByAirline(airlineId)
+      .filter(_.remainingTerm(currentCycle) > 0)
+      .map(loan => (BigDecimal(Math.max(0L, loan.remainingPrincipal(currentCycle))), loan.annualRate))
+    val bonds = BankSource.loadCorporateBondsByAirline(airlineId)
+      .filter(_.maturityCycle > currentCycle)
+      .map(bond => (BigDecimal(Math.max(0L, bond.principal)), bond.annualYield))
+    val debt = loans ++ bonds
+    val totalPrincipal = debt.map(_._1).sum
+    if (totalPrincipal <= 0) None
+    else Some(debt.map { case (principal, rate) => principal * rate }.sum / totalPrincipal)
+  }
+
   def getBondMarket(airlineId: Int, currentCycle: Int): Either[String, BondMarketSnapshot] = {
     BankSource.loadLoanInterestRateByCycle(currentCycle) match {
       case None => Left(BOND_MARKET_RATE_UNAVAILABLE)
       case Some(marketRate) =>
-        val loans = BankSource.loadLoansByAirline(airlineId)
         val bonds = BankSource.loadCorporateBondsByAirline(airlineId)
         val activeBonds = bonds.filter(_.maturityCycle > currentCycle)
-        val outstandingDebt = loans.map(_.remainingPrincipal(currentCycle).max(0L)).sum +
-          activeBonds.map(_.principal).sum
+        val outstandingDebt = getOutstandingDebt(airlineId, currentCycle)
         val balance = AirlineSource.loadAirlineById(airlineId, false).map(_.getBalance()).getOrElse(0L)
         val assetBase = Math.max(0L, getAssets(airlineId) + Math.max(0L, balance))
         val previousMonthCycle = currentCycle - currentCycle % 4 - 1

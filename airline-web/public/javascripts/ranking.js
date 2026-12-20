@@ -71,6 +71,10 @@ function updateRankingTable(rankingType, rankings) {
 		rankingTable = $('#passengerRankSa')
     } else if (rankingType == "AVIATION_HUB") {
         rankingTable = $('#aviationHubRank')
+    } else if (rankingType == "MARKET_CAP") {
+        rankingTable = $('#marketCapRank')
+    } else if (rankingType == "FIRM_VALUE") {
+        rankingTable = $('#firmValueRank')
 	} else {
 		console.log("Unknown ranking type " + rankingType)
 	}
@@ -81,7 +85,7 @@ function updateRankingTable(rankingType, rankings) {
 		var currentAirlineRanking;
 		$.each(rankings, function(index, ranking) {
 			if (index < maxEntry) {
-				rankingTable.append(getRankingRow(ranking))
+				rankingTable.append(getRankingRow(ranking, rankingType))
 			}
 			if (activeAirline && !currentAirlineRanking && ranking.airlineId == activeAirline.id) {
 				currentAirlineRanking = ranking
@@ -90,18 +94,21 @@ function updateRankingTable(rankingType, rankings) {
 		
 		if (currentAirlineRanking) {
 			rankingTable.append(getDividerRow())
-			rankingTable.append(getRankingRow(currentAirlineRanking)) //lastly append a row of current airline
+			rankingTable.append(getRankingRow(currentAirlineRanking, rankingType)) //lastly append a row of current airline
 		}
 		
 	}
 }
 
-function getRankingRow(ranking) {
+function getRankingRow(ranking, rankingType) {
 	var row = $("<div class='table-row'></div>")
 	row.append("<div class='cell'>" + ranking.rank + "</div>")
 	row.append("<div class='cell'>" + getMovementLabel(ranking.movement) + "</div>")
 	if (ranking.airlineId) {
 		var entry = getAirlineSpan(ranking.airlineId, ranking.airlineName)
+		if (ranking.ticker) {
+			entry += " <span class='label'>(" + ranking.ticker + ")</span>"
+		}
 		if (ranking.rankInfo) {
 		    if (ranking.rankInfo.from && ranking.rankInfo.to) {
 		        entry += ' : ' + "<span style='vertical-align:bottom'>" + getAirportSpan(ranking.rankInfo.from) + "<img style='vertical-align:bottom; margin:0 3px;' src='assets/images/icons/12px/arrow-double.png'/>" + getAirportSpan(ranking.rankInfo.to) + "</span>"
@@ -118,7 +125,11 @@ function getRankingRow(ranking) {
 		var entry = getAirportSpan(ranking.airport1) + "<img style='vertical-align:bottom; margin:0 3px;' src='assets/images/icons/12px/arrow-double.png'/>" + getAirportSpan(ranking.airport2)
         row.append("<div class='cell'>" + entry + "</div>")
 	}
-	row.append("<div class='cell' style='text-align: right;'>" + commaSeparateNumber(ranking.rankedValue) + "</div>")
+	var rankedValue = commaSeparateNumber(ranking.rankedValue)
+	if (rankingType == "MARKET_CAP" || rankingType == "FIRM_VALUE") {
+		rankedValue = "$" + rankedValue
+	}
+	row.append("<div class='cell' style='text-align: right;'>" + rankedValue + "</div>")
 	
 	
 	return row

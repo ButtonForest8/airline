@@ -5,6 +5,7 @@ function showOilCanvas() {
 	setActiveDiv($("#oilCanvas"))
 	highlightTab($('.oilCanvasTab'))
 	loadOilPriceChart()
+	loadJetFuelSwapCurve()
 	loadOilDetails() 
     loadExistingOilContracts()
 }
@@ -26,6 +27,62 @@ function loadOilPriceChart() {
 	});
 	
 	
+}
+
+function loadJetFuelSwapCurve() {
+	$.ajax({
+		type: 'GET',
+		url: "jet-fuel-swap-curve",
+	    contentType: 'application/json; charset=utf-8',
+	    dataType: 'json',
+	    success: function(result) {
+			plotJetFuelSwapCurve(result.points, result.spotPrice, $("#oilCanvas #jetFuelSwapCurveChart"))
+	    },
+        error: function(jqXHR, textStatus, errorThrown) {
+	            console.log(JSON.stringify(jqXHR));
+	            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
+	    }
+	})
+}
+
+function plotJetFuelSwapCurve(points, spotPrice, container) {
+	container.children(':FusionCharts').each(function() {
+		$(this)[0].dispose()
+	})
+	var categories = []
+	var quoteData = []
+	var spotData = []
+	$.each(points, function(index, point) {
+		categories.push({ label: point.maturityWeeks.toString() })
+		quoteData.push({ value: point.price })
+		spotData.push({ value: spotPrice })
+	})
+	var chartConfig = {
+		"xAxisName": "Maturity (weeks)",
+		"yAxisName": "Fixed price per barrel",
+		"numberPrefix": "$",
+		"showBorder": "0",
+		"showValues": "0",
+		"drawAnchors": "1",
+		"bgAlpha": "0",
+		"setAdaptiveYMin": "1"
+	}
+	checkDarkTheme(chartConfig)
+	container.insertFusionCharts({
+		type: 'msline',
+		width: '100%',
+		height: '100%',
+		dataFormat: 'json',
+		containerBackgroundOpacity: '0',
+		dataSource: {
+			"chart": chartConfig,
+			"categories": [{ "category": categories }],
+			"dataset": [
+				{ "seriesname": "Jet fuel swap quote", "data": quoteData },
+				{ "seriesname": "Simulated spot", "data": spotData }
+			]
+		}
+	})
 }
 
 function loadOilDetails() {
@@ -77,7 +134,7 @@ function loadOilConsumptionHistoryTable(entries) {
 }
 
 function loadOilContractConsideration(volume, duration) {
-	var url = "airlines/" + activeAirline.id + "/oil-contract-consideration?volume=" + volume + "&duration=" + duration
+	var url = "airlines/" + activeAirline.id + "/jet-fuel-swap-quote?volume=" + volume + "&duration=" + duration
 	$.ajax({
 		type: 'GET',
 		url: url,
@@ -104,7 +161,7 @@ function loadOilContractConsideration(volume, duration) {
 }
 
 function addOilContract(volume, duration) {
-	var url = "airlines/" + activeAirline.id + "/sign-oil-contract?volume=" + volume + "&duration=" + duration
+	var url = "airlines/" + activeAirline.id + "/sign-jet-fuel-swap?volume=" + volume + "&duration=" + duration
 	$.ajax({
 		type: 'GET',
 		url: url,
@@ -124,7 +181,7 @@ function addOilContract(volume, duration) {
 
 
 function loadExistingOilContracts() {
-	var url = "airlines/" + activeAirline.id + "/oil-contracts"
+	var url = "airlines/" + activeAirline.id + "/jet-fuel-swaps"
 	loadedContracts = {}
 	$.ajax({
 		type: 'GET',
@@ -228,7 +285,7 @@ function updateExistingContractsTable() {
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(contract.terminationPenalty) + "</div>")
 		row.append("<div class='cell' align='right'>" + contract.remainingDuration + " week(s)</div>")
 		if (!contract.rejection) {
-			row.append("<div class='cell'><img src='assets/images/icons/cross.png' title='Terminate contract' class='button' onclick='terminateContract(" + contract.id + ")'/></div>")
+			row.append("<div class='cell'><img src='assets/images/icons/cross.png' title='Terminate swap' class='button' onclick='terminateContract(" + contract.id + ")'/></div>")
 		} else {
 			row.append("<div class='cell'><img src='assets/images/icons/cross-grey.png' title='" + contract.rejection + "'/></div>")
 		}
@@ -252,7 +309,7 @@ function updateExistingContractsTable() {
 
 
 function terminateContract(contractId) {
-	var url = "airlines/" + activeAirline.id + "/oil-contracts/" + contractId
+	var url = "airlines/" + activeAirline.id + "/jet-fuel-swaps/" + contractId
 	$.ajax({
 		type: 'DELETE',
 		url: url,

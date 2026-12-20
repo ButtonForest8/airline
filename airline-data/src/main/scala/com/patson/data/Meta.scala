@@ -82,6 +82,18 @@ object Meta {
     statement.execute()
     statement.close()
 
+    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRLINE_EQUITY_ACTION_TABLE)
+    statement.execute()
+    statement.close()
+
+    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRLINE_EQUITY_HISTORY_TABLE)
+    statement.execute()
+    statement.close()
+
+    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRLINE_EQUITY_TABLE)
+    statement.execute()
+    statement.close()
+
     statement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRLINE_TABLE)
     statement.execute()
     statement.close()
@@ -275,6 +287,7 @@ object Meta {
     createAirportImage(connection)
     createLoan(connection)
     createCorporateBond(connection, resetExisting = true)
+    createEquityMarketTables(connection)
     createCountryMarketShare(connection)
     createCountryAirlineTitle(connection)
     createAirlineLogo(connection)
@@ -892,6 +905,7 @@ object Meta {
       "oil_contract BIGINT(20), " +
       "asset_transactions BIGINT(20), " +
       "bond_financing BIGINT(20) NOT NULL DEFAULT 0, " +
+      "equity_financing BIGINT(20) NOT NULL DEFAULT 0, " +
       "period INTEGER," +
       "cycle INTEGER," +
       "PRIMARY KEY (airline, period, cycle)" +
@@ -958,6 +972,63 @@ object Meta {
       ")")
     statement.execute()
     statement.close()
+  }
+
+  def createEquityMarketTables(connection: Connection): Unit = {
+    val listingStatement = connection.prepareStatement("CREATE TABLE IF NOT EXISTS " + AIRLINE_EQUITY_TABLE + "(" +
+      "airline INTEGER PRIMARY KEY, " +
+      "issued_shares BIGINT NOT NULL, " +
+      "public_shares BIGINT NOT NULL, " +
+      "share_price DECIMAL(20,6) NOT NULL, " +
+      "listing_cycle INTEGER NOT NULL, " +
+      "last_updated_cycle INTEGER NOT NULL, " +
+      "ticker VARCHAR(5) NULL, " +
+      "UNIQUE KEY airline_equity_ticker_unique (ticker), " +
+      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+      ")")
+    listingStatement.execute()
+    listingStatement.close()
+
+    val historyStatement = connection.prepareStatement("CREATE TABLE IF NOT EXISTS " + AIRLINE_EQUITY_HISTORY_TABLE + "(" +
+      "airline INTEGER NOT NULL, " +
+      "cycle INTEGER NOT NULL, " +
+      "issued_shares BIGINT NOT NULL, " +
+      "public_shares BIGINT NOT NULL, " +
+      "share_price DECIMAL(20,6) NOT NULL, " +
+      "market_cap DECIMAL(30,2) NOT NULL, " +
+      "book_equity BIGINT NOT NULL, " +
+      "debt BIGINT NOT NULL, " +
+      "annual_profit BIGINT NOT NULL, " +
+      "enterprise_value DECIMAL(30,2) NOT NULL DEFAULT 0, " +
+      "annual_fcf BIGINT NOT NULL DEFAULT 0, " +
+      "fcf_weeks INTEGER NOT NULL DEFAULT 0, " +
+      "wacc DECIMAL(8,6) NOT NULL DEFAULT 0, " +
+      "cost_of_equity DECIMAL(8,6) NOT NULL DEFAULT 0, " +
+      "cost_of_debt DECIMAL(8,6) NOT NULL DEFAULT 0, " +
+      "risk_free_rate DECIMAL(8,6) NOT NULL DEFAULT 0, " +
+      "PRIMARY KEY (airline, cycle), " +
+      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+      ")")
+    historyStatement.execute()
+    historyStatement.close()
+
+    val actionStatement = connection.prepareStatement("CREATE TABLE IF NOT EXISTS " + AIRLINE_EQUITY_ACTION_TABLE + "(" +
+      "id INTEGER PRIMARY KEY AUTO_INCREMENT, " +
+      "airline INTEGER NOT NULL, " +
+      "cycle INTEGER NOT NULL, " +
+      "action_type VARCHAR(32) NOT NULL, " +
+      "shares BIGINT NOT NULL, " +
+      "price_per_share DECIMAL(20,6) NOT NULL, " +
+      "gross_amount BIGINT NOT NULL, " +
+      "fee BIGINT NOT NULL, " +
+      "cash_amount BIGINT NOT NULL, " +
+      "per_share_amount DECIMAL(20,6) NOT NULL DEFAULT 0, " +
+      "UNIQUE KEY airline_equity_action_cycle_type (airline, cycle, action_type), " +
+      "INDEX airline_equity_action_history (airline, cycle), " +
+      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+      ")")
+    actionStatement.execute()
+    actionStatement.close()
   }
 
   def createCountryMarketShare(connection : Connection) {
@@ -1573,6 +1644,73 @@ object Meta {
     if (!exists) {
       val statement = connection.prepareStatement(
         "ALTER TABLE " + CASH_FLOW_TABLE + " ADD COLUMN bond_financing BIGINT(20) NOT NULL DEFAULT 0"
+      )
+      statement.execute()
+      statement.close()
+    }
+  }
+
+  def addEquityFinancingCashFlowColumn(connection: Connection): Unit = {
+    val columns = connection.getMetaData.getColumns(connection.getCatalog, null, CASH_FLOW_TABLE, "equity_financing")
+    val exists = try columns.next() finally columns.close()
+    if (!exists) {
+      val statement = connection.prepareStatement(
+        "ALTER TABLE " + CASH_FLOW_TABLE + " ADD COLUMN equity_financing BIGINT(20) NOT NULL DEFAULT 0"
+      )
+      statement.execute()
+      statement.close()
+    }
+  }
+
+  def addEquityTickerColumn(connection: Connection): Unit = {
+    addColumnIfMissing(connection, AIRLINE_EQUITY_TABLE, "ticker", "VARCHAR(5) NULL")
+
+    val indexes = connection.getMetaData.getIndexInfo(
+      connection.getCatalog,
+      null,
+      AIRLINE_EQUITY_TABLE,
+      false,
+      false
+    )
+    val tickerIndexExists = try {
+      var found = false
+      while (indexes.next()) {
+        if (indexes.getString("INDEX_NAME") == "airline_equity_ticker_unique") found = true
+      }
+      found
+    } finally {
+      indexes.close()
+    }
+    if (!tickerIndexExists) {
+      val statement = connection.prepareStatement(
+        "CREATE UNIQUE INDEX airline_equity_ticker_unique ON " + AIRLINE_EQUITY_TABLE + "(ticker)"
+      )
+      statement.execute()
+      statement.close()
+    }
+  }
+
+  def addEquityValuationHistoryColumns(connection: Connection): Unit = {
+    addColumnIfMissing(connection, AIRLINE_EQUITY_HISTORY_TABLE, "enterprise_value", "DECIMAL(30,2) NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, AIRLINE_EQUITY_HISTORY_TABLE, "annual_fcf", "BIGINT NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, AIRLINE_EQUITY_HISTORY_TABLE, "fcf_weeks", "INTEGER NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, AIRLINE_EQUITY_HISTORY_TABLE, "wacc", "DECIMAL(8,6) NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, AIRLINE_EQUITY_HISTORY_TABLE, "cost_of_equity", "DECIMAL(8,6) NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, AIRLINE_EQUITY_HISTORY_TABLE, "cost_of_debt", "DECIMAL(8,6) NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, AIRLINE_EQUITY_HISTORY_TABLE, "risk_free_rate", "DECIMAL(8,6) NOT NULL DEFAULT 0")
+  }
+
+  private def addColumnIfMissing(
+    connection: Connection,
+    tableName: String,
+    columnName: String,
+    columnDefinition: String
+  ): Unit = {
+    val columns = connection.getMetaData.getColumns(connection.getCatalog, null, tableName, columnName)
+    val exists = try columns.next() finally columns.close()
+    if (!exists) {
+      val statement = connection.prepareStatement(
+        "ALTER TABLE " + tableName + " ADD COLUMN " + columnName + " " + columnDefinition
       )
       statement.execute()
       statement.close()

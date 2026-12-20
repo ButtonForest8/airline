@@ -27,7 +27,7 @@ and (max-device-width : 640px) {
         height: calc(100vh - 40px);
     }
 
-    #oilPriceChart, #loanInterestRateChart {
+    #oilPriceChart, #jetFuelSwapCurveChart, #loanInterestRateChart {
         height: 30vh
     }
 

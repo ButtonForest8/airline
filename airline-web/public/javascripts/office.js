@@ -51,6 +51,7 @@ function showOfficeCanvas() {
 	highlightTab($('.officeCanvasTab'))
 
 	updateAirlineDetails()
+	loadCompetitionAuthorityStatus()
 	loadSheets();
 	//updateAirlineDelegateStatus($('#officeCanvas .delegateStatus'))
 	updateAirlineAssets()
@@ -66,6 +67,38 @@ function showOfficeCanvas() {
 	updateHeadquartersMap($('#officeCanvas .headquartersMap'), activeAirline.id)
 	updateLiveryInfo()
 	loadSlogan(function(slogan) { $('#officeCanvas .slogan').val(slogan)})
+}
+
+function loadCompetitionAuthorityStatus() {
+    var $status = $("#officeCanvas .competitionAuthorityStatus")
+    $status.children(".table-row").remove()
+    $.ajax({
+        type: 'GET',
+        url: "airlines/" + activeAirline.id + "/competition-authority",
+        dataType: 'json',
+        success: function(result) {
+            $.each(result.statuses || [], function(index, authority) {
+                var row = $("<div class='table-row'></div>")
+                row.append($("<div class='cell'></div>").text(authority.countryName || authority.countryCode))
+                row.append($("<div class='cell'></div>").text(
+                    authority.currentSharePercent == null ? "No market data" : Number(authority.currentSharePercent).toFixed(1) + "%"
+                ))
+                row.append($("<div class='cell'></div>").text(
+                    authority.maximumSharePercent == null ? "-" : Number(authority.maximumSharePercent).toFixed(0) + "%"
+                ))
+                row.append($("<div class='cell'></div>").text(authority.status))
+                $status.append(row)
+            })
+            if (!result.statuses || result.statuses.length === 0) {
+                $status.append("<div class='table-row'><div class='cell'>No flight markets to assess yet.</div></div>")
+            }
+        },
+        error: function(jqXHR, textStatus, errorThrown) {
+            var row = $("<div class='table-row'><div class='cell'></div></div>")
+            row.find(".cell").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || errorThrown)
+            $status.append(row)
+        }
+    })
 }
 
 function updateCampaignSummary() {
@@ -465,6 +498,7 @@ function updateCashFlowSheet(airlineCashFlow) {
         $("#cashFlowSheet .oilContract").text('$' + commaSeparateNumber(airlineCashFlow.oilContract))
         $("#cashFlowSheet .assetTransactions").text('$' + commaSeparateNumber(airlineCashFlow.assetTransactions))
         $("#cashFlowSheet .bondFinancing").text('$' + commaSeparateNumber(airlineCashFlow.bondFinancing))
+        $("#cashFlowSheet .equityFinancing").text('$' + commaSeparateNumber(airlineCashFlow.equityFinancing))
 	}
 }
 

@@ -8,6 +8,286 @@ function showBankCanvas() {
     loadOutstandingLoans()
 	loadBondMarket()
 	loadOutstandingBonds()
+	loadEquityMarket()
+}
+
+function loadEquityMarket() {
+	var url = "airlines/" + activeAirline.id + "/equity"
+	$.ajax({
+		type: 'GET',
+		url: url,
+		dataType: 'json',
+		success: function(market) {
+			$("#equityMarketStatus").text(market.listed
+				? (market.ticker
+					? "Publicly listed as " + market.ticker + ". Market price and valuation update each simulation cycle."
+					: "Legacy listing without a ticker. Market price and valuation update each simulation cycle.")
+				: "Privately held. Preview the IPO below to sell an initial 20% public float.")
+			$("#equityTicker").text(market.ticker || (market.listed ? "Legacy listing" : "Not listed"))
+			$("#equitySharePrice").text('$' + Number(market.sharePrice || (market.ipoOffer && market.ipoOffer.pricePerShare) || 0).toFixed(2))
+			$("#equityMarketCap").text('$' + commaSeparateNumber(market.marketCapitalization || market.estimatedEquityValue || 0))
+			$("#equityEnterpriseValue").text('$' + commaSeparateNumber(market.enterpriseValue || market.estimatedEnterpriseValue || 0))
+			$("#equityShares").text(commaSeparateNumber(market.issuedShares || market.founderShares || 0))
+			$("#equityPublicFloat").text(
+				commaSeparateNumber(market.publicShares || 0) + " shares (" +
+				Number(market.publicFloatPercent || 0).toFixed(1) + "%)"
+			)
+			$("#equityBookEquity").text('$' + commaSeparateNumber(market.bookEquity || 0))
+			$("#equityDebt").text('$' + commaSeparateNumber(market.debt || 0))
+			$("#equityFreeCashFlow").text(
+				'$' + commaSeparateNumber(market.annualFreeCashFlow || 0) +
+				" (" + Number(market.freeCashFlowWeeks || 0) + " weekly records)"
+			)
+			$("#equityRateAssumptions").text(
+				(Number(market.riskFreeRate || 0) * 100).toFixed(2) + "% SOFR / " +
+				(Number(market.wacc || 0) * 100).toFixed(2) + "% WACC"
+			)
+			$("#equityCostOfCapital").text(
+				(Number(market.costOfEquity || 0) * 100).toFixed(2) + "% / " +
+				(Number(market.costOfDebt || 0) * 100).toFixed(2) + "%"
+			)
+			$("#privateEquityActions").toggle(!market.listed)
+			$("#publicEquityActions").toggle(!!market.listed)
+			plotEquityPriceChart(market.history || [], $("#equityPriceChart"))
+			plotCapitalStructureChart(
+				market.listed ? market.marketCapitalization : market.estimatedEquityValue,
+				market.debt,
+				$("#capitalStructureChart")
+			)
+			updateEquityActionsTable(market.actions || [])
+			if (market.listed) {
+				if (!$("#seasonedEquityAmount").val()) $("#seasonedEquityAmount").val(1000000)
+				if (!$("#dividendPerShare").val()) $("#dividendPerShare").val("0.01")
+				if (!$("#buybackAmount").val()) $("#buybackAmount").val(1000000)
+				previewSeasonedOffer()
+				previewDividend()
+				previewBuyback()
+			} else {
+				previewIpoOffer()
+			}
+		},
+		error: function(jqXHR, textStatus, errorThrown) {
+			$("#equityMarketStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || errorThrown)
+		}
+	})
+}
+
+function previewIpoOffer() {
+	$("#issueIpoButton").prop("disabled", true)
+	$.getJSON("airlines/" + activeAirline.id + "/equity/ipo-offer")
+		.done(function(offer) {
+			var validTicker = /^[A-Z]{1,5}$/.test($("#ipoTicker").val().trim())
+			$("#ipoOfferPreview").text(
+				commaSeparateNumber(offer.shares) + " new shares at $" + Number(offer.pricePerShare).toFixed(2) +
+				"; residual equity $" + commaSeparateNumber(offer.equityValue) +
+				" (enterprise value $" + commaSeparateNumber(offer.enterpriseValue) +
+				" less debt); annualized FCF $" + commaSeparateNumber(offer.annualFreeCashFlow) +
+				" from " + offer.freeCashFlowWeeks + " weeks; SOFR " +
+				(Number(offer.riskFreeRate) * 100).toFixed(2) + "%, WACC " +
+				(Number(offer.wacc) * 100).toFixed(2) + "%" +
+				"; gross $" + commaSeparateNumber(offer.grossProceeds) +
+				", underwriting fee $" + commaSeparateNumber(offer.underwritingFee) +
+				", net cash $" + commaSeparateNumber(offer.netProceeds) + "."
+			)
+			$("#issueIpoButton").prop("disabled", !validTicker)
+			$("#equityOfferStatus").text(validTicker ? "" : "Enter a unique ticker of 1-5 letters before going public.")
+		})
+		.fail(function(jqXHR) {
+			$("#ipoOfferPreview").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "IPO quote unavailable.")
+		})
+}
+
+function issueIpo() {
+	promptConfirm("Confirm the IPO and sell the initial public share offering?", submitIpo)
+}
+
+function submitIpo() {
+	var ticker = $("#ipoTicker").val().trim()
+	if (!/^[A-Z]{1,5}$/.test(ticker)) {
+		$("#equityOfferStatus").text("Choose a ticker containing 1 to 5 letters.")
+		return
+	}
+	$.ajax({
+		type: 'POST',
+		url: "airlines/" + activeAirline.id + "/equity/ipo",
+		data: { ticker: ticker },
+		dataType: 'json',
+		success: function(result) {
+			$("#equityOfferStatus").text(
+				"IPO completed for " + result.ticker + ": net proceeds $" + commaSeparateNumber(result.action.cashAmount) +
+				"; the public float now owns " + Number(result.publicFloatPercent).toFixed(1) + "%."
+			)
+			refreshPanels(activeAirline.id)
+			showBankCanvas()
+		},
+		error: function(jqXHR) {
+			$("#equityOfferStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "IPO rejected.")
+		}
+	})
+}
+
+function previewSeasonedOffer() {
+	var amount = parseInt($("#seasonedEquityAmount").val())
+	$("#issueSeasonedButton").prop("disabled", true)
+	if (isNaN(amount) || amount <= 0) {
+		$("#seasonedOfferPreview").text("Enter an amount to preview the offer.")
+		return
+	}
+	$.getJSON("airlines/" + activeAirline.id + "/equity/seasoned-offer", { requestedAmount: amount })
+		.done(function(offer) {
+			$("#seasonedOfferPreview").text(
+				commaSeparateNumber(offer.shares) + " shares at $" + Number(offer.pricePerShare).toFixed(2) +
+				"; gross $" + commaSeparateNumber(offer.grossProceeds) +
+				", fee $" + commaSeparateNumber(offer.underwritingFee) +
+				", net $" + commaSeparateNumber(offer.netProceeds) + "."
+			)
+			$("#issueSeasonedButton").prop("disabled", false)
+		})
+		.fail(function(jqXHR) {
+			$("#seasonedOfferPreview").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Offer unavailable.")
+		})
+}
+
+function issueSeasonedEquity() {
+	promptConfirm(
+		"Confirm issuing new shares to raise $" + commaSeparateNumber(parseInt($("#seasonedEquityAmount").val())) + "?",
+		submitSeasonedEquity
+	)
+}
+
+function submitSeasonedEquity() {
+	$.ajax({
+		type: 'POST',
+		url: "airlines/" + activeAirline.id + "/equity/seasoned",
+		data: { requestedAmount: parseInt($("#seasonedEquityAmount").val()) },
+		dataType: 'json',
+		success: function(result) {
+			$("#equityOfferStatus").text(
+				"Shares issued: " + commaSeparateNumber(result.action.shares) +
+				"; net proceeds $" + commaSeparateNumber(result.action.cashAmount) + "."
+			)
+			refreshPanels(activeAirline.id)
+			showBankCanvas()
+		},
+		error: function(jqXHR) {
+			$("#equityOfferStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Share issue rejected.")
+		}
+	})
+}
+
+function previewDividend() {
+	var perShare = parseFloat($("#dividendPerShare").val())
+	$("#declareDividendButton").prop("disabled", true)
+	if (isNaN(perShare) || perShare <= 0) {
+		$("#dividendPreview").text("Enter a dividend per share to preview the cash payout.")
+		return
+	}
+	$.getJSON("airlines/" + activeAirline.id + "/equity/dividend-offer", { perShare: perShare })
+		.done(function(quote) {
+			$("#dividendPreview").text(
+				"$" + Number(quote.perShare).toFixed(2) + " per share; total cash payout $" +
+				commaSeparateNumber(quote.totalPayout) + " (available limit $" +
+				commaSeparateNumber(quote.maximumPayout) + ")."
+			)
+			$("#declareDividendButton").prop("disabled", false)
+		})
+		.fail(function(jqXHR) {
+			$("#dividendPreview").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Dividend quote unavailable.")
+		})
+}
+
+function declareEquityDividend() {
+	promptConfirm(
+		"Confirm declaring a $" + Number($("#dividendPerShare").val()).toFixed(2) + " per-share dividend?",
+		submitEquityDividend
+	)
+}
+
+function submitEquityDividend() {
+	$.ajax({
+		type: 'POST',
+		url: "airlines/" + activeAirline.id + "/equity/dividend",
+		data: { perShare: $("#dividendPerShare").val() },
+		dataType: 'json',
+		success: function(result) {
+			$("#equityOfferStatus").text(
+				"Dividend declared: $" + Number(result.action.perShareAmount).toFixed(2) +
+				" per share; company cash reduced by $" + commaSeparateNumber(-result.action.cashAmount) + "."
+			)
+			refreshPanels(activeAirline.id)
+			showBankCanvas()
+		},
+		error: function(jqXHR) {
+			$("#equityOfferStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Dividend rejected.")
+		}
+	})
+}
+
+function previewBuyback() {
+	var amount = parseInt($("#buybackAmount").val())
+	$("#buybackButton").prop("disabled", true)
+	if (isNaN(amount) || amount <= 0) {
+		$("#buybackPreview").text("Enter a budget to preview a repurchase.")
+		return
+	}
+	$.getJSON("airlines/" + activeAirline.id + "/equity/buyback-offer", { requestedAmount: amount })
+		.done(function(quote) {
+			$("#buybackPreview").text(
+				"Repurchase " + commaSeparateNumber(quote.shares) + " public shares at $" +
+				Number(quote.pricePerShare).toFixed(2) + " each; total $" +
+				commaSeparateNumber(quote.totalCost) + " (cycle limit " +
+				commaSeparateNumber(quote.maximumShares) + " shares)."
+			)
+			$("#buybackButton").prop("disabled", false)
+		})
+		.fail(function(jqXHR) {
+			$("#buybackPreview").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Buyback quote unavailable.")
+		})
+}
+
+function repurchaseEquity() {
+	promptConfirm(
+		"Confirm repurchasing shares with a budget of $" + commaSeparateNumber(parseInt($("#buybackAmount").val())) + "?",
+		submitEquityBuyback
+	)
+}
+
+function submitEquityBuyback() {
+	$.ajax({
+		type: 'POST',
+		url: "airlines/" + activeAirline.id + "/equity/buyback",
+		data: { requestedAmount: parseInt($("#buybackAmount").val()) },
+		dataType: 'json',
+		success: function(result) {
+			$("#equityOfferStatus").text(
+				"Repurchased " + commaSeparateNumber(result.action.shares) +
+				" shares for $" + commaSeparateNumber(-result.action.cashAmount) + "."
+			)
+			refreshPanels(activeAirline.id)
+			showBankCanvas()
+		},
+		error: function(jqXHR) {
+			$("#equityOfferStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Buyback rejected.")
+		}
+	})
+}
+
+function updateEquityActionsTable(actions) {
+	var table = $("#equityActionsTable")
+	table.children(".table-row").remove()
+	$.each(actions, function(index, action) {
+		var row = $("<div class='table-row'></div>")
+		row.append($("<div class='cell'></div>").text(action.cycle))
+		row.append($("<div class='cell'></div>").text(action.type.replace(/_/g, " ")))
+		row.append($("<div class='cell'></div>").text(commaSeparateNumber(action.shares)))
+		row.append($("<div class='cell'></div>").text(
+			(action.cashAmount < 0 ? "-$" : "$") + commaSeparateNumber(Math.abs(action.cashAmount))
+		))
+		table.append(row)
+	})
+	if (actions.length === 0) {
+		table.append($("<div class='table-row'><div class='cell'>No corporate actions yet</div></div>"))
+	}
 }
 
 function loadInterestRateChart() {

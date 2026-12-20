@@ -448,7 +448,7 @@
                             <div class="tab-icon" data-link="bank" onclick="showBankCanvas();">
                                 <img src='@routes.Assets.versioned("images/icons/bank.png")' style="margin: auto;">
                             </div>
-                            <span class="label floatLabel">Bank</span>
+                            <span class="label floatLabel">Financing</span>
                         </div>
                     </li>
                     <li class="button left-tab user-specific-tab oilCanvasTab">
@@ -1958,6 +1958,19 @@
 							<div style="clear: both;"></div>
 						</div>
 
+						<div class="section" style="width: 95%;">
+							<h4>Competition Authority Status</h4>
+							<p>Current domestic-market status under the airline-size exemption and local market-share caps.</p>
+							<div class="table data competitionAuthorityStatus" style="width: 100%;">
+								<div class="table-header">
+									<div class="cell" style="width: 32%">Country</div>
+									<div class="cell" style="width: 20%">Current share</div>
+									<div class="cell" style="width: 20%">Local cap</div>
+									<div class="cell" style="width: 28%">Status</div>
+								</div>
+							</div>
+						</div>
+
 						<div style="width : 100%;" class="section">
 <!--							<div style="float: left;" class="clickable selected selection" onclick="selectSheet($(this), $('#incomeSheet'))"><h4>Income Sheet</h4></div>-->
 <!--							<div style="float: left;"><h4>&nbsp;|&nbsp;</h4></div>-->
@@ -2214,7 +2227,7 @@
 												<div class="facilityConstruction cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
-												<div class="cell">Oil Contract Cost/Penalty:</div>
+												<div class="cell">Jet Fuel Swap Cost/Penalty:</div>
 												<div class="oilContract cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
@@ -2224,6 +2237,10 @@
 											<div class="table-row">
 												<div class="cell">Net Bond Proceeds:</div>
 												<div class="bondFinancing cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Net Equity Financing:</div>
+												<div class="equityFinancing cell" style="text-align: right;"></div>
 											</div>
 										</div>
 									</div>
@@ -2361,7 +2378,7 @@
                                                 <div class="value loans"></div>
                                             </div>
                                             <div class="table-row">
-                                                <div class="label">Oil Contracts Termination</div>
+                                                <div class="label">Jet Fuel Swap Termination</div>
                                                 <div class="value oilContracts"></div>
                                             </div>
                                             <div class="table-row">
@@ -2380,7 +2397,7 @@
                                 <li class="label dot">Headquarters, bases and facilities will be removed</li>
 								<li class="label dot">All Airport Assets will be sold</li>
                                 <li class="label dot">All routes will be cancelled</li>
-                                <li class="label dot">All loans and oil contracts cancelled<li>
+                                <li class="label dot">All loans and jet fuel swaps cancelled<li>
                                 <li class="label dot">Dropped from current Alliance<li>
                                 <li class="label dot">Service Quality will be reset<li>
                                 <li class="label dot">Reputation and Loyalty will be kept</li>
@@ -2403,11 +2420,82 @@
 							<h4>Simulated SOFR History</h4>
 							<div id="loanInterestRateChart"></div>
 						</div>
+						<div style="width : 95%; float: left;" class="section">
+							<h4>Share Price History</h4>
+							<div id="equityPriceChart" style="width: 100%; height: 210px;"></div>
+						</div>
+						<div style="width : 95%; float: left;" class="section">
+							<h4>Capital Structure at Market Value</h4>
+							<div id="capitalStructureChart" style="width: 100%; height: 210px;"></div>
+						</div>
 					</div>
 					<div style="float: left;" class="verticalGroup bankCanvasRightGroup">
+						<div style="width : 95%; float: left;" class="section">
+							<h4>Equity</h4>
+							<p id="equityMarketStatus" role="status">Loading equity market...</p>
+							<div class="table" style="width: 100%; margin-bottom: 10px;">
+								<div class="table-row"><div class="label"><h5>Ticker:</h5></div><div class="value" id="equityTicker">-</div></div>
+								<div class="table-row"><div class="label"><h5>Share price:</h5></div><div class="value" id="equitySharePrice">-</div></div>
+								<div class="table-row"><div class="label"><h5>Market capitalization / estimated equity:</h5></div><div class="value" id="equityMarketCap">-</div></div>
+								<div class="table-row"><div class="label"><h5>Enterprise value (DCF):</h5></div><div class="value" id="equityEnterpriseValue">-</div></div>
+								<div class="table-row"><div class="label"><h5>Shares outstanding:</h5></div><div class="value" id="equityShares">-</div></div>
+								<div class="table-row"><div class="label"><h5>Public float:</h5></div><div class="value" id="equityPublicFloat">-</div></div>
+								<div class="table-row"><div class="label"><h5>Book equity:</h5></div><div class="value" id="equityBookEquity">-</div></div>
+								<div class="table-row"><div class="label"><h5>Interest-bearing debt:</h5></div><div class="value" id="equityDebt">-</div></div>
+								<div class="table-row"><div class="label"><h5>Annualized TTM free cash flow:</h5></div><div class="value" id="equityFreeCashFlow">-</div></div>
+								<div class="table-row"><div class="label"><h5>Simulated SOFR / WACC:</h5></div><div class="value" id="equityRateAssumptions">-</div></div>
+								<div class="table-row"><div class="label"><h5>Cost of equity / debt:</h5></div><div class="value" id="equityCostOfCapital">-</div></div>
+							</div>
+							<div id="equityOfferStatus" role="status"></div>
+							<div id="privateEquityActions">
+								<h5>Initial public offering</h5>
+								<div class="table-row">
+									<div class="label">Choose a 1-5 letter ticker:</div>
+									<div class="value"><input type="text" id="ipoTicker" maxlength="5" autocomplete="off" oninput="this.value=this.value.toUpperCase(); previewIpoOffer()"></div>
+								</div>
+								<p id="ipoOfferPreview">Estimating IPO terms...</p>
+								<button type="button" id="issueIpoButton" onclick="issueIpo()" disabled>Go Public</button>
+							</div>
+							<div id="publicEquityActions" style="display: none;">
+								<h5>Seasoned equity offering</h5>
+								<p>Issue new shares to raise cash. Existing shareholders are diluted.</p>
+								<div class="table-row">
+									<div class="label">Raise amount:</div>
+									<div class="value"><input type="number" id="seasonedEquityAmount" min="1" step="100000" oninput="previewSeasonedOffer()"></div>
+								</div>
+								<p id="seasonedOfferPreview" role="status">Enter an amount to preview the offer.</p>
+								<button type="button" id="issueSeasonedButton" onclick="issueSeasonedEquity()" disabled>Issue Shares</button>
+								<h5>Dividend</h5>
+								<p>Pay a dividend per outstanding share from company cash, subject to earnings and liquidity limits.</p>
+								<div class="table-row">
+									<div class="label">Per share:</div>
+									<div class="value"><input type="number" id="dividendPerShare" min="0.01" step="0.01" oninput="previewDividend()"></div>
+								</div>
+								<p id="dividendPreview" role="status">Enter a dividend per share to preview the cash payout.</p>
+								<button type="button" id="declareDividendButton" onclick="declareEquityDividend()" disabled>Declare Dividend</button>
+								<h5>Share buyback</h5>
+								<p>Repurchase and cancel public shares at a 5% premium, limited to 10% of the public float per cycle.</p>
+								<div class="table-row">
+									<div class="label">Spend up to:</div>
+									<div class="value"><input type="number" id="buybackAmount" min="1" step="100000" oninput="previewBuyback()"></div>
+								</div>
+								<p id="buybackPreview" role="status">Enter a budget to preview a repurchase.</p>
+								<button type="button" id="buybackButton" onclick="repurchaseEquity()" disabled>Repurchase Shares</button>
+							</div>
+							<h5>Recent corporate actions</h5>
+							<div class="table data" id="equityActionsTable" style="width: 100%;">
+								<div class="table-header">
+									<div class="cell">Cycle</div>
+									<div class="cell">Action</div>
+									<div class="cell">Shares</div>
+									<div class="cell">Cash impact</div>
+								</div>
+							</div>
+						</div>
 					<!--  new loan -->
 						<div style="width : 95%; float: left;" class="section">
-							<h4>New Loan</h4>
+							<h4>Debt</h4>
+							<h5>New Loan</h5>
 							<div class="table" style="width: 100%; margin-bottom: 15px; min-width: 400px;">
 								<div class="table-row">
 									<div class="label"><h5>Available Loan:</h5></div>
@@ -2425,7 +2513,7 @@
 								</div>
 							</div>
 							<div id="newLoanOptions">
-								<h4>Loan Options</h4>
+								<h5>Loan Options</h5>
 								<div class="table data" id="newLoanOptionsTable" style="height: 100%; width: 100%;">
 									<div class="table-header">
 										<div class="cell" style="width: 20%" align="right">Principal Amount</div>
@@ -2439,7 +2527,7 @@
 							</div>
 						</div>
 						<div style="width : 95%; float: left;" class="section">
-							<h4>Outstanding Loans</h4>
+							<h5>Outstanding Loans</h5>
 							<div class="table data" id="outstandingLoansTable" style="height: 100%; width: 100%; min-width: 400px;">
 								<div class="table-header">
 									<div class="cell" style="width: 15%" align="right">Principal Amount</div>
@@ -2454,7 +2542,7 @@
 							</div>
 						</div>
 						<div style="width : 95%; float: left;" class="section">
-							<h4>Corporate Bond Issuance</h4>
+							<h5>Corporate Bond Issuance</h5>
 							<p>Simulated SOFR: <span id="simulatedSofr">-</span> | Market capacity: <span id="bondMarketCapacity">-</span></p>
 							<p>Fixed-rate bonds pay weekly coupons. Net proceeds, less underwriting fees, arrive next cycle; principal is due at maturity.</p>
 							<div class="table" style="width: 100%; margin-bottom: 15px; min-width: 400px;">
@@ -2478,7 +2566,7 @@
 							<div id="bondOfferRejection" class="warning"></div>
 							<button type="button" id="issueBondButton" onclick="issueCorporateBond()" disabled>Issue Bond</button>
 							<div id="bondIssueStatus" role="status"></div>
-							<h4>Outstanding Bonds</h4>
+							<h5>Outstanding Bonds</h5>
 							<div class="table data" id="outstandingBondsTable" style="height: 100%; width: 100%; min-width: 400px;">
 								<div class="table-header">
 									<div class="cell">Face Value</div>
@@ -2499,8 +2587,13 @@
 				<div id="oilCanvas" class="canvas" style="height: 100%; display: none;">
 					<div style="float: left;" class="verticalGroup oilCanvasLeftGroup">
 						<div style="width : 95%; float: left;" class="section">
-							<h4>Oil Price History</h4>
+							<h4>Simulated Oil Spot Price History</h4>
 							<div id="oilPriceChart"></div>
+						</div>
+						<div style="width : 95%; float: left;" class="section">
+							<h4>Jet Fuel Swap Price Curve</h4>
+							<div id="jetFuelSwapCurveChart"></div>
+							<p>Illustrative game pricing: simulated spot + spot × 0.025% per maturity week carry + $0.01/barrel per week risk spread. Swap settlement references simulated spot fuel prices; these are simulation quotes, not external market prices.</p>
 						</div>
 					</div>
 					<div style="float: left;" class="verticalGroup oilCanvasRightGroup">
@@ -2529,7 +2622,7 @@
 										<br/>
 										Oil from inventory still fluctuates with the market price but to a smaller degree depending on the policy type<br/>
 										<br/>
-										In order to completely fix fuel price, Oil Contract should be signed
+										To hedge a fixed volume at a fixed price, sign a Jet Fuel Swap
 									</span>
 								</span>
 							</h4>
@@ -2560,23 +2653,23 @@
 							</div>
 
 
-							<h4>New Oil Contract
+							<h4>New Jet Fuel Swap
 								<span class="tooltip">
 									<img src='@routes.Assets.versioned("images/icons/information.png")'>
 									<span class="tooltiptext"  style="width: 400px;">
-										Sign long term Oil Contract with fixed price.<br/>
+										Sign a fixed-price hedge for a volume of jet fuel.<br/>
 										<br/>
-										The price offered depends on current market price and the contract duration
+										The quoted price starts from the simulated spot price and includes a maturity-dependent carry basis and risk spread.
 									</span>
 								</span>
 							</h4>
 							<div class="table" style="width: 100%; margin-bottom: 15px">
 								<div class="table-row">
-									<div class="label"><h5>Contract Per Barrel Price:</h5></div>
+									<div class="label"><h5>Fixed Price per Barrel:</h5></div>
 									<div class="value" id="oilContractPrice"></div>
 								</div>
 								<div class="table-row">
-									<div class="label"><h5>Contract Volume:</h5></div>
+									<div class="label"><h5>Hedged Volume:</h5></div>
 									<div class="value">
 										<input type="text" id="oilContractVolume" oninput="loadOilContractConsideration($('#oilContractVolume').val(), $('#oilContractDuration').val())"/> barrels
 										<img class="button" src='@routes.Assets.versioned("images/icons/arrow-circle-135.png")' title="reset value" onclick="setSuggestedOilContractVolume()">
@@ -2585,7 +2678,7 @@
 
 								</div>
 								<div class="table-row">
-									<div class="label"><h5>Contract Duration:</h5></div>
+									<div class="label"><h5>Maturity:</h5></div>
 									<div class="value">
 										<input type="text" id="oilContractDuration" oninput="loadOilContractConsideration($('#oilContractVolume').val(), $('#oilContractDuration').val())"/> weeks
 										<img class="button" src='@routes.Assets.versioned("images/icons/arrow-circle-135.png")' title="reset value" onclick="setSuggestedOilContractDuration()">
@@ -2593,11 +2686,11 @@
 									</div>
 								</div>
 								<div class="table-row">
-									<div class="label"><h5>Contract Initial Cost:</h5></div>
+									<div class="label"><h5>Initial Cost:</h5></div>
 									<div class="value" id="oilContractInitialCost"></div>
 								</div>
 								<div class="table-row">
-									<div class="label"><h5>Contract Termination Cost (current):</h5></div>
+									<div class="label"><h5>Termination Cost (current):</h5></div>
 									<div class="value" id="oilContractTerminationCost"></div>
 								</div>
 							</div>
@@ -2608,10 +2701,10 @@
 							</div>
 						</div>
 						<div style="width : 95%; float: left;" class="section">
-							<h4>Active Oil Contracts</h4>
+							<h4>Active Jet Fuel Swaps</h4>
 							<div class="table data" id="existingContractsTable" style="height: 100%; width: 100%">
 								<div class="table-header">
-									<div class="cell" style="width: 15%" align="right">Contract Price</div>
+									<div class="cell" style="width: 15%" align="right">Fixed Price</div>
 									<div class="cell" style="width: 20%" align="right">Volume</div>
 									<div class="cell" style="width: 20%" align="right">Initial Cost</div>
 									<div class="cell" style="width: 20%" align="right">Termination Penalty</div>
@@ -2703,6 +2796,22 @@
 						</div>
 					</div>
 					<div style="float: right;" class="verticalGroup">
+						<div class="table data section" id="marketCapRank" style="width: 95%">
+							<div class="table-header">
+								<div class="cell" style="width: 10%">Rank</div>
+								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 50%">Listed Airline / Ticker</div>
+								<div class="cell" style="width: 30%" align="right">Market Capitalization</div>
+							</div>
+						</div>
+						<div class="table data section" id="firmValueRank" style="width: 95%">
+							<div class="table-header">
+								<div class="cell" style="width: 10%">Rank</div>
+								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 50%">Listed Airline / Ticker</div>
+								<div class="cell" style="width: 30%" align="right">Firm Value (Equity + Debt)</div>
+							</div>
+						</div>
 						<div class="table data section" id="passengerMileRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>

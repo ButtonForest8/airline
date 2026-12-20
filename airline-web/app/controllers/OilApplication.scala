@@ -38,6 +38,7 @@ import com.patson.model.oil.OilConsumptionType
 import com.patson.model.oil.OilConsumptionType
 import com.patson.model.oil.OilInventoryPolicy
 import com.patson.model.oil.OilInventoryPolicyOption
+import com.patson.model.oil.JetFuelSwapCurve
 import javax.inject.Inject
 
 
@@ -212,6 +213,20 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
     val prices = OilSource.loadOilPricesFromCycle(currentCycle - 100).sortBy(_.cycle)
     Ok(Json.toJson(prices))
   }
+
+  def getJetFuelSwapCurve() = Action {
+    val currentCycle = CycleSource.loadCycle()
+    val spotPrice = OilSource.loadOilPriceByCycle(currentCycle).map(_.price).getOrElse(OilPrice.DEFAULT_PRICE)
+    val points = JetFuelSwapCurve.curve(spotPrice).map { point =>
+      Json.obj("maturityWeeks" -> point.maturityWeeks, "price" -> point.price)
+    }
+    Ok(Json.obj(
+      "spotPrice" -> spotPrice,
+      "carryRatePerWeek" -> JetFuelSwapCurve.CARRY_RATE_PER_WEEK,
+      "riskSpreadPerWeek" -> JetFuelSwapCurve.RISK_SPREAD_PER_WEEK,
+      "points" -> points
+    ))
+  }
   
   def getInventoryOptions(airlineId : Int) = AuthenticatedAirline(airlineId) { request =>
     var optionsJson = Json.arr()
@@ -269,7 +284,7 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
   def getTerminateContractRejection(airline : Airline, contract : OilContract, currentCycle : Int) : Option[String] = {
     val penalty = contract.contractTerminationPenalty(currentCycle)
     if (penalty > airline.getBalance()) {
-      return Some("Cannot termiante this contract - insufficient fund to pay the penalty")
+      return Some("Cannot terminate this swap - insufficient funds to pay the penalty")
     }
     
     return None
@@ -277,15 +292,15 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
   
   def getSignContractRejection(airline : Airline, contract : OilContract, existingContracts : List[OilContract],  currentCycle : Int) : Option[String] = {
     if (existingContracts.length >= OilContract.MAX_CONTRACTS_ALLOWED) {
-      return Some("Cannot sign more contracts, only " + OilContract.MAX_CONTRACTS_ALLOWED + " active contracts allowed")
+      return Some("Cannot sign more swaps, only " + OilContract.MAX_CONTRACTS_ALLOWED + " active swaps allowed")
     }
     
     if (contract.contractDuration > OilContract.MAX_DURATION) {
-      return Some("Contract cannot be longer than " + OilContract.MAX_DURATION + " weeks")
+      return Some("Swap maturity cannot be longer than " + OilContract.MAX_DURATION + " weeks")
     }
     
     if (contract.contractDuration < OilContract.MIN_DURATION) {
-      return Some("Contract cannot be shorter than " + OilContract.MIN_DURATION + " weeks")
+      return Some("Swap maturity cannot be shorter than " + OilContract.MIN_DURATION + " weeks")
     }
     
     
@@ -296,14 +311,14 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
     val extraBarrelsAllowed = getExtraBarrelsAllowed(airline, existingContracts, currentCycle)
     if (extraBarrelsAllowed < contract.volume) {
       if (extraBarrelsAllowed > 0) {
-        return Some("Can only sign a contract with maximum of " + extraBarrelsAllowed + " barrels")
+        return Some("Can only sign a swap with a maximum volume of " + extraBarrelsAllowed + " barrels")
       } else {
-        return Some("Cannot sign any new contracts as existing contracts already exceeded the barrels allowed according to your current usage")
+        return Some("Cannot sign a new swap because existing swaps already exceed the volume allowed by your current usage")
       }
     }
     
     if (contract.contractCost > airline.getBalance()) {
-      return Some("Insufficient funds to sign this contract")
+      return Some("Insufficient funds to sign this swap")
     }
     
     return None

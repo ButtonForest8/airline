@@ -327,11 +327,17 @@ object AirlineSimulation {
         val facilityConstruction = transactionalCashFlowItems.getOrElse(CashFlowType.FACILITY_CONSTRUCTION, 0L)
         val oilContract = transactionalCashFlowItems.getOrElse(CashFlowType.OIL_CONTRACT, 0L)
         val assetTransactions = transactionalCashFlowItems.getOrElse(CashFlowType.ASSET_TRANSACTION, 0L)
+        val equityFinancing = List(
+          CashFlowType.INITIAL_PUBLIC_OFFERING,
+          CashFlowType.SEASONED_EQUITY,
+          CashFlowType.DIVIDEND,
+          CashFlowType.SHARE_BUYBACK
+        ).map(transactionalCashFlowItems.getOrElse(_, 0L)).sum
 
-        val accountingCashFlow = totalCashFlow + baseConstruction + buyAirplane + sellAirplane + createLink + facilityConstruction + oilContract + assetTransactions
+        val accountingCashFlow = totalCashFlow + baseConstruction + buyAirplane + sellAirplane + createLink + facilityConstruction + oilContract + assetTransactions + equityFinancing
 
         val loanPrincipal = loanPayment - interestPayment + bondPrincipal
-        val airlineWeeklyCashFlow = AirlineCashFlow(airline.id, cashFlow = accountingCashFlow, operation = operationCashFlow, loanInterest = (interestPayment + bondInterest) * -1, loanPrincipal = loanPrincipal * -1, baseConstruction = baseConstruction, buyAirplane = buyAirplane, sellAirplane = sellAirplane, createLink = createLink, facilityConstruction = facilityConstruction, oilContract = oilContract, assetTransactions = assetTransactions, cycle = currentCycle, bondFinancing = bondProceeds)
+        val airlineWeeklyCashFlow = AirlineCashFlow(airline.id, cashFlow = accountingCashFlow, operation = operationCashFlow, loanInterest = (interestPayment + bondInterest) * -1, loanPrincipal = loanPrincipal * -1, baseConstruction = baseConstruction, buyAirplane = buyAirplane, sellAirplane = sellAirplane, createLink = createLink, facilityConstruction = facilityConstruction, oilContract = oilContract, assetTransactions = assetTransactions, cycle = currentCycle, bondFinancing = bondProceeds, equityFinancing = equityFinancing)
         allCashFlows += airlineWeeklyCashFlow
         allCashFlows ++= computeAccumulateCashFlow(airlineWeeklyCashFlow)
 
@@ -445,8 +451,8 @@ object AirlineSimulation {
       CashFlowSource.deleteCashFlows(currentCycle - 1, Period.YEARLY)
     }
     
-    //purge old entries, keep 10 entries of each Period
-    CashFlowSource.deleteCashFlowsBefore(currentCycle - 10, Period.WEEKLY);
+    //Retain more weekly cash flows to support the trailing-year equity valuation.
+    CashFlowSource.deleteCashFlowsBefore(currentCycle - 53, Period.WEEKLY);
     CashFlowSource.deleteCashFlowsBefore(currentCycle - 10 * 4, Period.MONTHLY);
     CashFlowSource.deleteCashFlowsBefore(currentCycle - 10 * 52, Period.YEARLY);
     

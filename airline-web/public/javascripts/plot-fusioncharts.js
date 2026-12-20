@@ -1291,6 +1291,87 @@ function plotLoanInterestRatesChart(rates, container) {
 	})
 }
 
+function plotEquityPriceChart(history, container) {
+	container.children(':FusionCharts').each((function(i) {
+		$(this)[0].dispose()
+	}))
+	container.empty()
+	if (!history || history.length === 0) {
+		container.text("Share price history begins after the airline is listed.")
+		return
+	}
+
+	var data = []
+	var categories = []
+	$.each(history, function(index, entry) {
+		data.push({ value: Number(entry.sharePrice).toFixed(2) })
+		categories.push({ label: entry.cycle.toString() })
+	})
+	var chartConfig = {
+		"xAxisName": "Simulation cycle",
+		"yAxisName": "Share price",
+		"numberPrefix": "$",
+		"numberSuffix": "",
+		"showBorder": "0",
+		"showValues": "0",
+		"drawAnchors": "0",
+		"bgAlpha": "0",
+		"setAdaptiveYMin": "1",
+		"labelStep": Math.max(1, Math.floor(categories.length / 8)).toString()
+	}
+	checkDarkTheme(chartConfig)
+	container.insertFusionCharts({
+		type: 'msline',
+		width: '100%',
+		height: '100%',
+		dataFormat: 'json',
+		containerBackgroundOpacity: '0',
+		dataSource: {
+			"chart": chartConfig,
+			"categories": [{ "category": categories }],
+			"dataset": [{ "seriesname": "Share price", "data": data }]
+		}
+	})
+}
+
+function plotCapitalStructureChart(equityValue, debtValue, container) {
+	container.children(':FusionCharts').each((function(i) {
+		$(this)[0].dispose()
+	}))
+	container.empty()
+	var equity = Math.max(0, Number(equityValue) || 0)
+	var debt = Math.max(0, Number(debtValue) || 0)
+	var data = []
+	if (equity > 0) data.push({ label: "Market equity", value: equity })
+	if (debt > 0) data.push({ label: "Debt", value: debt })
+	if (data.length === 0) {
+		container.text("No market capital structure is available yet.")
+		return
+	}
+	var chartConfig = {
+		"showBorder": "0",
+		"showLegend": "1",
+		"showLabels": "1",
+		"showPercentValues": "1",
+		"showValues": "0",
+		"numberPrefix": "$",
+		"bgAlpha": "0",
+		"pieRadius": "75"
+	}
+	checkDarkTheme(chartConfig)
+	container.insertFusionCharts({
+		type: 'doughnut2d',
+		width: '100%',
+		height: '100%',
+		dataFormat: 'json',
+		containerBackgroundOpacity: '0',
+		dataSource: {
+			"chart": chartConfig,
+			"data": data
+		}
+	})
+}
+
 function plotRivalHistoryChart(allRivalLinkConsumptions, priceContainer, linkClass, field, numberPrefix, currentAirlineId) {
 	priceContainer.children(':FusionCharts').each((function(i) {
 		  $(this)[0].dispose();

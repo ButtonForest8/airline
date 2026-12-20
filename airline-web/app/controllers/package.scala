@@ -761,13 +761,13 @@ package object controllers {
 
 //      var oddsJson = Json.obj().asInstanceOf[JsObject]
 //      info.odds.foreach {
-//        case (delegateCount, odds) => oddsJson = oddsJson + (delegateCount -> JsNumber(odds))
+//        case (lobbyingPoints, odds) => oddsJson = oddsJson + (lobbyingPoints -> JsNumber(odds))
 //      }
 
 
       var result = Json.obj(
         "odds" -> info.odds.map {
-          case (delegateCount : Int, odds : Double) => (delegateCount.toString(), odds)
+          case (lobbyingPoints : Int, odds : Double) => (lobbyingPoints.toString(), odds)
         },
         "toAirportRequirements" -> toAirportRequirementsJson,
         "fromAirportRequirements" -> fromAirportRequirementsJson,

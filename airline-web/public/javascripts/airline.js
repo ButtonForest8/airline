@@ -1648,7 +1648,7 @@ function createLink() {
 			//"frequency" : parseInt($("#planLinkFrequency").val()),
 			"model" : parseInt($("#planLinkModelSelect").val()),
 			"rawQuality" : parseInt($("#planLinkServiceLevel").val()) * 20,
-			"assignedDelegates" : assignedDelegates }
+			"lobbyingPoints" : lobbyingPoints }
 		$.ajax({
 			type: 'PUT',
 			url: url,
@@ -1663,7 +1663,7 @@ function createLink() {
                     if (isSuccessful) {
                         negotiationAnimation(savedLink, refreshSavedLink, savedLink)
                     } else {
-                        negotiationAnimation(savedLink, updateTopBarDelegates, activeAirline.id)
+                        negotiationAnimation(savedLink, refreshPanels, activeAirline.id)
                     }
                 } else {
                     refreshSavedLink(savedLink)
@@ -1672,6 +1672,8 @@ function createLink() {
 	        error: function(jqXHR, textStatus, errorThrown) {
 		            console.log(JSON.stringify(jqXHR));
 		            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
+                $('#linkConfirmationModal div.negotiationInfo .rejection .reason').text(jqXHR.responseText || errorThrown)
+                $('#linkConfirmationModal div.negotiationInfo .rejection').css('display', 'flex')
 		    },
 		    beforeSend: function() {
                 $('body .loadingSpinner').show()
@@ -1719,8 +1721,7 @@ function getLinkStaffingInfo() {
         "price" : { "economy" : parseInt($("#planLinkEconomyPrice").val()), "business" : parseInt($("#planLinkBusinessPrice").val()), "first" : parseInt($("#planLinkFirstPrice").val())},
         //"frequency" : parseInt($("#planLinkFrequency").val()),
         "model" : parseInt($("#planLinkModelSelect").val()),
-        "rawQuality" : parseInt($("#planLinkServiceLevel").val()) * 20,
-        "assignedDelegates" : assignedDelegates }
+        "rawQuality" : parseInt($("#planLinkServiceLevel").val()) * 20}
     $.ajax({
         type: 'POST',
         url: url,
@@ -2621,8 +2622,9 @@ function calculatePercentChange(existingValue, newValue){
     return Math.abs(newValue - existingValue) / existingValue * 100;
 }
 
-var assignedDelegates = 0
-var availableDelegates = 0
+var lobbyingPoints = 0
+var maxLobbyingPoints = 0
+var lobbyingPointCost = 0
 var negotiationOddsLookup
 
 function linkConfirmation() {
@@ -2631,6 +2633,7 @@ function linkConfirmation() {
 	$('#linkConfirmationModal div.controlButtons').hide()
 	$('#linkConfirmationModal .negotiationIcons').empty()
 	$('#linkConfirmationModal .negotiationBar').empty()
+	$('#linkConfirmationModal .antitrustRule').empty()
 	//$('#linkConfirmationModal .modal-content').css("height", 600)
 	$('#linkConfirmationModal div.negotiationInfo').hide()
 
@@ -2790,37 +2793,30 @@ function loadAirportImage(airportId, $imgContainer) {
 	});
 }
 
-function changeAssignedDelegateCount(delta) {
-    if (!isNaN(negotiationOddsLookup[assignedDelegates + delta])) {
-       updateAssignedDelegateCount(assignedDelegates + delta)
+function changeLobbyingPoints(delta) {
+    if (!isNaN(negotiationOddsLookup[lobbyingPoints + delta])) {
+       updateLobbyingPoints(lobbyingPoints + delta)
     }
 }
 
-function changeAssignedDelegateCountToMax() {
-    for (i = availableDelegates; i >= 0 ; i --) {
+function changeLobbyingPointsToMax() {
+    for (i = maxLobbyingPoints; i >= 0 ; i --) {
         if (!isNaN(negotiationOddsLookup[i])) {
-            updateAssignedDelegateCount(i)
+            updateLobbyingPoints(i)
             break
         }
     }
 }
 
-function updateAssignedDelegateCount(delegateCount) {
-    assignedDelegates = delegateCount
-    $('#linkConfirmationModal div.assignedDelegatesIcons').empty()
-    if (assignedDelegates == 0) {
-        $('#linkConfirmationModal div.assignedDelegatesIcons').append("<span>None</span>")
-    }
-    for (i = 0 ; i < assignedDelegates; i ++) {
-        var delegateIcon = $('<img src="assets/images/icons/user-silhouette-available.png" title="Assigned Delegate"/>')
-        $('#linkConfirmationModal .assignedDelegatesIcons').append(delegateIcon)
-    }
-    //look up the odds
-    var odds = negotiationOddsLookup[assignedDelegates]
+function updateLobbyingPoints(points) {
+    lobbyingPoints = points
+    var odds = negotiationOddsLookup[lobbyingPoints]
+    $('#linkConfirmationModal .lobbyingBudget').text('$' + commaSeparateNumber(lobbyingPoints * lobbyingPointCost))
+    $('#linkConfirmationModal .lobbyingPoints').text(lobbyingPoints)
     $('#linkConfirmationModal .successRate').text(Math.floor(odds * 100) + '%')
 
-    if (odds <= 0) { //then need to add delegates
-        disableButton($('#linkConfirmationModal .negotiateButton'), "Odds at 0%. Assign more delegates")
+    if (odds <= 0) {
+        disableButton($('#linkConfirmationModal .negotiateButton'), "Odds at 0%. Increase the lobbying budget")
     } else {
         enableButton($('#linkConfirmationModal .negotiateButton'))
     }
@@ -2830,8 +2826,9 @@ function updateAssignedDelegateCount(delegateCount) {
 
 
 function getLinkNegotiation(callback) {
-    assignedDelegates = 0
-    availableDelegates = 0
+    lobbyingPoints = 0
+    maxLobbyingPoints = 0
+    lobbyingPointCost = 0
     negotiationOddsLookup = {}
     var airlineId = activeAirline.id
     var url = "airlines/" + activeAirline.id + "/get-link-negotiation"
@@ -2867,6 +2864,14 @@ function getLinkNegotiation(callback) {
 
                 var negotiationInfo = result.negotiationInfo
                 negotiationOddsLookup = negotiationInfo.odds
+                var antitrustInfo = result.antitrust
+                var antitrustText = 'Local antitrust in ' + antitrustInfo.countryName + ': ' +
+                    antitrustInfo.maximumMarketSharePercent + '% market-share limit after ' +
+                    antitrustInfo.routeCountExemption + ' routes (' + antitrustInfo.routeCount + ' currently).'
+                if (antitrustInfo.restrictionReason) {
+                    antitrustText += ' ' + antitrustInfo.restrictionReason
+                }
+                $('#linkConfirmationModal .antitrustRule').text(antitrustText)
 
                 if (negotiationInfo.fromAirportRequirements.length > 0 || negotiationInfo.toAirportRequirements.length > 0) {
                     checkTutorial("negotiation")
@@ -2950,11 +2955,11 @@ function getLinkNegotiation(callback) {
                     var difficultyTotalText = fromAirportRequirementValue.toFixed(2) + " * " + Math.round((1 - fromDiscount) * 100) + "% + " + toAirportRequirementValue.toFixed(2) + " * " + Math.round((1 - toDiscount) * 100) + "% = " + negotiationInfo.finalRequirementValue.toFixed(2)
                     $('#linkConfirmationModal .negotiationInfo .negotiationDifficultyTotal').text(negotiationInfo.finalRequirementValue.toFixed(2))
 
-                    var delegateInfo = result.delegateInfo
-                    availableDelegates = delegateInfo.availableCount
-                    if (negotiationInfo.finalRequirementValue > availableDelegates) {
+                    maxLobbyingPoints = result.maxLobbyingPoints
+                    lobbyingPointCost = result.lobbyingPointCost
+                    if (negotiationInfo.finalRequirementValue > maxLobbyingPoints) {
                         $('#linkConfirmationModal .negotiationInfo img.info').hide();
-                        difficultyTotalText += ' (Not enough available delegates)'
+                        difficultyTotalText += ' (Insufficient lobbying budget)'
                         $('#linkConfirmationModal .negotiationInfo .error').show();
                     } else if (negotiationInfo.finalRequirementValue > 10) {
                         $('#linkConfirmationModal .negotiationInfo img.info').hide();
@@ -2969,12 +2974,11 @@ function getLinkNegotiation(callback) {
 
                     //finish updating the negotiationDifficultyModal
 
-                    refreshAirlineDelegateStatus($('#linkConfirmationModal div.delegateStatus'), delegateInfo)
-
-                    if (availableDelegates > 0) {
-                        updateAssignedDelegateCount(1)
+                    $('#linkConfirmationModal .lobbyingPointCost').text('$' + commaSeparateNumber(lobbyingPointCost))
+                    if (maxLobbyingPoints > 0 && !isNaN(negotiationOddsLookup[1])) {
+                        updateLobbyingPoints(1)
                     } else {
-                        updateAssignedDelegateCount(0)
+                        updateLobbyingPoints(0)
                     }
 
                     if (result.rejection) {
@@ -2993,6 +2997,12 @@ function getLinkNegotiation(callback) {
                 } else { //then no need for negotiation
                     $('#linkConfirmationModal .negotiateButton').hide()
                     $('#linkConfirmationModal .confirmButton').show()
+                }
+                if (antitrustInfo.restrictionReason) {
+                    $('#linkConfirmationModal div.negotiationInfo .rejection .reason').text(antitrustInfo.restrictionReason)
+                    $('#linkConfirmationModal div.negotiationInfo .rejection').css('display', 'flex')
+                    $('#linkConfirmationModal div.negotiationInfo').show()
+                    $('#linkConfirmationModal .negotiateButton, #linkConfirmationModal .confirmButton').hide()
                 }
                 $('#linkConfirmationModal div.controlButtons').show()
             }

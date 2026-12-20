@@ -140,7 +140,7 @@ case class Airline(name: String, isGenerated : Boolean = false, var id : Int = 0
   lazy val previousNames = AirlineSource.loadPreviousNameHistory(id).sortBy(_.updateTimestamp.getTime)(Ordering.Long.reverse).map(_.name)
 
   def getDelegateInfo() : DelegateInfo = {
-    val busyDelegates = DelegateSource.loadBusyDelegatesByAirline(id)
+    val busyDelegates = DelegateSource.loadBusyDelegatesByAirline(id).filterNot(_.assignedTask.getTaskType == DelegateTaskType.LINK_NEGOTIATION)
     val availableCount = delegateCount - busyDelegates.size
 
     DelegateInfo(availableCount, delegateBoosts, busyDelegates)
@@ -184,7 +184,7 @@ object OtherIncomeItemType extends Enumeration {
 
 object CashFlowType extends Enumeration {
   type CashFlowType = Value
-  val BASE_CONSTRUCTION, BUY_AIRPLANE, SELL_AIRPLANE, CREATE_LINK, FACILITY_CONSTRUCTION, OIL_CONTRACT, ASSET_TRANSACTION = Value
+  val BASE_CONSTRUCTION, BUY_AIRPLANE, SELL_AIRPLANE, CREATE_LINK, FACILITY_CONSTRUCTION, OIL_CONTRACT, ASSET_TRANSACTION, LOBBYING_APPLICATION = Value
 }
 
 object Period extends Enumeration {

@@ -2206,7 +2206,7 @@
 												<div class="sellAirplane cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
-												<div class="cell">Route Setup:</div>
+												<div class="cell">Route Setup &amp; Lobbying:</div>
 												<div class="createLink cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
@@ -4450,6 +4450,7 @@
 				  <div class="cell updating price"></div>
 			  </div>
 		  </div>
+		  <div class="antitrustRule" style="margin-top: 15px;"></div>
 		  <div class="negotiationInfo">
 			  <h4 style="margin-bottom: 10px; margin-top: 30px; display: flex; align-items: center;">Negotiation Difficulty :&nbsp;
 			      <span class="negotiationDifficultyTotal"></span>
@@ -4459,26 +4460,22 @@
 				  </span>
 			  </h4>
 			  <div class="glow error">
-				  Too hard! Reduce frequency, change airport or improve relationship first.<br/>
-				  Difficulty value should be less than delegates available below.<br/>
+				  Application difficulty exceeds the affordable lobbying budget. Reduce frequency, choose another airport or improve relationships.<br/>
 				  Hover over the Red Cross icon above for details.
 			  </div>
-			  <h4 style="margin-bottom: 10px; margin-top: 30px;">Delegates<span class="delegatesTooltip"><img src='@routes.Assets.versioned("images/icons/information.png")'></span></h4>
+			  <h4 style="margin-bottom: 10px; margin-top: 30px;">Lobbying application</h4>
 			  <div class="section">
-				  <h4>Pool</h4>
-				  <div class="delegateStatus"></div>
-
-				  <div style="width: 100%; margin-top: 10px;" class="delegatesAssignment table data">
+				  <div style="width: 100%; margin-top: 10px;" class="lobbyingAssignment table data">
 					  <div class="table-header">
-						  <div class="cell"style="width: 80%">Assigned Delegates for negotiation</div>
+						  <div class="cell"style="width: 80%">Lobbying effort (<span class="lobbyingPointCost"></span> per point)</div>
 						  <div class="cell" style="width: 20%">Success Rate</div>
 					  </div>
 					  <div class="table-row">
 						  <div class="cell">
-							  <div style="float: left" class="assignedDelegatesIcons"></div>
-							  <div style="float: right" class="clickable" onclick="changeAssignedDelegateCount(-1)"><img src='@routes.Assets.versioned("images/icons/minus-button.png")' title="Minus"/></div>
-							  <div style="float: right" class="clickable" onclick="changeAssignedDelegateCount(1)"><img src='@routes.Assets.versioned("images/icons/plus-button.png")' title="Add"/></div>
-							  <div style="float: right" class="clickable" onclick="changeAssignedDelegateCountToMax()"><img src='@routes.Assets.versioned("images/icons/arrow-stop-090.png")' title="Max"/></div>
+							  <span class="lobbyingPoints"></span> points: <span class="lobbyingBudget">$0</span>
+							  <div style="float: right" class="clickable" onclick="changeLobbyingPoints(-1)"><img src='@routes.Assets.versioned("images/icons/minus-button.png")' title="Less"/></div>
+							  <div style="float: right" class="clickable" onclick="changeLobbyingPoints(1)"><img src='@routes.Assets.versioned("images/icons/plus-button.png")' title="More"/></div>
+							  <div style="float: right" class="clickable" onclick="changeLobbyingPointsToMax()"><img src='@routes.Assets.versioned("images/icons/arrow-stop-090.png")' title="Maximum"/></div>
 						  </div>
 						  <div class="cell successRate"></div>
 					  </div>
@@ -4489,7 +4486,7 @@
 
 		  <div class="controlButtons">
 			  <div class="button confirmButton">Confirm</div>
-			  <div class="button negotiateButton">Negotiate</div>
+			  <div class="button negotiateButton">Submit Application</div>
 			  <div class="button cancel" onclick="closeModal($('#linkConfirmationModal'))">Cancel</div>
 		  </div>
 	  </div>
@@ -4605,7 +4602,7 @@
   <div id="negotiationAnimation" class="modal">
 	  <div class="modal-content" style="width : 520px; max-width : 95vw;">
 <!--		  <span class="close" onclick="closeModal($('#negotiationAnimation'))">&times;</span>-->
-		  <h4 class="modalHeader" style="margin-bottom: 10px; text-align: center;">Negotiation in progress... Success Rate:&nbsp;<span class="successRate"></span>%</h4>
+		  <h4 class="modalHeader" style="margin-bottom: 10px; text-align: center;">Lobbying application outcome... Success Rate:&nbsp;<span class="successRate"></span>%</h4>
 		  <div class="clipContainer desktopOnly">
 		  	<iframe class="clip" width="480" height="270" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
 			<div style="float: left;"><input type="checkbox" class="autoplay" onclick="toggleAutoplay()">&nbsp;Autoplay</div>

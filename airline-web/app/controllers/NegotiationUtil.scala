@@ -1,9 +1,9 @@
 package controllers
 
-import com.patson.data.{AirlineSource, AirportSource, AllianceSource, CountrySource, CycleSource, DelegateSource, LinkSource, NegotiationSource}
+import com.patson.data.{AirlineSource, AirportSource, AllianceSource, CountrySource, CycleSource, LinkSource, NegotiationSource}
 import com.patson.model
 import com.patson.model.FlightType._
-import com.patson.model.{LinkNegotiationDelegateTask, _}
+import com.patson.model._
 import com.patson.model.airplane._
 import com.patson.model.negotiation.LinkNegotiationDiscount
 import com.patson.util.{AirportCache, ChampionUtil, CountryCache}
@@ -16,7 +16,8 @@ import scala.util.Random
 
 object NegotiationUtil {
   val NEW_LINK_BASE_COST = 100
-  val MAX_ASSIGNED_DELEGATE = 10
+  val MAX_LOBBYING_POINTS = 10
+  val MINIMUM_LOBBYING_POINT_COST = 1_000L
   val FREE_LINK_THRESHOLD = 5 //for newbie
   val FREE_LINK_FREQUENCY_THRESHOLD = 5
   val FREE_LINK_DIFFICULTY_THRESHOLD = 10
@@ -25,13 +26,21 @@ object NegotiationUtil {
   val BASE_SCALE_REQUIREMENT = 5 //ranked allliance base min scale for bonus
 
 
-  def negotiate(info : NegotiationInfo, delegateCount : Int) = {
-    val odds = info.odds.get(delegateCount) match {
+  def negotiate(info : NegotiationInfo, lobbyingPoints : Int) = {
+    val odds = info.odds.get(lobbyingPoints) match {
       case Some(value) => value
       case None => 0
     }
     val number = Math.random()
     NegotiationResult(1 - odds, number)
+  }
+
+  def getLobbyingPointCost(link: Link): Long = {
+    Math.max(MINIMUM_LOBBYING_POINT_COST, Computation.getLinkCreationCost(link.from, link.to).toLong / 100)
+  }
+
+  def getAvailableLobbyingPoints(balance: Long, pointCost: Long): Int = {
+    Math.min(MAX_LOBBYING_POINTS.toLong, Math.max(0L, balance / pointCost)).toInt
   }
 
 
@@ -373,7 +382,7 @@ object NegotiationUtil {
 
   val MAX_TOTAL_DISCOUNT = 0.8 //at most 80% off
 
-  def getLinkNegotiationInfo(airline : Airline, newLink : Link, existingLinkOption : Option[Link]) : NegotiationInfo = {
+  def getLinkNegotiationInfo(airline : Airline, newLink : Link, existingLinkOption : Option[Link], maxLobbyingPoints: Int) : NegotiationInfo = {
     val fromAirport : Airport = newLink.from
     val toAirport : Airport = newLink.to
     val newCapacity : LinkClassValues = newLink.futureCapacity()
@@ -417,54 +426,54 @@ object NegotiationUtil {
       return NegotiationUtil.NO_NEGOTIATION_REQUIRED.copy(remarks = Some(s"Free for first $FREE_LINK_THRESHOLD routes of freq <= $FREE_LINK_FREQUENCY_THRESHOLD (< $FREE_LINK_DIFFICULTY_THRESHOLD difficulty)"))
     }
 
-    val info = NegotiationInfo(fromAirportRequirements, toAirportRequirements, fromAirportDiscounts, toAirportDiscounts, totalFromDiscount, totalToDiscount, finalRequirementValue, computeOdds(finalRequirementValue, Math.min(MAX_ASSIGNED_DELEGATE, airline.getDelegateInfo().availableCount)))
+    val info = NegotiationInfo(fromAirportRequirements, toAirportRequirements, fromAirportDiscounts, toAirportDiscounts, totalFromDiscount, totalToDiscount, finalRequirementValue, computeOdds(finalRequirementValue, Math.min(MAX_LOBBYING_POINTS, maxLobbyingPoints)))
     return info
   }
 
   /**
     *
     * @param finalRequirementValue
-    * @param maxDelegateCount
-    * @return a map of delegate count vs odds, which 0 <= odds <= 1
+    * @param maxLobbyingPoints
+    * @return a map of lobbying points vs odds, which 0 <= odds <= 1
     */
-  def computeOdds(finalRequirementValue : Double, maxDelegateCount : Int) : Map[Int, Double] = {
-    val requiredDelegates = finalRequirementValue
+  def computeOdds(finalRequirementValue : Double, maxLobbyingPoints : Int) : Map[Int, Double] = {
+    val requiredLobbyingPoints = finalRequirementValue
     var accumulativeOdds = 0.0
     var foundMax = false
-    (0 to maxDelegateCount).map { delegateCount =>
-      val base = Math.min(1, (15 - requiredDelegates) * 0.04 / (requiredDelegates / Math.ceil(requiredDelegates)))
-      val oddsPerBaseDelegate = base / (Math.max(1, requiredDelegates))
-      val oddsForThisDelegateCount : Double =
+    (0 to maxLobbyingPoints).map { lobbyingPoints =>
+      val base = Math.min(1, (15 - requiredLobbyingPoints) * 0.04 / (requiredLobbyingPoints / Math.ceil(requiredLobbyingPoints)))
+      val oddsPerBasePoint = base / (Math.max(1, requiredLobbyingPoints))
+      val oddsForThisLobbyingBudget : Double =
         if (finalRequirementValue == 0) {
           1
         } else {
-          if (delegateCount < requiredDelegates) {
+          if (lobbyingPoints < requiredLobbyingPoints) {
             0
           } else {
 
-            if (delegateCount < requiredDelegates + 1) {
+            if (lobbyingPoints < requiredLobbyingPoints + 1) {
               accumulativeOdds = base
             } else {
 
-              accumulativeOdds = Math.min(1, accumulativeOdds +  oddsPerBaseDelegate * Math.pow(0.95, delegateCount - requiredDelegates.toInt))
+              accumulativeOdds = Math.min(1, accumulativeOdds +  oddsPerBasePoint * Math.pow(0.95, lobbyingPoints - requiredLobbyingPoints.toInt))
             }
             accumulativeOdds
           }
         }
-      (delegateCount, oddsForThisDelegateCount)
+      (lobbyingPoints, oddsForThisLobbyingBudget)
     }.filter { //keep only the first count that reaches 1
-      case (delegateCount, oddsForThisDelegateCount) =>
+      case (lobbyingPoints, oddsForThisLobbyingBudget) =>
         if (foundMax) {
           false
         } else {
-          foundMax = (oddsForThisDelegateCount == 1)
+          foundMax = (oddsForThisLobbyingBudget == 1)
           true
         }
     }.toMap
   }
 
-  def getLinkBonus(link : Link, monetaryBaseValue : Long, delegates : List[BusyDelegate]) : NegotiationBonus = {
-    NegotiationBonus.drawBonus(monetaryBaseValue, delegates, link.to)
+  def getLinkBonus(link : Link, monetaryBaseValue : Long) : NegotiationBonus = {
+    NegotiationBonus.drawBonus(monetaryBaseValue, link.to)
   }
 
   val MAX_NEXT_NEGOTIATION_DISCOUNT = 0.1
@@ -594,12 +603,11 @@ case class NegotiationSession(passingScore : Double, sessionScores : List[Double
 object NegotiationBonus {
   val pool = List(
     NegotiationCashBonusTemplate(1), NegotiationCashBonusTemplate(2), NegotiationCashBonusTemplate(5), NegotiationCashBonusTemplate(10),
-    NegotiationCooldownBonusTemplate(LinkNegotiationDelegateTask.COOL_DOWN / 2), NegotiationCooldownBonusTemplate(LinkNegotiationDelegateTask.COOL_DOWN / 2), NegotiationCooldownBonusTemplate(LinkNegotiationDelegateTask.COOL_DOWN),
     NegotiationLoyaltyBonusTemplate(1), NegotiationLoyaltyBonusTemplate(2), NegotiationLoyaltyBonusTemplate(5)
   )
   val random = new Random()
-  def drawBonus(monetaryBaseValue : Long, delegates: List[BusyDelegate], airport : Airport): NegotiationBonus = {
-    pool(random.nextInt(pool.size)).computeBonus(monetaryBaseValue, delegates, airport)
+  def drawBonus(monetaryBaseValue : Long, airport : Airport): NegotiationBonus = {
+    pool(random.nextInt(pool.size)).computeBonus(monetaryBaseValue, airport)
   }
 }
 
@@ -612,29 +620,6 @@ abstract class NegotiationBonus {
 case class NegotiationCashBonus(cash : Long, description : String, val intensity: Int) extends NegotiationBonus {
   def apply(airline : Airline) = {
     AirlineSource.adjustAirlineBalance(airline.id, cash)
-  }
-}
-
-case class NegotiationCooldownBonus(delegates : List[BusyDelegate], cooldownDiscount : Int, description : String, val intensity: Int) extends NegotiationBonus {
-  def apply(airline : Airline) = {
-    val currentCycle = CycleSource.loadCycle()
-
-    val updatingDelegates = ListBuffer[BusyDelegate]()
-    val freeDelegates = ListBuffer[BusyDelegate]()
-
-    delegates.foreach { delegate =>
-      delegate.availableCycle.foreach { cycle =>
-        val newCycle = cycle - cooldownDiscount
-        if (newCycle > currentCycle) {
-          updatingDelegates.append(delegate.copy(availableCycle = Some(newCycle)))
-        } else {
-          freeDelegates.append(delegate)
-        }
-      }
-    }
-
-    DelegateSource.updateBusyDelegateAvailableCycle(updatingDelegates.toList)
-    DelegateSource.deleteBusyDelegates(freeDelegates.toList)
   }
 }
 
@@ -651,14 +636,14 @@ abstract class NegotiationBonusTemplate {
     Math.min(INTENSITY_MAX, intensityCompute)
   }//intensity of the bonus, starting from 1 , max at 5
   val intensityCompute : Int
-  def computeBonus(monetaryBaseValue : Long, delegates : List[BusyDelegate], airport : Airport) : NegotiationBonus //monetaryBaseValue : for example for link, it would be standardPrice * capacityChange => 1 week of revenue
+  def computeBonus(monetaryBaseValue : Long, airport : Airport) : NegotiationBonus //monetaryBaseValue : for example for link, it would be standardPrice * capacityChange => 1 week of revenue
 }
 
 case class NegotiationCashBonusTemplate(factor : Int) extends NegotiationBonusTemplate {
   val intensityCompute = factor / 2 + 1
   val integerInstance = java.text.NumberFormat.getIntegerInstance
 
-  override def computeBonus(monetaryBaseValue : Long, delegates : List[BusyDelegate], airport : Airport) : NegotiationBonus = {
+  override def computeBonus(monetaryBaseValue : Long, airport : Airport) : NegotiationBonus = {
     val cash = monetaryBaseValue * factor
     val description =
       if (factor <= 1) {
@@ -674,24 +659,11 @@ case class NegotiationCashBonusTemplate(factor : Int) extends NegotiationBonusTe
   }
 }
 
-case class NegotiationCooldownBonusTemplate(discountCycle : Int) extends NegotiationBonusTemplate {
-  val intensityCompute = if (discountCycle <= 3) 1 else 2
-  override def computeBonus(monetaryBaseValue : Long, delegates : List[BusyDelegate], airport : Airport) : NegotiationBonus = {
-    val description =
-      if (discountCycle < LinkNegotiationDelegateTask.COOL_DOWN) {
-        s"The delegates are encouraged by the success, cooldown reduced by $discountCycle weeks!"
-      } else {
-        s"The delegates are energized by the great success, they are ready for next assignment!"
-      }
-    NegotiationCooldownBonus(delegates, discountCycle, description, intensity)
-  }
-}
-
 case class NegotiationLoyaltyBonusTemplate(bonusFactor : Int) extends NegotiationBonusTemplate {
   val duration = 52
   val MAX_BONUS = 20
   val intensityCompute = bonusFactor + 1
-  override def computeBonus(monetaryBaseValue : Long, delegates : List[BusyDelegate], airport : Airport) : NegotiationBonus = {
+  override def computeBonus(monetaryBaseValue : Long, airport : Airport) : NegotiationBonus = {
     val loyaltyBonus = BigDecimal(Math.min(20, monetaryBaseValue.toDouble / airport.power * 1000000)).setScale(2, RoundingMode.HALF_UP)
     val description =
       if (loyaltyBonus <= 2) {

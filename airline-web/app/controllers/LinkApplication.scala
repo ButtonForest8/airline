@@ -250,9 +250,24 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
     }
   }
 
+  private def getAntitrustRestrictionReason(airlineId: Int, link: Link, existingLink: Option[Link], currentRouteCount: Option[Int] = None): Option[String] = {
+    val existingCapacity = existingLink.map(_.futureCapacity()).getOrElse(LinkClassValues.getInstance())
+    val capacityIncrease = Math.max(0L, Math.ceil(NegotiationUtil.normalizedCapacity(link.futureCapacity() - existingCapacity)).toLong)
+    if (capacityIncrease <= 0) {
+      None
+    } else {
+      val routeCount = currentRouteCount.getOrElse(LinkSource.loadFlightLinksByAirlineId(airlineId).length)
+      val marketShare = CountrySource.loadMarketSharesByCountryCode(link.from.countryCode)
+      CountryCache.getCountry(link.from.countryCode).orElse(CountrySource.loadCountryByCode(link.from.countryCode)) match {
+        case Some(country) => AntitrustLaw.restrictionReason(country, routeCount, airlineId, capacityIncrease, marketShare)
+        case None => Some(s"Cannot verify local antitrust law for ${link.from.countryCode}; route expansion is blocked")
+      }
+    }
+  }
+
   def addLinkBlock(request : AuthenticatedRequest[AnyContent, Airline]) : Result = {
     val incomingLink = request.body.asInstanceOf[AnyContentAsJson].json.as[Link]
-    val delegateCount = request.body.asInstanceOf[AnyContentAsJson].json.\("assignedDelegates").as[Int]
+    val lobbyingPoints = request.body.asInstanceOf[AnyContentAsJson].json.\("lobbyingPoints").asOpt[Int].getOrElse(0)
 
     val airlineId = incomingLink.airline.id
 
@@ -337,6 +352,11 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
     if (incomingLink.from.id == incomingLink.to.id) {
       return BadRequest("Same from and to airport!")
     }
+
+    getAntitrustRestrictionReason(airlineId, incomingLink, existingLink).foreach { reason =>
+      return BadRequest(reason)
+    }
+
     //validate price
     if (incomingLink.price(ECONOMY) < 0 ||
          incomingLink.price(BUSINESS) < 0 ||
@@ -357,14 +377,8 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
       return BadRequest("Link is rejected: " + rejectionReason.get);
     }
 
-    //if assign more delegates then available.
-    //However assigning no delegates should be allowed even if negative delegates
-    if (delegateCount > 0 && delegateCount > airline.getDelegateInfo().availableCount) {
-      return BadRequest(s"Assigning $delegateCount delegates but not enough available");
-    }
-
-    if (delegateCount > NegotiationUtil.MAX_ASSIGNED_DELEGATE) {
-      return BadRequest(s"Assigning $delegateCount delegates > ${NegotiationUtil.MAX_ASSIGNED_DELEGATE}");
+    if (lobbyingPoints < 0 || lobbyingPoints > NegotiationUtil.MAX_LOBBYING_POINTS) {
+      return BadRequest(s"Lobbying points must be between 0 and ${NegotiationUtil.MAX_LOBBYING_POINTS}")
     }
 
     if (existingLink.isEmpty) {
@@ -373,20 +387,26 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
       incomingLink.flightNumber = existingLink.get.flightNumber
     }
 
-    val negotiationInfo = NegotiationUtil.getLinkNegotiationInfo(airline, incomingLink, existingLink)
-
-    if (delegateCount < negotiationInfo.finalRequirementValue) {
-      return BadRequest(s"Assigning $delegateCount delegates < ${negotiationInfo.finalRequirementValue}");
+    val lobbyingPointCost = NegotiationUtil.getLobbyingPointCost(incomingLink)
+    val routeCreationCost = if (existingLink.isEmpty) Math.max(0L, Computation.getLinkCreationCost(incomingLink.from, incomingLink.to).toLong) else 0L
+    val availableLobbyingPoints = NegotiationUtil.getAvailableLobbyingPoints(airline.getBalance() - routeCreationCost, lobbyingPointCost)
+    if (lobbyingPoints > availableLobbyingPoints) {
+      return BadRequest(s"Lobbying application costs $lobbyingPointCost per point; only $availableLobbyingPoints points are affordable")
     }
+    val negotiationInfo = NegotiationUtil.getLinkNegotiationInfo(airline, incomingLink, existingLink, availableLobbyingPoints)
 
     val negotiationResultOption =
       if (negotiationInfo.finalRequirementValue > 0) { //then negotiation is required
+        if (negotiationInfo.odds.getOrElse(lobbyingPoints, 0.0) <= 0) {
+          return BadRequest(s"Lobbying budget is insufficient for this application; difficulty is ${negotiationInfo.finalRequirementValue}")
+        }
+
         getNegotiationRejectionReason(airline, incomingLink.from, incomingLink.to, existingLink) foreach {
           case (reason, rejectionType) =>
             return BadRequest(s"No negotiation : $reason")
         }
 
-        Some(NegotiationUtil.negotiate(negotiationInfo, delegateCount))
+        Some(NegotiationUtil.negotiate(negotiationInfo, lobbyingPoints))
       } else {
         None
       }
@@ -427,17 +447,13 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
     var result : JsObject = Json.toJson(resultLink).asInstanceOf[JsObject]
 
     negotiationResultOption.foreach { negotiationResult =>
-      //update delegate status
       val cycle = CycleSource.loadCycle()
-      val task = DelegateTask.linkNegotiation(cycle, fromAirport, toAirport)
-      val coolDown = if (negotiationResult.isSuccessful) task.coolDown else task.coolDown / 2 //half cooldown if it was unsuccessful
-      val availableCycle = cycle + coolDown
-
-      val busyDelegates = (0 until delegateCount).toList.map { _ =>
-        BusyDelegate(airline, task, Some(availableCycle))
+      val lobbyingCost = lobbyingPoints.toLong * lobbyingPointCost
+      if (lobbyingCost > 0) {
+        AirlineSource.adjustAirlineBalance(airline.id, -lobbyingCost)
+        AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airline.id, CashFlowType.LOBBYING_APPLICATION, -lobbyingCost))
+        result = result + ("lobbyingCost" -> JsNumber(lobbyingCost))
       }
-
-      DelegateSource.saveBusyDelegates(busyDelegates)
 
       LinkSource.saveNegotiationCoolDown(resultLink.airline, resultLink.from, resultLink.to, cycle + Link.LINK_NEGOTIATION_COOL_DOWN)
 
@@ -452,7 +468,7 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
         val frequencyMonetaryBaseValue = frequencyChange.toLong * resultLink.getAssignedModel().get.capacity * resultLink.standardPrice(ECONOMY)
         val monetaryBaseValue = Math.max(0, Math.max(capacityMonetaryBaseValue, frequencyMonetaryBaseValue))
 
-        val bonus = NegotiationUtil.getLinkBonus(resultLink, monetaryBaseValue, busyDelegates)
+        val bonus = NegotiationUtil.getLinkBonus(resultLink, monetaryBaseValue)
         bonus.apply(airline)
         result = result + ("negotiationBonus" -> Json.obj("description" -> JsString(bonus.description), "intensity" -> JsNumber(bonus.intensity)))
       }
@@ -778,7 +794,7 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
             val mockedLink = Link(fromAirport, toAirport, airline, LinkClassValues.getInstance(), distance, LinkClassValues.getInstance(), 0, 0, frequency = 1, flightType, flightNumber)
             val mockedAirplane = Airplane(Model.fromId(0), airline, 0, 0, 0, 0, 0)
             mockedLink.setAssignedAirplanes(Map(mockedAirplane -> LinkAssignment(1, 0)))
-            Some(NegotiationUtil.getLinkNegotiationInfo(airline, mockedLink, None).finalRequirementValue)
+            Some(NegotiationUtil.getLinkNegotiationInfo(airline, mockedLink, None, NegotiationUtil.MAX_LOBBYING_POINTS).finalRequirementValue)
           } else {
             None
           }
@@ -1612,13 +1628,30 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
 
   def getLinkNegotiation(airlineId : Int) = AuthenticatedAirline(airlineId)  { implicit request =>
     val incomingLink = request.body.asInstanceOf[AnyContentAsJson].json.as[Link]
-    //val delegatesCount = request.body.asInstanceOf[AnyContentAsJson].json.\("assignedDelegates").as[Int]
     val existingLinkOption = LinkSource.loadFlightLinkByAirportsAndAirline(incomingLink.from.id, incomingLink.to.id, airlineId)
-    val negotiationInfo = NegotiationUtil.getLinkNegotiationInfo(request.user, incomingLink, existingLinkOption)
+    val lobbyingPointCost = NegotiationUtil.getLobbyingPointCost(incomingLink)
+    val routeCreationCost = if (existingLinkOption.isEmpty) Math.max(0L, Computation.getLinkCreationCost(incomingLink.from, incomingLink.to).toLong) else 0L
+    val maxLobbyingPoints = NegotiationUtil.getAvailableLobbyingPoints(request.user.getBalance() - routeCreationCost, lobbyingPointCost)
+    val negotiationInfo = NegotiationUtil.getLinkNegotiationInfo(request.user, incomingLink, existingLinkOption, maxLobbyingPoints)
 
+    val routeCount = LinkSource.loadFlightLinksByAirlineId(airlineId).length
+    val country = CountryCache.getCountry(incomingLink.from.countryCode)
+      .orElse(CountrySource.loadCountryByCode(incomingLink.from.countryCode))
+      .getOrElse(Country.fromCode(incomingLink.from.countryCode))
+    var antitrustInfo = Json.obj(
+      "countryName" -> JsString(country.name),
+      "maximumMarketSharePercent" -> JsNumber(AntitrustLaw.maximumMarketShare(country) * 100),
+      "routeCount" -> JsNumber(routeCount),
+      "routeCountExemption" -> JsNumber(AntitrustLaw.ROUTE_COUNT_EXEMPTION)
+    )
+    getAntitrustRestrictionReason(airlineId, incomingLink, existingLinkOption, Some(routeCount)).foreach { reason =>
+      antitrustInfo = antitrustInfo + ("restrictionReason" -> JsString(reason))
+    }
 
     var result = Json.obj("negotiationInfo" -> Json.toJson(negotiationInfo)(NegotiationInfoWrites(incomingLink)),
-    "delegateInfo" -> Json.toJson(request.user.getDelegateInfo()),
+    "lobbyingPointCost" -> JsNumber(lobbyingPointCost),
+    "maxLobbyingPoints" -> JsNumber(maxLobbyingPoints),
+    "antitrust" -> antitrustInfo,
     "toAirport" -> Json.toJson(incomingLink.to),
     "fromAirport" -> Json.toJson(incomingLink.from))
 

@@ -112,6 +112,34 @@ class AccountingStatementsSpec extends FunSuite {
     assert(total.lossCarryforward == 200L)
   }
 
+  test("tax rate follows the headquarters country") {
+    assert(CountryTaxRate.forCountry("FR") == BigDecimal("0.3613"))
+    assert(CountryTaxRate.forCountry("US") == BigDecimal("0.2553"))
+    assert(CountryTaxRate.forCountry("KY") == BigDecimal(0))
+    assert(CountryTaxRate.forCountry("??") == CountryTaxRate.DEFAULT_RATE)
+
+    val (_, tax) = TaxAccount(1, rate = CountryTaxRate.forCountry("IE")).assess(1_000L, cycle = 1)
+    assert(tax == 125L)
+  }
+
+  test("balance sheet balances") {
+    val sheet = BalanceSheet(1, 10, cash = 100L, aircraft = 900L, hedgeAsset = 20L, currentLoans = 50L, longTermBonds = 400L,
+      hedgeLiability = 5L, shareCapital = 200L, treasuryStock = -30L, dividends = -10L)
+
+    assert(sheet.totalAssets == 1_020L)
+    assert(sheet.totalLiabilities == 455L)
+    assert(sheet.totalEquity == 565L)
+    assert(sheet.shareCapital + sheet.treasuryStock + sheet.dividends + sheet.hedgeReserve + sheet.retainedEarnings == sheet.totalEquity)
+  }
+
+  test("bond carrying amount accretes from net proceeds to face value") {
+    val bond = CorporateBond(1, 100_000_000L, BigDecimal("0.10"), 9, 10, 114, 10, 1_000_000L)
+
+    assert(bond.carryingAmount(10) == 99_000_000L)
+    assert(bond.carryingAmount(62) > 99_000_000L && bond.carryingAmount(62) < 100_000_000L)
+    assert(bond.carryingAmount(114) == 100_000_000L)
+  }
+
   test("discounted aircraft use purchase consideration as carrying and depreciation basis") {
     val model = Model(
       name = "Test aircraft",

@@ -800,7 +800,15 @@ class AirlineApplication @Inject()(cc: ControllerComponents) extends AbstractCon
      val airline = request.user
      val incomes = IncomeSource.loadIncomesByAirline(airlineId)
      val cashFlows = CashFlowSource.loadCashFlowsByAirline(airlineId)
-     Ok(Json.obj("incomes" -> Json.toJson(incomes), "cashFlows" -> Json.toJson(cashFlows)))
+     val currentCycle = CycleSource.loadCycle()
+     //saved weekly snapshots plus the live position; a month or year shows its latest one
+     val snapshots = BalanceSheetSource.loadByAirline(airlineId).filter(_.cycle < currentCycle) :+ BalanceSheetSource.build(airlineId, currentCycle)
+     val balanceSheets = JsObject(List("WEEKLY" -> 1, "MONTHLY" -> 4, "YEARLY" -> 52).map { case (period, weeks) =>
+       val closing = snapshots.groupBy(_.cycle / weeks).values.map(_.maxBy(_.cycle)).toList.sortBy(_.cycle).takeRight(10)
+       period -> Json.toJson(closing)
+     })
+     Ok(Json.obj("incomes" -> Json.toJson(incomes), "cashFlows" -> Json.toJson(cashFlows), "balanceSheets" -> balanceSheets,
+       "currentCycle" -> currentCycle, "taxRate" -> CountryTaxRate.forAirline(airline)))
   }
 
   def getFleet(airlineId : Int) = Action { request =>

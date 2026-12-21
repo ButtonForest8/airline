@@ -147,6 +147,27 @@ object EquityMarketSource {
     }
   }
 
+  /** net cash received (positive) or paid (negative) over the listing's life, by action type */
+  def loadCashByActionType(airlineId: Int): Map[String, Long] = {
+    val connection = Meta.getConnection()
+    try {
+      val statement = connection.prepareStatement(
+        "SELECT action_type, SUM(cash_amount) FROM " + AIRLINE_EQUITY_ACTION_TABLE + " WHERE airline = ? GROUP BY action_type"
+      )
+      try {
+        statement.setInt(1, airlineId)
+        val resultSet = statement.executeQuery()
+        val totals = scala.collection.mutable.Map[String, Long]()
+        while (resultSet.next()) totals.put(resultSet.getString(1), resultSet.getLong(2))
+        totals.toMap
+      } finally {
+        statement.close()
+      }
+    } finally {
+      connection.close()
+    }
+  }
+
   def issueIpo(
     airlineId: Int,
     cycle: Int,

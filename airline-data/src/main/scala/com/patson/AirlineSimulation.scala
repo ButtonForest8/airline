@@ -323,6 +323,7 @@ object AirlineSimulation {
         val airlineProfit = airlineRevenue - airlineExpense
         val pretaxIncome = AirlineIncome(airline.id, airlineProfit, airlineRevenue, airlineExpense, linksIncome, transactionsIncome, othersIncome, cycle = currentCycle)
         val (taxAccount, incomeTax) = taxAccountsByAirlineId.getOrElse(airline.id, TaxAccount(airline.id, taxYear = currentCycle / TaxAccount.WEEKS_PER_TAX_YEAR))
+          .copy(rate = CountryTaxRate.forAirline(airline))
           .assess(pretaxIncome.profitBeforeTax, currentCycle)
         updatedTaxAccounts.put(airline.id, taxAccount)
         val airlineWeeklyIncome = pretaxIncome.copy(incomeTax = incomeTax, lossCarryforward = taxAccount.projectedLossCarryforward)
@@ -472,6 +473,8 @@ object AirlineSimulation {
       case(airline, cashFlow) => AirlineSource.adjustAirlineBalance(airline.id, cashFlow)
     }
     TaxSource.saveTaxAccounts(updatedTaxAccounts.values.toList)
+    //taken after balances and tax positions are booked; "cycle + 1" is when the week's debt service was applied
+    BalanceSheetSource.save(allAirlines.map(airline => BalanceSheetSource.build(airline.id, currentCycle + 1).copy(cycle = currentCycle)), currentCycle)
     IncomeSource.saveIncomes(allIncomes.toList)
     
     //purge previous entry of current year/month

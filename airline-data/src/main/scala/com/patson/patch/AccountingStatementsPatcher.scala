@@ -9,6 +9,7 @@ object AccountingStatementsPatcher extends App {
     Meta.addFuelHedgeCostIncomeColumn(connection)
     Meta.addIncomeTaxColumns(connection)
     Meta.createAirlineTaxTable(connection)
+    Meta.createBalanceSheetTable(connection)
   } finally {
     connection.close()
     Meta.dataSource.close()

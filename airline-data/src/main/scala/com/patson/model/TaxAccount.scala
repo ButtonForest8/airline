@@ -1,7 +1,5 @@
 package com.patson.model
 
-import com.patson.model.bank.EquityMarket
-
 /**
  * Corporate income tax position of an airline, modeled on US federal rules:
  *  - the tax year is 52 cycles; each week pays the liability on year-to-date taxable income less what was already paid,
@@ -16,7 +14,8 @@ case class TaxAccount(
   lossCarryforward: Long = 0L,
   yearTaxableIncome: Long = 0L,
   yearTaxPaid: Long = 0L,
-  taxYear: Int = 0
+  taxYear: Int = 0,
+  rate: BigDecimal = CountryTaxRate.DEFAULT_RATE //set from the headquarters country, not stored
 ) {
   def lossDeduction: Long = {
     val limit = (BigDecimal(Math.max(0L, yearTaxableIncome)) * TaxAccount.LOSS_DEDUCTION_LIMIT)
@@ -26,7 +25,7 @@ case class TaxAccount(
   }
 
   def yearLiability: Long =
-    (BigDecimal(Math.max(0L, yearTaxableIncome) - lossDeduction) * TaxAccount.TAX_RATE)
+    (BigDecimal(Math.max(0L, yearTaxableIncome) - lossDeduction) * rate)
       .setScale(0, BigDecimal.RoundingMode.HALF_UP)
       .toLong
 
@@ -36,7 +35,7 @@ case class TaxAccount(
 
   def rollForwardTo(year: Int): TaxAccount =
     if (year <= taxYear) this
-    else TaxAccount(airlineId, lossCarryforward = projectedLossCarryforward, taxYear = year)
+    else TaxAccount(airlineId, lossCarryforward = projectedLossCarryforward, taxYear = year, rate = rate)
 
   /**
    * Books one week of pre-tax profit.
@@ -52,7 +51,6 @@ case class TaxAccount(
 }
 
 object TaxAccount {
-  val TAX_RATE: BigDecimal = EquityMarket.SIMULATED_CORPORATE_TAX_RATE
   val LOSS_DEDUCTION_LIMIT = BigDecimal("0.80")
   val WEEKS_PER_TAX_YEAR = 52
 }

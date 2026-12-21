@@ -1971,9 +1971,10 @@
 <!--							<div style="float: left;" class="clickable selection" onclick="selectSheet($(this), $('#cashFlowSheet'))"><h4>Cash Flow Sheet</h4></div>-->
 <!--							<div style="clear: both;"></div>-->
                             <div class="controllers" style="width: 95%; margin-bottom: 5px;">
-                                <div class="table" style="width: 30%; float: left;">
+                                <div class="table" style="width: 45%; float: left;">
                                     <div class="table-header sheetOptions">
                                         <div class="cell clickable selected" data-type="income" onclick="selectSheet($(this), $('#incomeSheet'))">Income Sheet</div>
+                                        <div class="cell clickable" data-type="balance" onclick="selectSheet($(this), $('#balanceSheet'))">Balance Sheet</div>
                                         <div class="cell clickable" data-type="cashFlow" onclick="selectSheet($(this), $('#cashFlowSheet'))">Cash Flow Sheet</div>
                                     </div>
                                 </div>
@@ -2027,7 +2028,7 @@
 											<div id="totalProfit" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell">Income Tax (21%):</div>
+											<div class="cell">Income Tax (<span class="taxRateText">21%</span>):</div>
 											<div id="incomeTax" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
@@ -2195,7 +2196,58 @@
 								<div style="clear: both;"></div>
 							</div>
 			<!--          		end income statement -->
-							<div style="width : 100%; display: none;" id="cashFlowSheet" class="sheet">
+							<div style="width : 100%; display: none;" id="balanceSheet" class="sheet">
+<div style="float: left; padding-right: 10px; box-sizing: border-box;" class="verticalGroup">
+<div class="table data section" style="width: 100%;">
+<h4>Assets</h4>
+<div class="table-row"><div class="cell">Cash</div><div class="cash cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell"><strong>Total current assets</strong></div><div class="currentAssets cell" style="text-align: right; font-weight: bold;"></div></div>
+<div class="table-row"><div class="cell">Aircraft (net of depreciation)</div><div class="aircraft cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Bases</div><div class="bases cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Lounges</div><div class="lounges cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Airport assets</div><div class="airportAssets cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Deferred tax asset (NOLs)</div><div class="deferredTaxAsset cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Fuel swaps in the money</div><div class="hedgeAsset cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell"><strong>Total non-current assets</strong></div><div class="nonCurrentAssets cell" style="text-align: right; font-weight: bold;"></div></div>
+<div class="table-row"><div class="cell"><strong>Total assets</strong></div><div class="totalAssets cell" style="text-align: right; font-weight: bold;"></div></div>
+</div>
+<div class="table data section" style="width: 100%;">
+<h4>Key Ratios</h4>
+<div class="table-row"><div class="cell">Total debt</div><div class="totalDebt cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Net debt</div><div class="netDebt cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Debt / equity</div><div class="debtToEquity cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Current ratio</div><div class="currentRatio cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Equity / assets</div><div class="equityRatio cell" style="text-align: right;"></div></div>
+</div>
+</div>
+<div style="float: left; padding-right: 10px; box-sizing: border-box;" class="verticalGroup">
+<div class="table data section" style="width: 100%;">
+<h4>Liabilities</h4>
+<div class="table-row"><div class="cell">Bank loans due within 1 year</div><div class="currentLoans cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Bonds due within 1 year</div><div class="currentBonds cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell"><strong>Total current liabilities</strong></div><div class="currentLiabilities cell" style="text-align: right; font-weight: bold;"></div></div>
+<div class="table-row"><div class="cell">Long-term bank loans</div><div class="longTermLoans cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Long-term bonds (amortized cost)</div><div class="longTermBonds cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Fuel swaps out of the money</div><div class="hedgeLiability cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell"><strong>Total non-current liabilities</strong></div><div class="nonCurrentLiabilities cell" style="text-align: right; font-weight: bold;"></div></div>
+<div class="table-row"><div class="cell"><strong>Total liabilities</strong></div><div class="totalLiabilities cell" style="text-align: right; font-weight: bold;"></div></div>
+</div>
+<div class="table data section" style="width: 100%;">
+<h4>Equity</h4>
+<div class="table-row"><div class="cell">Share capital (net of fees)</div><div class="shareCapital cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Treasury stock (buybacks)</div><div class="treasuryStock cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Dividends paid</div><div class="dividends cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Fuel hedge reserve (unrealized)</div><div class="hedgeReserve cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Founder capital and retained earnings</div><div class="retainedEarnings cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell"><strong>Total equity</strong></div><div class="totalEquity cell" style="text-align: right; font-weight: bold;"></div></div>
+<div class="table-row"><div class="cell"><strong>Total liabilities and equity</strong></div><div class="totalLiabilitiesAndEquity cell" style="text-align: right; font-weight: bold;"></div></div>
+</div>
+</div>
+<div style="clear: both;"></div>
+<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">Fuel swaps are marked to the current curve, undiscounted. The deferred tax asset values losses carried forward at your headquarters tax rate.</div>
+</div>
+
+<div style="width : 100%; display: none;" id="cashFlowSheet" class="sheet">
 								<div id="totalCashFlowChart" style="width: 100%; height: 300px; margin: 0 auto;"></div>
 			<!-- 					left column -->
 								<div style="height: 100%; width: 100%;">
@@ -2230,7 +2282,7 @@
 												<div class="ebit cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
-												<div class="cell">Less: Est. Taxes on EBIT (21%):</div>
+												<div class="cell">Less: Est. Taxes on EBIT (<span class="taxRateText">21%</span>):</div>
 												<div class="ebitTaxes cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
@@ -2535,7 +2587,7 @@
 								<div class="table-row"><div class="label"><h5>Current / target debt mix:</h5></div><div class="value" id="equityLeverageAssumptions">-</div></div>
 								<div class="table-row"><div class="label"><h5>Expected distress premium:</h5></div><div class="value" id="equityDistressAssumption">-</div></div>
 							</div>
-							<p>DCF assumes a 21% corporate tax rate for tax shields; valuation FCF deducts unlevered taxes at that rate, separately from the actual tax your airline pays. Debt excludes aircraft lease obligations, which are not modeled yet.</p>
+							<p>DCF uses your headquarters country's corporate tax rate for tax shields; valuation FCF deducts unlevered taxes at that rate, separately from the actual tax your airline pays. Debt excludes aircraft lease obligations, which are not modeled yet.</p>
 							<div id="equityOfferStatus" role="status"></div>
 							<div id="privateEquityActions">
 								<h5>Initial public offering</h5>

@@ -96,7 +96,7 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
       "currentDebtWeight" -> dcf.currentDebtWeight,
       "targetDebtWeight" -> dcf.optimalDebtWeight,
       "expectedDistressCost" -> dcf.expectedDistressCost,
-      "valuationTaxRate" -> EquityMarket.SIMULATED_CORPORATE_TAX_RATE,
+      "valuationTaxRate" -> companyValuation.taxRate,
       "maximumDividendPayout" -> EquityMarket.maximumDistributableCash(companyValuation)
     )
     val equityJson = EquityMarketSource.loadListing(request.user.id) match {

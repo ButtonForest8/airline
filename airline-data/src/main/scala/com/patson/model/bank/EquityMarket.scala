@@ -23,7 +23,8 @@ case class EquityValuation(
   annualFreeCashFlow: Long = 0L,
   freeCashFlowWeeks: Int = 0,
   riskFreeRate: BigDecimal = BigDecimal("0.045"),
-  annualDebtCost: BigDecimal = BigDecimal(0)
+  annualDebtCost: BigDecimal = BigDecimal(0),
+  taxRate: BigDecimal = EquityMarket.SIMULATED_CORPORATE_TAX_RATE
 ) {
   def bookEquity: Long =
     (BigDecimal(cash) + BigDecimal(assets) - BigDecimal(debt))
@@ -118,7 +119,7 @@ object EquityMarket {
     val costOfDebt =
       if (valuation.annualDebtCost > 0) valuation.annualDebtCost.max(BigDecimal(0)).min(BigDecimal("0.50"))
       else riskFreeRate + DEFAULT_DEBT_SPREAD
-    val optimalDebtWeight = estimateOptimalDebtWeight(riskFreeRate, costOfDebt)
+    val optimalDebtWeight = estimateOptimalDebtWeight(riskFreeRate, costOfDebt, valuation.taxRate)
     var currentDebtWeight = BigDecimal(0)
     var costOfEquity = riskFreeRate + EQUITY_RISK_PREMIUM
     var distressCost = BigDecimal(0)
@@ -126,7 +127,7 @@ object EquityMarket {
     val minimumEnterpriseValue = BigDecimal(Math.max(0L, valuation.debt))
     val annualFreeCashFlow = BigDecimal(Math.max(0L, valuation.annualFreeCashFlow))
     var equityEstimate = BigDecimal(valuation.bookEquity).max(BigDecimal(0))
-    var currentWacc = estimateWeightedAverageCostOfCapital(BigDecimal(0), riskFreeRate, costOfDebt)
+    var currentWacc = estimateWeightedAverageCostOfCapital(BigDecimal(0), riskFreeRate, costOfDebt, valuation.taxRate)
     var enterpriseValue = minimumEnterpriseValue.max(assetValue)
 
     (0 until 5).foreach { _ =>
@@ -141,7 +142,7 @@ object EquityMarket {
         .max(BigDecimal("0.06"))
         .min(BigDecimal("0.60"))
       distressCost = expectedDistressCostAtDebtWeight(currentDebtWeight)
-      currentWacc = estimateWeightedAverageCostOfCapital(currentDebtWeight, riskFreeRate, costOfDebt)
+      currentWacc = estimateWeightedAverageCostOfCapital(currentDebtWeight, riskFreeRate, costOfDebt, valuation.taxRate)
         .max(LONG_RUN_GROWTH_RATE + BigDecimal("0.01"))
         .min(BigDecimal("0.50"))
       val dcfEnterpriseValue =
@@ -164,15 +165,20 @@ object EquityMarket {
     )
   }
 
-  def estimateOptimalDebtWeight(riskFreeRate: BigDecimal, costOfDebt: BigDecimal): BigDecimal =
+  def estimateOptimalDebtWeight(
+    riskFreeRate: BigDecimal,
+    costOfDebt: BigDecimal,
+    taxRate: BigDecimal = SIMULATED_CORPORATE_TAX_RATE
+  ): BigDecimal =
     (0 to 95).map { percentage =>
       BigDecimal(percentage) / 100
-    }.minBy(weight => estimateWeightedAverageCostOfCapital(weight, riskFreeRate, costOfDebt))
+    }.minBy(weight => estimateWeightedAverageCostOfCapital(weight, riskFreeRate, costOfDebt, taxRate))
 
   def estimateWeightedAverageCostOfCapital(
     debtWeight: BigDecimal,
     riskFreeRate: BigDecimal,
-    costOfDebt: BigDecimal
+    costOfDebt: BigDecimal,
+    taxRate: BigDecimal = SIMULATED_CORPORATE_TAX_RATE
   ): BigDecimal = {
     val boundedDebtWeight = debtWeight.max(BigDecimal(0)).min(MAX_MODELED_DEBT_WEIGHT)
     val equityWeight = BigDecimal(1) - boundedDebtWeight
@@ -180,7 +186,7 @@ object EquityMarket {
     val costOfEquity = (riskFreeRate + EQUITY_RISK_PREMIUM + LEVERAGE_EQUITY_PREMIUM * debtToEquity)
       .max(BigDecimal("0.06"))
       .min(BigDecimal("0.60"))
-    val afterTaxCostOfDebt = costOfDebt * (BigDecimal(1) - SIMULATED_CORPORATE_TAX_RATE)
+    val afterTaxCostOfDebt = costOfDebt * (BigDecimal(1) - taxRate)
     val distressCost = expectedDistressCostAtDebtWeight(boundedDebtWeight)
     equityWeight * costOfEquity + boundedDebtWeight * afterTaxCostOfDebt + distressCost
   }

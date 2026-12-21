@@ -1,6 +1,9 @@
 var loadedIncomes = {}
 var loadedCashFlows = {}
 var officeSheetPage = 0;
+var loadedBalanceSheets = {}
+var officeTaxRate = 0.21
+var officeCurrentCycle = 0
 var officePeriod;
 
 var logoUploaderObj;
@@ -325,6 +328,10 @@ function loadSheets() {
 	    contentType: 'application/json; charset=utf-8',
 	    dataType: 'json',
 	    success: function(data) {
+	    	loadedBalanceSheets = data.balanceSheets
+	    	officeCurrentCycle = data.currentCycle
+	    	officeTaxRate = Number(data.taxRate)
+	    	$("#officeCanvas .taxRateText").text((officeTaxRate * 100).toFixed(2).replace(/\.?0+$/, "") + "%")
 	    	var airlineIncomes = data.incomes
 	    	//group by period
 	    	$.each(airlineIncomes, function(index, airlineIncome) {
@@ -352,6 +359,11 @@ function loadSheets() {
 	    	}
 	    	
 	    	updateCashFlowChart()
+
+	    	if ($('#officeCanvas .sheetOptions .cell.selected').data('type') === 'balance') {
+	    		officeSheetPage = loadedBalanceSheets[officePeriod].length - 1
+	    		updateBalanceSheet(loadedBalanceSheets[officePeriod][officeSheetPage])
+	    	}
 	    },
 	    error: function(jqXHR, textStatus, errorThrown) {
             console.log(JSON.stringify(jqXHR));
@@ -372,7 +384,8 @@ function updateCashFlowChart() {
 
 function officeHistoryStep(step) {
     var type = $('#officeCanvas .sheetOptions').find('.cell.selected').data('type')
-    var totalPages = loadedIncomes[officePeriod].length //income and cash flow should have same # of pages - just pick income arbitrarily
+    var history = type === 'balance' ? loadedBalanceSheets : (type === 'cashFlow' ? loadedCashFlows : loadedIncomes)
+    var totalPages = history[officePeriod].length
     if (officeSheetPage + step < 0) {
         officeSheetPage = 0
     } else if (officeSheetPage + step >= totalPages) {
@@ -385,6 +398,8 @@ function officeHistoryStep(step) {
         updateIncomeSheet(loadedIncomes[officePeriod][officeSheetPage])
     } else if (type === 'cashFlow') {
     	updateCashFlowSheet(loadedCashFlows[officePeriod][officeSheetPage])
+    } else if (type === 'balance') {
+        updateBalanceSheet(loadedBalanceSheets[officePeriod][officeSheetPage])
     }
 }
 
@@ -401,6 +416,9 @@ function changeOfficePeriod(period, type) {
     	officeSheetPage = totalPages - 1
     	updateCashFlowSheet(loadedCashFlows[officePeriod][officeSheetPage])
     	updateCashFlowChart()
+    } else if (type === 'balance') {
+        officeSheetPage = loadedBalanceSheets[officePeriod].length - 1
+        updateBalanceSheet(loadedBalanceSheets[officePeriod][officeSheetPage])
     }
 }
 
@@ -538,7 +556,7 @@ function updateCashFlowBridge(airlineCashFlow) {
 		return
 	}
 
-	var taxRate = 0.21
+	var taxRate = officeTaxRate
 	var ebit = Number(matchingIncome.operatingProfit || 0)
 	var capitalGainLoss = Number(matchingIncome.capitalGainLoss || 0)
 	var interestExpense = Number(matchingIncome.interestExpense || 0)
@@ -1139,13 +1157,37 @@ function selectSheet(tab, sheet) {
 	sheet.show()
 
     var type = tab.data('type')
+    //each statement has its own history length, so open on its latest page
+    var history = type === 'balance' ? loadedBalanceSheets : (type === 'cashFlow' ? loadedCashFlows : loadedIncomes)
+    officeSheetPage = history[officePeriod].length - 1
     if (type === 'income') {
         updateIncomeSheet(loadedIncomes[officePeriod][officeSheetPage])
         updateIncomeChart()
     } else if (type === 'cashFlow') {
         updateCashFlowSheet(loadedCashFlows[officePeriod][officeSheetPage])
     	updateCashFlowChart()
+    } else if (type === 'balance') {
+        officeSheetPage = loadedBalanceSheets[officePeriod].length - 1
+        updateBalanceSheet(loadedBalanceSheets[officePeriod][officeSheetPage])
     }
+}
+
+function updateBalanceSheet(balanceSheet) {
+	if (!balanceSheet) {
+		return
+	}
+	var cycle = balanceSheet.cycle
+	var periodText = officePeriod === 'MONTHLY' ? Math.ceil(cycle / 4) : (officePeriod === 'YEARLY' ? Math.ceil(cycle / 52) : cycle)
+	$("#officeCycleText").text(periodText + (cycle === officeCurrentCycle ? " (Now)" : ""))
+	$.each(balanceSheet, function(name, amount) {
+		$("#balanceSheet ." + name).text('$' + commaSeparateNumber(amount))
+	})
+	var ratio = function(numerator, denominator, suffix) {
+		return denominator > 0 ? (numerator / denominator).toFixed(2) + suffix : "-"
+	}
+	$("#balanceSheet .debtToEquity").text(ratio(balanceSheet.totalDebt, balanceSheet.totalEquity, "x"))
+	$("#balanceSheet .currentRatio").text(ratio(balanceSheet.currentAssets, balanceSheet.currentLiabilities, "x"))
+	$("#balanceSheet .equityRatio").text(balanceSheet.totalAssets > 0 ? (balanceSheet.totalEquity / balanceSheet.totalAssets * 100).toFixed(1) + "%" : "-")
 }
 
 

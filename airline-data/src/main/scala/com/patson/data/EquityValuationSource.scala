@@ -1,6 +1,6 @@
 package com.patson.data
 
-import com.patson.model.{AirlineCashFlow, Bank, Period}
+import com.patson.model.{AirlineCashFlow, Bank, CountryTaxRate, Period}
 import com.patson.model.bank.{EquityMarket, EquityValuation}
 
 object EquityValuationSource {
@@ -9,7 +9,9 @@ object EquityValuationSource {
   val MINIMUM_WEEKS_FOR_DCF_RUN_RATE = 13
 
   def load(airlineId: Int, currentCycle: Int): EquityValuation = {
-    val cash = AirlineSource.loadAirlineById(airlineId, false).map(_.getBalance()).getOrElse(0L)
+    val airline = AirlineSource.loadAirlineById(airlineId, true)
+    val cash = airline.map(_.getBalance()).getOrElse(0L)
+    val taxRate = airline.map(CountryTaxRate.forAirline).getOrElse(CountryTaxRate.DEFAULT_RATE)
     val weeklyCashFlows = CashFlowSource.loadCashFlowsByAirline(airlineId)
       .filter(flow => flow.period == Period.WEEKLY && flow.cycle < currentCycle && flow.cycle >= currentCycle - WEEKS_PER_YEAR)
       .sortBy(_.cycle)
@@ -18,7 +20,7 @@ object EquityValuationSource {
       .map(income => income.cycle -> income.operatingProfit)
       .toMap
     val weeklyFreeCashFlows = weeklyCashFlows.map { flow =>
-      freeCashFlow(flow, weeklyOperatingProfits.getOrElse(flow.cycle, 0L))
+      freeCashFlow(flow, weeklyOperatingProfits.getOrElse(flow.cycle, 0L), taxRate)
     }
     val annualFreeCashFlow =
       if (weeklyFreeCashFlows.size < MINIMUM_WEEKS_FOR_DCF_RUN_RATE) 0L
@@ -42,12 +44,13 @@ object EquityValuationSource {
       annualFreeCashFlow = annualFreeCashFlow,
       freeCashFlowWeeks = weeklyFreeCashFlows.size,
       riskFreeRate = riskFreeRate,
-      annualDebtCost = Bank.getAnnualDebtCost(airlineId, currentCycle).getOrElse(BigDecimal(0))
+      annualDebtCost = Bank.getAnnualDebtCost(airlineId, currentCycle).getOrElse(BigDecimal(0)),
+      taxRate = taxRate
     )
   }
 
-  private def freeCashFlow(flow: AirlineCashFlow, operatingProfit: Long): BigInt = {
-    val estimatedTax = (BigDecimal(Math.max(0L, operatingProfit)) * EquityMarket.SIMULATED_CORPORATE_TAX_RATE)
+  private def freeCashFlow(flow: AirlineCashFlow, operatingProfit: Long, taxRate: BigDecimal): BigInt = {
+    val estimatedTax = (BigDecimal(Math.max(0L, operatingProfit)) * taxRate)
       .setScale(0, BigDecimal.RoundingMode.HALF_UP)
       .toBigInt
     //add back the tax actually paid (which reflects interest and NOLs) before deducting the unlevered estimate

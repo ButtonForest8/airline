@@ -498,6 +498,23 @@ package object controllers {
     }
   }
 
+  implicit object BalanceSheetWrite extends Writes[BalanceSheet] {
+    def writes(sheet: BalanceSheet): JsValue = {
+      val amounts = List(
+        "cash" -> sheet.cash, "aircraft" -> sheet.aircraft, "bases" -> sheet.bases, "lounges" -> sheet.lounges,
+        "airportAssets" -> sheet.airportAssets, "deferredTaxAsset" -> sheet.deferredTaxAsset, "hedgeAsset" -> sheet.hedgeAsset,
+        "currentAssets" -> sheet.currentAssets, "nonCurrentAssets" -> sheet.nonCurrentAssets, "totalAssets" -> sheet.totalAssets,
+        "currentLoans" -> sheet.currentLoans, "longTermLoans" -> sheet.longTermLoans, "currentBonds" -> sheet.currentBonds,
+        "longTermBonds" -> sheet.longTermBonds, "hedgeLiability" -> sheet.hedgeLiability,
+        "currentLiabilities" -> sheet.currentLiabilities, "nonCurrentLiabilities" -> sheet.nonCurrentLiabilities,
+        "totalLiabilities" -> sheet.totalLiabilities, "shareCapital" -> sheet.shareCapital, "treasuryStock" -> sheet.treasuryStock,
+        "dividends" -> sheet.dividends, "hedgeReserve" -> sheet.hedgeReserve, "retainedEarnings" -> sheet.retainedEarnings,
+        "totalEquity" -> sheet.totalEquity, "totalLiabilitiesAndEquity" -> (sheet.totalLiabilities + sheet.totalEquity),
+        "totalDebt" -> sheet.totalDebt, "netDebt" -> sheet.netDebt)
+      JsObject(("cycle" -> JsNumber(sheet.cycle)) :: amounts.map { case (name, amount) => name -> JsNumber(amount) })
+    }
+  }
+
   implicit object AirlineCashFlowWrite extends Writes[AirlineCashFlow] {
      def writes(airlineCashFlow : AirlineCashFlow): JsValue = {
       JsObject(List(

@@ -357,6 +357,7 @@ object Airline {
         BankSource.deleteCorporateBondsByAirline(airlineId)
         EquityMarketSource.deleteByAirline(airlineId)
         TaxSource.deleteByAirline(airlineId) //a restarted airline does not keep its tax losses
+        BalanceSheetSource.deleteByAirline(airlineId)
 
         //remove all oil contract
         OilSource.deleteOilContractByCriteria(List(("airline", airlineId)))

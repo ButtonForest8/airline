@@ -1,0 +1,227 @@
+﻿ISO3,Country,Continent,Corporate Tax Rate
+COM,Comoros,AF,50
+PRI,Puerto Rico,NO,37.5
+FRA,France,EU,36.13
+SUR,Suriname,SA,36
+ARG,Argentina,SA,35
+COL,Colombia,SA,35
+CUB,Cuba,NO,35
+MAR,Morocco,AF,35
+MLT,Malta,EU,35
+SDN,Sudan,AF,35
+TCD,Chad,AF,35
+SXM,Sint Maarten (Dutch part),NO,34.5
+ASM,American Samoa,OC,34
+BRA,Brazil,SA,34
+VEN,Venezuela (Bolivarian Republic of),SA,34
+CMR,Cameroon,AF,33
+MOZ,Mozambique,AF,32
+DEU,Germany,EU,30.13
+AUS,Australia,OC,30
+BDI,Burundi,AF,30
+BEN,Benin,AF,30
+CAF,Central African Republic,AF,30
+COD,Democratic Republic of the Congo,AF,30
+CRI,Costa Rica,NO,30
+DOM,Dominican Republic,NO,30
+ERI,Eritrea,AF,30
+ETH,Ethiopia,AF,30
+FSM,Micronesia (Federated States of),OC,30
+GAB,Gabon,AF,30
+HND,Honduras,NO,30
+HTI,Haiti,NO,30
+IND,India,AS,30
+KEN,Kenya,AF,30
+KIR,Kiribati,OC,30
+LCA,Saint Lucia,NO,30
+LKA,Sri Lanka,AS,30
+MEX,Mexico,NO,30
+MLI,Mali,AF,30
+MSR,Montserrat,NO,30
+MWI,Malawi,AF,30
+NAM,Namibia,AF,30
+NCL,New Caledonia,OC,30
+NER,Niger,AF,30
+NGA,Nigeria,AF,30
+NIC,Nicaragua,NO,30
+NIU,Niue,OC,30
+PNG,Papua New Guinea,OC,30
+SEN,Senegal,AF,30
+SLB,Solomon Islands,OC,30
+SLV,El Salvador,NO,30
+SSD,South Sudan,AF,30
+TTO,Trinidad and Tobago,NO,30
+TZA,United Republic of Tanzania,AF,30
+UGA,Uganda,AF,30
+ZMB,Zambia,AF,30
+JPN,Japan,AS,29.74
+PER,Peru,SA,29.5
+PRT,Portugal,EU,29.5
+PAK,Pakistan,AS,29
+COG,Congo,AF,28
+GRD,Grenada,NO,28
+NZL,New Zealand,OC,28
+RWA,Rwanda,AF,28
+VCT,Saint Vincent and the Grenadines,NO,28
+ITA,Italy,EU,27.81
+BFA,Burkina Faso,AF,27.5
+BGD,Bangladesh,AS,27.5
+KOR,Republic of Korea,AS,27.5
+CHL,Chile,SA,27
+GMB,Gambia,AF,27
+TGO,Togo,AF,27
+WSM,Samoa,OC,27
+ZAF,South Africa,AF,27
+GRL,Greenland,NO,26.5
+CAN,Canada,NO,26
+DZA,Algeria,AF,26
+FLK,Falkland Islands (Malvinas),SA,26
+BES,"Bonaire, Sint Eustatius and Saba",NO,25.8
+NLD,Netherlands,EU,25.8
+ZWE,Zimbabwe,AF,25.75
+USA,United States of America,NO,25.53
+AGO,Angola,AF,25
+ATG,Antigua and Barbuda,NO,25
+BEL,Belgium,EU,25
+BLR,Belarus,EU,25
+BOL,Bolivia (Plurinational State of),SA,25
+BTN,Bhutan,AS,25
+CHN,China,AS,25
+CIV,Cote d'Ivoire,AF,25
+DJI,Djibouti,AF,25
+DMA,Dominica,NO,25
+ECU,Ecuador,SA,25
+ESP,Spain,EU,25
+FJI,Fiji,OC,25
+GBR,United Kingdom of Great Britain and Northern Ireland,EU,25
+GHA,Ghana,AF,25
+GIN,Guinea,AF,25
+GNB,Guinea-Bissau,AF,25
+GNQ,Equatorial Guinea,AF,25
+GTM,Guatemala,NO,25
+GUY,Guyana,SA,25
+IRN,Iran (Islamic Republic of),AS,25
+JAM,Jamaica,NO,25
+KNA,Saint Kitts and Nevis,NO,25
+LBR,Liberia,AF,25
+LSO,Lesotho,AF,25
+MCO,Monaco,EU,25
+MNG,Mongolia,AS,25
+MRT,Mauritania,AF,25
+NPL,Nepal,AS,25
+NRU,Nauru,OC,25
+PAN,Panama,NO,25
+PHL,Philippines,AS,25
+PYF,French Polynesia,OC,25
+RUS,Russian Federation,EU,25
+SHN,Saint Helena,AF,25
+SLE,Sierra Leone,AF,25
+STP,Sao Tome and Principe,AF,25
+SWZ,Swaziland,AF,25
+SYC,Seychelles,AF,25
+SYR,Syrian Arab Republic,AS,25
+TON,Tonga,OC,25
+TUR,Turkey,AS,25
+URY,Uruguay,SA,25
+MYS,Malaysia,AS,24
+SVK,Slovakia,EU,24
+LUX,Luxembourg,EU,23.87
+VIR,United States Virgin Islands,NO,23.1
+AUT,Austria,EU,23
+ISR,Israel,AS,23
+EGY,Egypt,AF,22.5
+ABW,Aruba,NO,22
+BWA,Botswana,AF,22
+CUW,Curacao,NO,22
+DNK,Denmark,EU,22
+EST,Estonia,EU,22
+GRC,Greece,EU,22
+IDN,Indonesia,AS,22
+MMR,Myanmar,AS,22
+NOR,Norway,EU,22
+SVN,Slovenia,EU,22
+CZE,Czechia,EU,21
+GUM,Guam,OC,21
+MNP,Northern Mariana Islands,OC,21
+SWE,Sweden,EU,20.6
+CPV,Cabo Verde,AF,20.4
+ALA,Aland Islands,EU,20
+AZE,Azerbaijan,AS,20
+COK,Cook Islands,OC,20
+FIN,Finland,EU,20
+ISL,Iceland,EU,20
+JOR,Jordan,AS,20
+KAZ,Kazakhstan,AS,20
+KHM,Cambodia,AS,20
+LAO,Lao People's Democratic Republic,AS,20
+LBY,Libya,AF,20
+LVA,Latvia,EU,20
+MAF,Saint Martin (French Part),NO,20
+MDG,Madagascar,AF,20
+SAU,Saudi Arabia,AS,20
+THA,Thailand,AS,20
+TUN,Tunisia,AF,20
+TWN,Taiwan,AS,20
+VNM,Viet Nam,AS,20
+YEM,Yemen,AS,20
+CHE,Switzerland,EU,19.47
+POL,Poland,EU,19
+BRN,Brunei Darussalam,AS,18.5
+ARM,Armenia,AS,18
+FRO,Faroe Islands,EU,18
+HRV,Croatia,EU,18
+SMR,San Marino,EU,18
+TJK,Tajikistan,AS,18
+UKR,Ukraine,EU,18
+LBN,Lebanon,AS,17
+LTU,Lithuania,EU,17
+SGP,Singapore,AS,17
+HKG,"China, Hong Kong Special Administrative Region",AS,16.5
+ROU,Romania,EU,16
+ALB,Albania,EU,15
+CYP,Cyprus,EU,15
+GEO,Georgia,AS,15
+GIB,Gibraltar,EU,15
+IRQ,Iraq,AS,15
+KWT,Kuwait,AS,15
+MDV,Maldives,AS,15
+MNE,Montenegro,EU,15
+MUS,Mauritius,AF,15
+OMN,Oman,AS,15
+PSE,State of Palestine,AS,15
+SOM,Somalia,AF,15
+SRB,Serbia,EU,15
+UZB,Uzbekistan,AS,15
+IRL,Ireland,EU,12.5
+LIE,Liechtenstein,EU,12.5
+MAC,"China, Macao Special Administrative Region",AS,12
+MDA,Republic of Moldova,EU,12
+AFG,Afghanistan,AS,10
+AND,Andorra,EU,10
+BGR,Bulgaria,EU,10
+BIH,Bosnia and Herzegovina,EU,10
+KGZ,Kyrgyzstan,AS,10
+MKD,The former Yugoslav Republic of Macedonia,EU,10
+PRY,Paraguay,SA,10
+QAT,Qatar,AS,10
+TLS,Timor-Leste,OC,10
+XKX,"Kosovo, Republic of",EU,10
+ARE,United Arab Emirates,AS,9
+BRB,Barbados,NO,9
+HUN,Hungary,EU,9
+TKM,Turkmenistan,AS,8
+AIA,Anguilla,NO,0
+BHR,Bahrain,AS,0
+BHS,Bahamas,NO,0
+BLM,Saint Barthelemy,NO,0
+BLZ,Belize,NO,0
+BMU,Bermuda,NO,0
+CYM,Cayman Islands,NO,0
+GGY,Guernsey,EU,0
+IMN,Isle of Man,EU,0
+JEY,Jersey,EU,0
+TCA,Turks and Caicos Islands,NO,0
+TKL,Tokelau,OC,0
+VGB,British Virgin Islands,NO,0
+VUT,Vanuatu,OC,0
+WLF,Wallis and Futuna Islands,OC,0

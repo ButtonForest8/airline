@@ -289,6 +289,7 @@ object Meta {
     createCorporateBond(connection, resetExisting = true)
     createEquityMarketTables(connection)
     createAirlineTaxTable(connection, resetExisting = true)
+    createBalanceSheetTable(connection, resetExisting = true)
     createCountryMarketShare(connection)
     createCountryAirlineTitle(connection)
     createAirlineLogo(connection)
@@ -1050,6 +1051,25 @@ object Meta {
       "year_taxable_income BIGINT NOT NULL, " +
       "year_tax_paid BIGINT NOT NULL, " +
       "tax_year INTEGER NOT NULL, " +
+      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+      ")")
+    statement.execute()
+    statement.close()
+  }
+
+  def createBalanceSheetTable(connection: Connection, resetExisting: Boolean = false): Unit = {
+    if (resetExisting) {
+      val dropStatement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRLINE_BALANCE_SHEET_TABLE)
+      dropStatement.execute()
+      dropStatement.close()
+    }
+    val amounts = List("cash", "aircraft", "bases", "lounges", "airport_assets", "deferred_tax_asset", "hedge_asset", "current_loans",
+      "long_term_loans", "current_bonds", "long_term_bonds", "hedge_liability", "share_capital", "treasury_stock", "dividends")
+    val statement = connection.prepareStatement("CREATE TABLE IF NOT EXISTS " + AIRLINE_BALANCE_SHEET_TABLE + "(" +
+      "airline INTEGER NOT NULL, " +
+      "cycle INTEGER NOT NULL, " +
+      amounts.map(_ + " BIGINT NOT NULL").mkString(", ") + ", " +
+      "PRIMARY KEY (airline, cycle), " +
       "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
       ")")
     statement.execute()

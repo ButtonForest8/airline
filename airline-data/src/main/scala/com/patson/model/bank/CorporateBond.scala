@@ -38,6 +38,15 @@ case class CorporateBond(
     }
   }
 
+  /** amortized cost: proceeds plus effective interest accrued, less coupons */
+  def carryingAmount(cycle: Int): Long =
+    if (cycle >= maturityCycle) principal
+    else {
+      val elapsedWeeks = Math.max(0, cycle - settlementCycle)
+      val amortized = principal - underwritingFee + effectiveInterestExpense(settlementCycle, cycle) - weeklyCoupon * elapsedWeeks
+      Math.min(principal, Math.max(principal - underwritingFee, amortized))
+    }
+
   private def effectiveWeeklyRate: Double = {
     val periods = maturityCycle - settlementCycle
     val proceeds = (principal - underwritingFee).toDouble

@@ -219,6 +219,7 @@ function loadUser(isLogin) {
 		  }
 		  if (user.airlineIds.length > 0) {
 			  selectAirline(user.airlineIds[0])
+			  centerMapOnHeadquarters()
 			  loadAllCountries() //load country again for relationship
 			  //loadAllLogs()
 			  addAirlineSpecificMapControls(map)
@@ -313,6 +314,16 @@ function hideUserSpecificElements() {
 	$('.topBarDetails').parent().addClass('hide-empty') //hack to avoid empty floating div for modern layout
 }
 
+
+//keep the default latitude, only move east/west to the HQ
+function centerMapOnHeadquarters() {
+	if (map && activeAirline && activeAirline.headquarterAirport) {
+		//the HQ base record has no coordinates, so look up its airport
+		$.getJSON("airports/" + activeAirline.headquarterAirport.airportId, function(airport) {
+			map.setCenter({lat: 20, lng: airport.longitude})
+		})
+	}
+}
 
 function initMap() {
 	initStyles()

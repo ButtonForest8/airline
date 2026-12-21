@@ -181,7 +181,6 @@
             zoom: options.zoom === undefined ? 2 : options.zoom,
             minZoom: options.minZoom === undefined ? 0 : options.minZoom,
             maxZoom: options.maxZoom === undefined ? 22 : options.maxZoom,
-            maxBounds: [[-180, -85], [180, 85]],
             renderWorldCopies: true,
             attributionControl: true,
             dragRotate: false,

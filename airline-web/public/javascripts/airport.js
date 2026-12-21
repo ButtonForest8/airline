@@ -329,7 +329,7 @@ function updateAirportChampionDetails(airport) {
 }
 
 function initAirportMap() { //only called once, see https://stackoverflow.com/questions/10485582/what-is-the-proper-way-to-destroy-a-map-instance
-    airportMap = new google.maps.Map(document.getElementById('airportMap'), {
+    airportMap = new mapAdapter.Map(document.getElementById('airportMap'), {
 		//center: {lat: airport.latitude, lng: airport.longitude},
 	   	//zoom : 6,
 	   	minZoom : 2,
@@ -347,11 +347,11 @@ function initAirportMap() { //only called once, see https://stackoverflow.com/qu
 	});
 
     if (christmasFlag) {
-        //<div id="santaClausButton" class="googleMapIcon glow" onclick="showSantaClausAttemptStatus()" align="center" style="display: none; margin-bottom: 10px;"><span class="alignHelper"></span><img src='@routes.Assets.versioned("images/markers/christmas/santa-hat.png")' title='Santa, where are you?' style="vertical-align: middle;"/></div>-->
-        var santaClausButton = $('<div id="santaClausButton" class="googleMapIcon glow" onclick="showSantaClausAttemptStatus()" align="center" style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/markers/christmas/santa-hat.png" title=\'Santa, where are you!\' style="vertical-align: middle;"/></div>')
+        //<div id="santaClausButton" class="mapControlIcon glow" onclick="showSantaClausAttemptStatus()" align="center" style="display: none; margin-bottom: 10px;"><span class="alignHelper"></span><img src='@routes.Assets.versioned("images/markers/christmas/santa-hat.png")' title='Santa, where are you?' style="vertical-align: middle;"/></div>-->
+        var santaClausButton = $('<div id="santaClausButton" class="mapControlIcon glow" onclick="showSantaClausAttemptStatus()" align="center" style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/markers/christmas/santa-hat.png" title=\'Santa, where are you!\' style="vertical-align: middle;"/></div>')
 
         santaClausButton.index = 1
-        airportMap.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(santaClausButton[0]);
+        airportMap.controls[mapAdapter.ControlPosition.RIGHT_BOTTOM].push(santaClausButton[0]);
     }
 }
 
@@ -379,7 +379,7 @@ function populateAirportDetails(airport) {
         airportMap.setCenter({lat: airport.latitude, lng: airport.longitude}); //this would eventually trigger an idle
 
 		var airportMarkerIcon = $("#airportMap").data("airportMarker")
-		var airportMarker = new google.maps.Marker({
+		var airportMarker = new mapAdapter.Marker({
 		    position: {lat: airport.latitude, lng: airport.longitude},
 		    map: airportMap,
 		    title: airport.name,
@@ -390,7 +390,7 @@ function populateAirportDetails(airport) {
 		airportMapMarkers.push(airportMarker)
 
 		
-		airportMapCircle = new google.maps.Circle({
+		airportMapCircle = new mapAdapter.Circle({
 		        center: {lat: airport.latitude, lng: airport.longitude},
 		        radius: airport.radius * 1000, //in meter
 		        strokeColor: "#32CF47",
@@ -406,10 +406,10 @@ function populateAirportDetails(airport) {
 		updateAirportLoyalistDetails(airport)
 		showAirportAssets(airport)
 
-		google.maps.event.addListenerOnce(airportMap, 'idle', function() {
+		mapAdapter.event.addListenerOnce(airportMap, 'idle', function() {
            setTimeout(function() { //set a timeout here, otherwise it might not render part of the map...
              airportMap.setCenter({lat: airport.latitude, lng: airport.longitude}); //this would eventually trigger an idle
-             google.maps.event.trigger(airportMap, 'resize'); //this refreshes the map
+             mapAdapter.event.trigger(airportMap, 'resize'); //this refreshes the map
            }, 2000);
         });
 
@@ -674,18 +674,13 @@ function getAirports() {
 }
 
 function addMarkers(airports) {
-    if (openStreetMapMode) {
-        addOpenStreetMapAirportMarkers(airports)
-        return
-    }
-
-    var infoWindow = new google.maps.InfoWindow({
+    var infoWindow = new mapAdapter.InfoWindow({
 		maxWidth : 250
 	})
 	var originalOpacity = 0.7
 	currentZoom = map.getZoom()
 
-	google.maps.event.addListener(infoWindow, 'closeclick',function(){
+	mapAdapter.event.addListener(infoWindow, 'closeclick',function(){
        if (infoWindow.marker) {
         infoWindow.marker.setOpacity(originalOpacity)
        }
@@ -701,7 +696,7 @@ function addMarkers(airports) {
 //          }
 
 		  
-		  var marker = new google.maps.Marker({
+		  var marker = new mapAdapter.Marker({
 			    position: position,
 			    map: map,
 			    title: airportInfo.name,
@@ -811,12 +806,6 @@ function planToAirportFromInfoWindow() {
 }
 
 function removeMarkers() {
-    if (openStreetMapMode) {
-        clearOpenStreetMapAirportMarkers()
-        markers = {}
-        return
-    }
-
 	$.each(markers, function(key, marker) {
 		marker.setMap(null)
 	});
@@ -825,7 +814,7 @@ function removeMarkers() {
 
 function addCityMarkers(airportMap, airport) {
 	var cities = airport.citiesServed
-	var infoWindow = new google.maps.InfoWindow({
+	var infoWindow = new mapAdapter.InfoWindow({
 		maxWidth : 500
 	})
 	var cityMarkerIcon = $("#airportMap").data("cityMarker")
@@ -848,7 +837,7 @@ function addCityMarkers(airportMap, airport) {
 			icon = villageMarkerIcon
 		}
 		var position = {lat: city.latitude, lng: city.longitude};
-		  var marker = new google.maps.Marker({
+		  var marker = new mapAdapter.Marker({
 			    position: position,
 			    map: airportMap,
 			    title: city.name,
@@ -1115,8 +1104,8 @@ function toggleChampionMap() {
                 //marker.setIcon(marker.championIcon)
                 marker.setIcon(marker.championIcon)
                 var title = marker.title + " - " + marker.championAirlineName
-        //        google.maps.event.clearListeners(marker, 'mouseover');
-        //        google.maps.event.clearListeners(marker, 'mouseout');
+        //        mapAdapter.event.clearListeners(marker, 'mouseover');
+        //        mapAdapter.event.clearListeners(marker, 'mouseout');
                 if (marker.contested) {
                     addContestedMarker(marker)
                     title += " (contested by " + marker.contested + ")"
@@ -1143,11 +1132,11 @@ function toggleChampionMap() {
 }
 
 function addContestedMarker(airportMarker) {
-    var contestedMarker = new google.maps.Marker({
+    var contestedMarker = new mapAdapter.Marker({
         position: airportMarker.getPosition(),
         map,
         title: "Contested",
-        icon: { anchor: new google.maps.Point(-5,15), url: "assets/images/icons/fire.png" },
+        icon: { anchor: new mapAdapter.Point(-5,15), url: "assets/images/icons/fire.png" },
         zIndex: 500
       });
     //marker.setVisible(isShowMarker(airportMarker, zoom))
@@ -1158,19 +1147,14 @@ function addContestedMarker(airportMarker) {
 
 
 function updateAirportBaseMarkers(newBaseAirports, relatedFlightPaths) {
-    if (openStreetMapMode) {
-        updateOpenStreetMapAirlineMarkers(newBaseAirports)
-        return
-    }
-
     //reset baseMarkers
     $.each(baseMarkers, function(index, marker) {
         marker.setIcon(marker.originalIcon)
         marker.isBase = false
         marker.setVisible(isShowMarker(marker, map.getZoom()))
         marker.baseInfo = undefined
-        google.maps.event.clearListeners(marker, 'mouseover');
-        google.maps.event.clearListeners(marker, 'mouseout');
+        mapAdapter.event.clearListeners(marker, 'mouseover');
+        mapAdapter.event.clearListeners(marker, 'mouseout');
 
     })
     baseMarkers = []
@@ -1302,8 +1286,8 @@ function toggleAirportLinks(airport) {
 
 function drawAirportLinkPath(localAirport, details) {
     var remoteAirport = details.remoteAirport
-    var from = new google.maps.LatLng({lat: localAirport.latitude, lng: localAirport.longitude})
-	var to = new google.maps.LatLng({lat: remoteAirport.latitude, lng: remoteAirport.longitude})
+    var from = new mapAdapter.LatLng({lat: localAirport.latitude, lng: localAirport.longitude})
+	var to = new mapAdapter.LatLng({lat: remoteAirport.latitude, lng: remoteAirport.longitude})
 	var pathKey = remoteAirport.id
 
     var totalCapacity = details.capacity.total
@@ -1314,7 +1298,7 @@ function drawAirportLinkPath(localAirport, details) {
     } else {
         opacity = 0.8
     }
-	var airportLinkPath = new google.maps.Polyline({
+	var airportLinkPath = new mapAdapter.Polyline({
 			 geodesic: true,
 		     strokeColor: "#DC83FC",
 		     strokeOpacity: opacity,
@@ -1328,7 +1312,7 @@ function drawAirportLinkPath(localAirport, details) {
 	var toAirport = getAirportText(remoteAirport.city, remoteAirport.iata)
 	
 	
-	shadowPath = new google.maps.Polyline({
+	shadowPath = new mapAdapter.Polyline({
 		 geodesic: true,
 	     strokeColor: "#DC83FC",
 	     strokeOpacity: 0.0001,
@@ -1362,7 +1346,7 @@ function drawAirportLinkPath(localAirport, details) {
 		})
 
 
-		infowindow = new google.maps.InfoWindow({
+		infowindow = new mapAdapter.InfoWindow({
              maxWidth : 400
              });
         var popup = $("#airportLinkPopup").clone()

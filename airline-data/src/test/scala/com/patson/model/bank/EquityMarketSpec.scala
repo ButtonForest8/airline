@@ -19,20 +19,29 @@ class EquityMarketSpec extends FunSuite {
     assert(offer.underwritingFee > 0)
   }
 
-  test("seasoned offering caps dilution and prices the post-issue shares") {
+  test("seasoned offering uses an issue-size discount and reprices the post-issue shares") {
     val listing = EquityListing(1, 12_500_000L, 2_500_000L, BigDecimal("4.00"), 0, 0)
     val offer = EquityMarket.estimateSeasonedOffer(100_000_000L, listing).toOption.get
     val postIssuePrice = EquityMarket.priceAfterIssuance(
       listing.sharePrice, listing.issuedShares, offer.netProceeds, offer.shares
     )
 
-    assert(offer.shares == listing.issuedShares / 2)
+    assert(offer.shares == listing.issuedShares)
+    assert(offer.discountRate == BigDecimal("0.225"))
+    assert(offer.cappedByShareLimit)
     assert(offer.netProceeds < offer.grossProceeds)
     assert(postIssuePrice < listing.sharePrice)
 
+    val smallOffer = EquityMarket.estimateSeasonedOffer(5_000_000L, listing).toOption.get
+    val mediumOffer = EquityMarket.estimateSeasonedOffer(25_000_000L, listing).toOption.get
+    assert(!smallOffer.cappedByShareLimit)
+    assert(smallOffer.discountRate >= EquityMarket.BASE_SEASONED_DISCOUNT)
+    assert(mediumOffer.discountRate > smallOffer.discountRate)
+    assert(smallOffer.pricePerShare > mediumOffer.pricePerShare)
+
     val tinyPriceListing = listing.copy(sharePrice = BigDecimal("0.01"))
     val maximumAmountOffer = EquityMarket.estimateSeasonedOffer(Long.MaxValue, tinyPriceListing).toOption.get
-    assert(maximumAmountOffer.shares == tinyPriceListing.issuedShares / 2)
+    assert(maximumAmountOffer.shares == tinyPriceListing.issuedShares)
   }
 
   test("dividends are limited by both available cash and recent profitability") {
@@ -84,12 +93,29 @@ class EquityMarketSpec extends FunSuite {
     assert(highRateValue.wacc > lowRateValue.wacc)
   }
 
+  test("distress costs create an interior airline leverage optimum near two-thirds debt") {
+    val riskFreeRate = BigDecimal("0.0475")
+    val costOfDebt = BigDecimal("0.0875")
+    val target = EquityMarket.estimateOptimalDebtWeight(riskFreeRate, costOfDebt)
+    val targetWacc = EquityMarket.estimateWeightedAverageCostOfCapital(target, riskFreeRate, costOfDebt)
+    val allEquityWacc = EquityMarket.estimateWeightedAverageCostOfCapital(BigDecimal(0), riskFreeRate, costOfDebt)
+    val highDebtWacc = EquityMarket.estimateWeightedAverageCostOfCapital(BigDecimal("0.95"), riskFreeRate, costOfDebt)
+
+    assert(target >= BigDecimal("0.60") && target <= BigDecimal("0.75"))
+    assert(targetWacc < allEquityWacc)
+    assert(targetWacc < highDebtWacc)
+    assert(
+      EquityMarket.estimateOptimalDebtWeight(riskFreeRate, BigDecimal("0.15")) < target
+    )
+  }
+
   test("pre-operational airline has no artificial minimum enterprise or equity value") {
     val noAssetsOrCash = EquityMarket.calculateDcfValuation(EquityValuation(0L, 0L, 0L, 0L))
     val debtOnly = EquityMarket.calculateDcfValuation(EquityValuation(0L, 0L, 500_000L, 0L))
 
     assert(noAssetsOrCash.enterpriseValue == BigDecimal(0))
     assert(noAssetsOrCash.equityValue == BigDecimal(0))
+    assert(noAssetsOrCash.currentDebtWeight == BigDecimal(0))
     assert(debtOnly.enterpriseValue == BigDecimal(500_000L))
     assert(debtOnly.equityValue == BigDecimal(0))
   }

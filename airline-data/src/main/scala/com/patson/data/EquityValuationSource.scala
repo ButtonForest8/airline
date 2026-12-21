@@ -1,7 +1,7 @@
 package com.patson.data
 
 import com.patson.model.{AirlineCashFlow, Bank, Period}
-import com.patson.model.bank.EquityValuation
+import com.patson.model.bank.{EquityMarket, EquityValuation}
 
 object EquityValuationSource {
   val DEFAULT_SIMULATED_SOFR = BigDecimal("0.045")
@@ -13,7 +13,13 @@ object EquityValuationSource {
     val weeklyCashFlows = CashFlowSource.loadCashFlowsByAirline(airlineId)
       .filter(flow => flow.period == Period.WEEKLY && flow.cycle < currentCycle && flow.cycle >= currentCycle - WEEKS_PER_YEAR)
       .sortBy(_.cycle)
-    val weeklyFreeCashFlows = weeklyCashFlows.map(freeCashFlow)
+    val weeklyOperatingProfits = IncomeSource
+      .loadIncomesByAirline(airlineId, currentCycle - WEEKS_PER_YEAR, currentCycle, Period.WEEKLY)
+      .map(income => income.cycle -> income.operatingProfit)
+      .toMap
+    val weeklyFreeCashFlows = weeklyCashFlows.map { flow =>
+      freeCashFlow(flow, weeklyOperatingProfits.getOrElse(flow.cycle, 0L))
+    }
     val annualFreeCashFlow =
       if (weeklyFreeCashFlows.size < MINIMUM_WEEKS_FOR_DCF_RUN_RATE) 0L
       else boundedLong(weeklyFreeCashFlows.foldLeft(BigInt(0))(_ + _) * WEEKS_PER_YEAR / weeklyFreeCashFlows.size)
@@ -40,8 +46,12 @@ object EquityValuationSource {
     )
   }
 
-  private def freeCashFlow(flow: AirlineCashFlow): BigInt =
-    BigInt(flow.operatingCashFlow) + BigInt(flow.investingCashFlow)
+  private def freeCashFlow(flow: AirlineCashFlow, operatingProfit: Long): BigInt = {
+    val estimatedTax = (BigDecimal(Math.max(0L, operatingProfit)) * EquityMarket.SIMULATED_CORPORATE_TAX_RATE)
+      .setScale(0, BigDecimal.RoundingMode.HALF_UP)
+      .toBigInt
+    BigInt(flow.operatingCashFlow) + BigInt(flow.investingCashFlow) - estimatedTax
+  }
 
   private def boundedLong(value: BigInt): Long =
     value.max(BigInt(Long.MinValue)).min(BigInt(Long.MaxValue)).toLong

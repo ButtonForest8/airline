@@ -44,25 +44,16 @@ function closeHeatmap() {
 
 function clearHeatmap() {
     lastHeatmapLayerData = null
-    if (deckHeatmapOverlay) {
-        deckHeatmapOverlay.setProps({layers: []})
+    if (map && map._maplibreMap) {
+        removeHeatmapLayer('heatmap-positive')
+        removeHeatmapLayer('heatmap-negative')
     }
 }
 
-var deckHeatmapOverlay
-function getDeckHeatmapOverlay() {
-    if (!deckHeatmapOverlay) {
-        deckHeatmapOverlay = new deck.GoogleMapsOverlay({layers: []})
-    }
-    return deckHeatmapOverlay
-}
-
-//old google.maps.visualization.HeatmapLayer's dissipating:false meant "radius" is the radius at zoom level 0 and grows with zoom
-//so a point's real-world footprint (and therefore overlap with neighboring points) stays constant across zoom levels.
-//deck.gl's radiusPixels is always screen-space, so we replicate that by rescaling it ourselves on zoom change.
+//Scale the pixel radius with zoom to keep each point's real-world footprint roughly constant.
 const HEATMAP_REFERENCE_ZOOM = 2
 const HEATMAP_BASE_RADIUS_PIXELS = 20
-const HEATMAP_ZOOM_GROWTH_FACTOR = 2 //matches the true doubling of pixel density per zoom level, so a point's real-world footprint stays constant as you zoom
+const HEATMAP_ZOOM_GROWTH_FACTOR = 2
 const HEATMAP_MIN_RADIUS_PIXELS = 20
 const HEATMAP_MAX_RADIUS_PIXELS = 400
 var lastHeatmapLayerData
@@ -74,9 +65,7 @@ function getZoomScaledRadiusPixels() {
     return Math.min(HEATMAP_MAX_RADIUS_PIXELS, Math.max(HEATMAP_MIN_RADIUS_PIXELS, radius))
 }
 
-//HeatmapLayer aggregates into a single viewport-sized texture and doesn't support wrapLongitude (that's only on path/line/polygon
-//layers), so when the visible view spans both sides of the Pacific, raw longitudes more than 180 degrees from the view center
-//end up aggregated in the wrong place (or dropped). Shift each point by whole 360s to the copy nearest the current center.
+//Shift coordinates to the world copy nearest the current center when panning across the antimeridian.
 function wrapLngNearCenter(lng, centerLng) {
     return lng - Math.round((lng - centerLng) / 360) * 360
 }
@@ -86,20 +75,16 @@ function ensureHeatmapViewportListener() {
         return
     }
     heatmapViewportListenerAdded = true
-    google.maps.event.addListener(map, 'bounds_changed', function() {
+    mapAdapter.event.addListener(map, 'bounds_changed', function() {
         if (!lastHeatmapLayerData || !$("#heatmapControlPanel").is(":visible")) {
             return
         }
-        //debounce past deck.gl's own internal viewport-sync delay so we don't re-aggregate against a stale (pre-pan/zoom) viewport
         window.clearTimeout(heatmapViewportRedrawTimeout)
         heatmapViewportRedrawTimeout = window.setTimeout(renderHeatmapLayers, 600)
     })
+    mapAdapter.event.addListener(map, 'style_changed', renderHeatmapLayers)
 }
 
-var heatmapRenderVersion = 0
-
-//an explicit colorDomain gets rescaled internally by deck.gl in ways we can't predict or control (differently for SUM vs MEAN,
-//and differently again by zoom/radius), so we let deck.gl auto-compute the domain from whatever's in view like before.
 //log(weight + HEATMAP_LOG_OFFSET) still compresses large weights so dense hubs don't drown out sparser areas as much, and a
 //bigger offset keeps the curve closer to linear for small weights (raise it to reduce how much low-loyalist areas get boosted).
 const HEATMAP_LOG_OFFSET = 5
@@ -111,45 +96,72 @@ function normalizedWeight(weight) {
 }
 
 function renderHeatmapLayers() {
-    heatmapRenderVersion++
+    if (!lastHeatmapLayerData || !$("#heatmapControlPanel").is(":visible")) return
+    var nativeMap = map._maplibreMap
+    if (!map._styleReady) return
+
     var radiusPixels = getZoomScaledRadiusPixels()
-    //map.getCenter().lng() can come back outside -180..180 after panning repeatedly around the globe in the same direction,
-    //so normalize it first or every point ends up wrapped relative to the wrong reference
     var centerLng = wrapLngNearCenter(map.getCenter().lng(), 0)
-    var layers = []
-    if (lastHeatmapLayerData.heatmapPositiveData.length > 0) {
-        layers.push(new deck.HeatmapLayer({
-            id: 'heatmap-positive',
-            data: lastHeatmapLayerData.heatmapPositiveData,
-            getPosition: function(d) { return [wrapLngNearCenter(d.lng, centerLng), d.lat] },
-            getWeight: function(d) { return normalizedWeight(d.weight) },
-            colorRange: lastHeatmapLayerData.heatmapPositiveColorRange,
-            radiusPixels: radiusPixels,
-            //data array reference is reused across pans, so force deck.gl to fully re-aggregate every render
-            updateTriggers: {getPosition: heatmapRenderVersion, getWeight: heatmapRenderVersion}
-        }))
-    }
-
-    if (lastHeatmapLayerData.heatmapNegativeData.length > 0) {
-        layers.push(new deck.HeatmapLayer({
-            id: 'heatmap-negative',
-            data: lastHeatmapLayerData.heatmapNegativeData,
-            getPosition: function(d) { return [wrapLngNearCenter(d.lng, centerLng), d.lat] },
-            getWeight: function(d) { return normalizedWeight(d.weight) },
-            colorRange: lastHeatmapLayerData.heatmapNegativeColorRange,
-            radiusPixels: radiusPixels,
-            updateTriggers: {getPosition: heatmapRenderVersion, getWeight: heatmapRenderVersion}
-        }))
-    }
-
-    var overlay = getDeckHeatmapOverlay()
-    overlay.setMap(map)
-    overlay.setProps({layers: layers})
+    removeHeatmapLayer('heatmap-positive')
+    removeHeatmapLayer('heatmap-negative')
+    addHeatmapLayer('heatmap-positive', lastHeatmapLayerData.heatmapPositiveData,
+        lastHeatmapLayerData.heatmapPositiveColorRange, radiusPixels, centerLng)
+    addHeatmapLayer('heatmap-negative', lastHeatmapLayerData.heatmapNegativeData,
+        lastHeatmapLayerData.heatmapNegativeColorRange, radiusPixels, centerLng)
 }
 
-//deck.gl colorRange entries are [r, g, b, a] with a in 0-255, so convert from the css rgba(...) strings kept below for readability.
-//the original alphas (authored for the old Google heatmap's much smaller radius) jump abruptly partway through instead of ramping
-//smoothly, which shows up as a visible ring now that the radius is much larger, so we override alpha with a linear 0->1 ramp here.
+function removeHeatmapLayer(id) {
+    var nativeMap = map && map._maplibreMap
+    if (!nativeMap) return
+    if (nativeMap.getLayer(id)) nativeMap.removeLayer(id)
+    if (nativeMap.getSource(id)) nativeMap.removeSource(id)
+}
+
+function addHeatmapLayer(id, points, colorRange, radiusPixels, centerLng) {
+    if (!points.length || !colorRange || !colorRange.length) return
+    var nativeMap = map._maplibreMap
+    nativeMap.addSource(id, {
+        type: 'geojson',
+        data: {
+            type: 'FeatureCollection',
+            features: points.map(function(point) {
+                return {
+                    type: 'Feature',
+                    properties: {weight: normalizedWeight(point.weight)},
+                    geometry: {
+                        type: 'Point',
+                        coordinates: [wrapLngNearCenter(point.lng, centerLng), point.lat]
+                    }
+                }
+            })
+        }
+    })
+    nativeMap.addLayer({
+        id: id,
+        type: 'heatmap',
+        source: id,
+        paint: {
+            'heatmap-weight': ['get', 'weight'],
+            'heatmap-intensity': 1,
+            'heatmap-radius': radiusPixels,
+            'heatmap-color': heatmapColorExpression(colorRange),
+            'heatmap-opacity': 0.8
+        }
+    })
+}
+
+function heatmapColorExpression(colorRange) {
+    var expression = ['interpolate', ['linear'], ['heatmap-density']]
+    colorRange.forEach(function(color, index) {
+        expression.push(
+            index / (colorRange.length - 1),
+            'rgba(' + color[0] + ', ' + color[1] + ', ' + color[2] + ', ' + color[3] / 255 + ')'
+        )
+    })
+    return expression
+}
+
+//Convert CSS gradients to RGBA color stops for MapLibre's heatmap-color expression.
 function cssRgbaToColorRange(gradient) {
     return gradient.map(function(css, index) {
         var channels = css.match(/rgba?\(([^)]+)\)/)[1].split(',').map(function(channel) { return parseFloat(channel) })

@@ -1,7 +1,6 @@
 var map
 var airportMap
 var markers
-var openStreetMapMode = false
 var baseMarkers = []
 var activeAirline
 var activeUser
@@ -137,18 +136,6 @@ function refreshMobileLayout() {
 		$("#reputationLevel").hide()
     } else {
         $("#reputationLevel").show()
-	}
-	if (openStreetMapMode) {
-	    if (map) {
-	        map.invalidateSize()
-	    }
-	    if (airports) {
-	        addMarkers(airports)
-	    }
-	    if (activeAirline) {
-	        updateAirportMarkers(activeAirline)
-	    }
-	    return
 	}
 	delete(map)
 	//yike, what if we miss something...the list below is kinda random
@@ -329,25 +316,14 @@ function hideUserSpecificElements() {
 
 function initMap() {
 	initStyles()
-  if (!window.google || !window.google.maps) {
-    openStreetMapMode = true
-    map = initOpenStreetMapMap()
-    return
-  }
-
-  map = new google.maps.Map(document.getElementById('map'), {
+  map = new mapAdapter.Map(document.getElementById('map'), {
 	center: {lat: 20, lng: 150.644},
    	zoom : 2,
    	minZoom : 2,
-   	gestureHandling: 'greedy',
-   	styles: getMapStyles(),
-	mapTypeId: getMapTypes(),
-   	restriction: {
-                latLngBounds: { north: 85, south: -85, west: -180, east: 180 },
-              }
+    styles: getMapStyles()
   });
 	
-  google.maps.event.addListener(map, 'zoom_changed', function() {
+  mapAdapter.event.addListener(map, 'zoom_changed', function() {
 	    var zoom = map.getZoom();
 	    // iterate over markers and call setVisible
 	    $.each(markers, function( key, marker ) {
@@ -355,22 +331,17 @@ function initMap() {
 	    })
   });
   
-  google.maps.event.addListener(map, 'maptypeid_changed', function() { 
-		var mapType = map.getMapTypeId();
-		$.cookie('currentMapTypes', mapType);
-  });
-
   addCustomMapControls(map)
 }
 
 function addCustomMapControls(map) {
-//			<div id="toggleMapChristmasButton" class="googleMapIcon" onclick="toggleChristmasMarker()" align="center" style="display: none; margin-bottom: 10px;"><span class="alignHelper"></span><img src='@routes.Assets.versioned("images/icons/bauble.png")' title='Merry Christmas!' style="vertical-align: middle;"/></div>-->
-//			<div id="toggleMapAnimationButton" class="googleMapIcon" onclick="toggleMapAnimation()" align="center" style="display: none; margin-bottom: 10px;"><span class="alignHelper"></span><img src='@routes.Assets.versioned("images/icons/arrow-step-over.png")' title='toggle flight marker animation' style="vertical-align: middle;"/></div>-->
-//			<div id="toggleMapLightButton" class="googleMapIcon" onclick="toggleMapLight()" align="center" style="display: none;"><span class="alignHelper"></span><img src='@routes.Assets.versioned("images/icons/switch.png")' title='toggle dark/light themed map' style="vertical-align: middle;"/></div>-->
-   var toggleMapChristmasButton = $('<div id="toggleMapChristmasButton" class="googleMapIcon" onclick="toggleChristmasMarker()" align="center" style="display: none; margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/bauble.png" title=\'Merry Christmas!\' style="vertical-align: middle;"/></div>')
-   var toggleMapAnimationButton = $('<div id="toggleMapAnimationButton" class="googleMapIcon" onclick="toggleMapAnimation()" align="center" style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/arrow-step-over.png" title=\'toggle flight marker animation\' style="vertical-align: middle;"/></div>')
-   var toggleChampionButton = $('<div id="toggleChampionButton" class="googleMapIcon" onclick="toggleChampionMap()" align="center"  style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/crown.png" title=\'toggle champion\' style="vertical-align: middle;"/></div>')
-   var toggleMapLightButton = $('<div id="toggleMapLightButton" class="googleMapIcon" onclick="toggleMapLight()" align="center" style=""><span class="alignHelper"></span><img src="assets/images/icons/switch.png" title=\'toggle dark/light themed map\' style="vertical-align: middle;"/></div>')
+//			<div id="toggleMapChristmasButton" class="mapControlIcon" onclick="toggleChristmasMarker()" align="center" style="display: none; margin-bottom: 10px;"><span class="alignHelper"></span><img src='@routes.Assets.versioned("images/icons/bauble.png")' title='Merry Christmas!' style="vertical-align: middle;"/></div>-->
+//			<div id="toggleMapAnimationButton" class="mapControlIcon" onclick="toggleMapAnimation()" align="center" style="display: none; margin-bottom: 10px;"><span class="alignHelper"></span><img src='@routes.Assets.versioned("images/icons/arrow-step-over.png")' title='toggle flight marker animation' style="vertical-align: middle;"/></div>-->
+//			<div id="toggleMapLightButton" class="mapControlIcon" onclick="toggleMapLight()" align="center" style="display: none;"><span class="alignHelper"></span><img src='@routes.Assets.versioned("images/icons/switch.png")' title='toggle dark/light themed map' style="vertical-align: middle;"/></div>-->
+   var toggleMapChristmasButton = $('<div id="toggleMapChristmasButton" class="mapControlIcon" onclick="toggleChristmasMarker()" align="center" style="display: none; margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/bauble.png" title=\'Merry Christmas!\' style="vertical-align: middle;"/></div>')
+   var toggleMapAnimationButton = $('<div id="toggleMapAnimationButton" class="mapControlIcon" onclick="toggleMapAnimation()" align="center" style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/arrow-step-over.png" title=\'toggle flight marker animation\' style="vertical-align: middle;"/></div>')
+   var toggleChampionButton = $('<div id="toggleChampionButton" class="mapControlIcon" onclick="toggleChampionMap()" align="center"  style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/crown.png" title=\'toggle champion\' style="vertical-align: middle;"/></div>')
+   var toggleMapLightButton = $('<div id="toggleMapLightButton" class="mapControlIcon" onclick="toggleMapLight()" align="center" style=""><span class="alignHelper"></span><img src="assets/images/icons/switch.png" title=\'toggle dark/light themed map\' style="vertical-align: middle;"/></div>')
 
 
   toggleMapLightButton.index = 1
@@ -380,41 +351,37 @@ function addCustomMapControls(map) {
 
 
   if ($("#map").height() > 500) {
-    map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(toggleMapLightButton[0]);
-    map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(toggleMapAnimationButton[0]);
-    map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(toggleChampionButton[0])
-    //map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(toggleHeatmapButton[0])
+    map.controls[mapAdapter.ControlPosition.RIGHT_BOTTOM].push(toggleMapLightButton[0]);
+    map.controls[mapAdapter.ControlPosition.RIGHT_BOTTOM].push(toggleMapAnimationButton[0]);
+    map.controls[mapAdapter.ControlPosition.RIGHT_BOTTOM].push(toggleChampionButton[0])
+    //map.controls[mapAdapter.ControlPosition.RIGHT_BOTTOM].push(toggleHeatmapButton[0])
 
     if (christmasFlag) {
-       map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(toggleMapChristmasButton[0]);
+       map.controls[mapAdapter.ControlPosition.RIGHT_BOTTOM].push(toggleMapChristmasButton[0]);
        toggleMapChristmasButton.show()
     }
 
   } else {
-    map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(toggleMapLightButton[0]);
-    map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(toggleMapAnimationButton[0]);
-    map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(toggleChampionButton[0])
-    //map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(toggleHeatmapButton[0])
+    map.controls[mapAdapter.ControlPosition.LEFT_BOTTOM].push(toggleMapLightButton[0]);
+    map.controls[mapAdapter.ControlPosition.LEFT_BOTTOM].push(toggleMapAnimationButton[0]);
+    map.controls[mapAdapter.ControlPosition.LEFT_BOTTOM].push(toggleChampionButton[0])
+    //map.controls[mapAdapter.ControlPosition.LEFT_BOTTOM].push(toggleHeatmapButton[0])
 
     if (christmasFlag) {
-       map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(toggleMapChristmasButton[0]);
+       map.controls[mapAdapter.ControlPosition.LEFT_BOTTOM].push(toggleMapChristmasButton[0]);
     }
   }
 }
 
 function addAirlineSpecificMapControls(map) {
-    if (openStreetMapMode) {
-        return
-    }
-
-    var toggleHeatmapButton = $('<div id="toggleMapHeatmapButton" class="googleMapIcon" onclick="toggleHeatmap()" align="center"  style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/table-heatmap.png" title=\'toggle heatmap\' style="vertical-align: middle;"/></div>')
+    var toggleHeatmapButton = $('<div id="toggleMapHeatmapButton" class="mapControlIcon" onclick="toggleHeatmap()" align="center"  style="margin-bottom: 10px;"><span class="alignHelper"></span><img src="assets/images/icons/table-heatmap.png" title=\'toggle heatmap\' style="vertical-align: middle;"/></div>')
 
     toggleHeatmapButton.index = 4
 
     if ($("#map").height() > 500) {
-        map.controls[google.maps.ControlPosition.RIGHT_BOTTOM].insertAt(3, toggleHeatmapButton[0])
+        map.controls[mapAdapter.ControlPosition.RIGHT_BOTTOM].insertAt(3, toggleHeatmapButton[0])
      } else {
-        map.controls[google.maps.ControlPosition.LEFT_BOTTOM].insertAt(3, toggleHeatmapButton[0])
+        map.controls[mapAdapter.ControlPosition.LEFT_BOTTOM].insertAt(3, toggleHeatmapButton[0])
     }
 }
 

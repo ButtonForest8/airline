@@ -188,13 +188,20 @@ object IncomeSource {
   def loadIncomesByAirline(airlineId : Int) : List[AirlineIncome] = {
     loadIncomeByCriteria(List(("airline", airlineId)))
   }
+
+  def loadIncomesByAirline(airlineId: Int, firstCycle: Int, lastCycleExclusive: Int, period: Period.Value): List[AirlineIncome] = {
+    loadIncomeByCriteria(
+      List(("airline", airlineId), ("period", period.id)),
+      Some(firstCycle -> lastCycleExclusive)
+    )
+  }
   
   
-  def loadIncomeByCriteria(criteria : List[(String, Any)]) = {
+  def loadIncomeByCriteria(criteria : List[(String, Any)], cycleRange: Option[(Int, Int)] = None) = {
     val connection = Meta.getConnection()
     val incomes = ListBuffer[AirlineIncome]()  
     try {
-      val incomeStatement = getIncomeStatement(connection, criteria)
+      val incomeStatement = getIncomeStatement(connection, criteria, cycleRange)
       val resultSet = incomeStatement.executeQuery()
       
       while (resultSet.next()) {
@@ -262,7 +269,7 @@ object IncomeSource {
     }
   }
   
-  def getIncomeStatement(connection: Connection, criteria : List[(String, Any)]) = {
+  def getIncomeStatement(connection: Connection, criteria : List[(String, Any)], cycleRange: Option[(Int, Int)] = None) = {
     val queryString = new StringBuilder("SELECT i.*, l.*, t.*, o.* FROM " + INCOME_TABLE + " i")
       
     val onClause = new StringBuilder()
@@ -270,6 +277,9 @@ object IncomeSource {
       for (i <- 0 until criteria.size) {
         onClause.append("i." + criteria(i)._1 + " = ? AND ")
       }
+    }
+    if (cycleRange.isDefined) {
+      onClause.append("i.cycle >= ? AND i.cycle < ? AND ")
     }
     
     queryString.append(" JOIN " + LINKS_INCOME_TABLE + " l ON " + onClause + " i.airline = l.airline AND i.period = l.period AND i.cycle = l.cycle" +
@@ -280,6 +290,10 @@ object IncomeSource {
     
     for (i <- 0 until criteria.size) {
         preparedStatement.setObject(i + 1, criteria(i)._2)
+    }
+    cycleRange.foreach { case (firstCycle, lastCycleExclusive) =>
+      preparedStatement.setInt(criteria.size + 1, firstCycle)
+      preparedStatement.setInt(criteria.size + 2, lastCycleExclusive)
     }
     preparedStatement
   }

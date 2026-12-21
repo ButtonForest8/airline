@@ -338,7 +338,7 @@ function populateOlympicsCityMap(map, candidateInfo) {
     }
     map.setCenter({lat: principalAirport.latitude, lng: principalAirport.longitude}); //this would eventually trigger an idle
 
-    var airportMapCircle = new google.maps.Circle({
+    var airportMapCircle = new mapAdapter.Circle({
                 center: {lat: principalAirport.latitude, lng: principalAirport.longitude},
                 radius: 80000, //in meter
                 strokeColor: "#32CF47",
@@ -353,7 +353,7 @@ function populateOlympicsCityMap(map, candidateInfo) {
     $.each(candidateInfo.affectedAirports, function(index, airport) {
         var icon = getAirportIcon(airport)
         var position = {lat: airport.latitude, lng: airport.longitude};
-          var marker = new google.maps.Marker({
+          var marker = new mapAdapter.Marker({
                 position: position,
                 map: map,
                 airport: airport,
@@ -363,7 +363,7 @@ function populateOlympicsCityMap(map, candidateInfo) {
             var infowindow
            	marker.addListener('mouseover', function(event) {
            		$("#olympicAirportPopup .airportName").text(airport.name + "(" + airport.iata + ")")
-           		infowindow = new google.maps.InfoWindow({
+			infowindow = new mapAdapter.InfoWindow({
            		       maxWidth : 800,
                        disableAutoPan : true
                  });
@@ -384,10 +384,10 @@ function populateOlympicsCityMap(map, candidateInfo) {
 
 
 
-    google.maps.event.addListenerOnce(map, 'idle', function() {
+    mapAdapter.event.addListenerOnce(map, 'idle', function() {
         setTimeout(function() { //set a timeout here, otherwise it might not render part of the map...
             map.setCenter({lat: principalAirport.latitude, lng: principalAirport.longitude}); //this would eventually trigger an idle
-            google.maps.event.trigger(map, 'resize'); //this refreshes the map
+            mapAdapter.event.trigger(map, 'resize'); //this refreshes the map
         }, 2000);
     });
 }
@@ -441,7 +441,7 @@ var olympicsVoteMaps
 function initOlympicsVoteMaps(mapDivs) { //only called once, see https://stackoverflow.com/questions/10485582/what-is-the-proper-way-to-destroy-a-map-instance
     olympicsVoteMaps = []
     for (i = 0 ; i < mapDivs.length; i ++) {
-        olympicsVoteMaps.push(new google.maps.Map(mapDivs[i][0], {
+        olympicsVoteMaps.push(new mapAdapter.Map(mapDivs[i][0], {
                         gestureHandling: 'none',
                         disableDefaultUI: true,
                         styles: getMapStyles()

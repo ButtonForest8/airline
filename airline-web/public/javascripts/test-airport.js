@@ -9,7 +9,7 @@ $( document ).ready(function() {
 })
 
 function initMap() {
-  map = new google.maps.Map(document.getElementById('map'), {
+  map = new mapAdapter.Map(document.getElementById('map'), {
 	center: {lat: 20, lng: 150.644},
    	zoom : 2
   });
@@ -22,7 +22,7 @@ function addMarkers(airports) {
 	for (i = 0; i < airports.length; i++) {
 		  var airportInfo = airports[i]
 		  var position = {lat: airportInfo.latitude, lng: airportInfo.longitude};
-		  var marker = new google.maps.Marker({
+		  var marker = new mapAdapter.Marker({
 			    position: position,
 			    map: map,
 			    title: airportInfo.name,
@@ -148,7 +148,7 @@ function refreshLinks() {
 }
 
 function drawFlightPath(link) {
-   var flightPath = new google.maps.Polyline({
+   var flightPath = new mapAdapter.Polyline({
      path: [{lat: link.fromLatitude, lng: link.fromLongitude}, {lat: link.toLatitude, lng: link.toLongitude}], 
      geodesic: true,
      strokeColor: '#F2B022',

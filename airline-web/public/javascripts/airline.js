@@ -320,7 +320,7 @@ function drawFlightPath(link, linkColor) {
    if (!linkColor) {
 	   linkColor = getLinkColor(link.profit, link.revenue) 
    }
-   var flightPath = new google.maps.Polyline({
+   var flightPath = new mapAdapter.Polyline({
      path: [{lat: link.fromLatitude, lng: link.fromLongitude}, {lat: link.toLatitude, lng: link.toLongitude}],
      geodesic: true,
      strokeColor: linkColor,
@@ -337,7 +337,7 @@ function drawFlightPath(link, linkColor) {
    flightPath.setMap(map)
    polylines.push(flightPath)
    
-   var shadowPath = new google.maps.Polyline({
+   var shadowPath = new mapAdapter.Polyline({
 	     path: [{lat: link.fromLatitude, lng: link.fromLongitude}, {lat: link.toLatitude, lng: link.toLongitude}],
 	     geodesic: true,
 	     map: map,
@@ -512,8 +512,8 @@ function drawFlightMarker(line, link) {
 		var to = line.getPath().getAt(1)
 		var image = {
 	        url: "assets/images/markers/dot.png",
-	        origin: new google.maps.Point(0, 0),
-	        anchor: new google.maps.Point(6, 6),
+	        origin: new mapAdapter.Point(0, 0),
+	        anchor: new mapAdapter.Point(6, 6),
 	    };
 
 
@@ -536,7 +536,7 @@ function drawFlightMarker(line, link) {
 
 		var markersOfThisLink = []
 		for (i = 0; i < markersRequired; i ++) {
-			var marker = new google.maps.Marker({
+			var marker = new mapAdapter.Marker({
 			    position: from,
 			    icon : image, 
 			    totalDuration : link.duration * 2, //round trip
@@ -562,8 +562,8 @@ function drawFlightMarker(line, link) {
 					if (christmasMarker) {
 						marker.icon = {
 						        url: randomFlightMarker(),
-						        origin: new google.maps.Point(0, 0),
-						        anchor: new google.maps.Point(6, 6),
+						        origin: new mapAdapter.Point(0, 0),
+						        anchor: new mapAdapter.Point(6, 6),
 						    };
 					}
 					marker.status = "forward"
@@ -585,7 +585,7 @@ function drawFlightMarker(line, link) {
 					         if (marker.elapsedDuration / marker.totalDuration >= 0.45) { //finished forward, now go into turnaround
                                 marker.status = "turnaround"
 					         } else {
-					            var newPosition = google.maps.geometry.spherical.interpolate(from, to, marker.elapsedDuration / marker.totalDuration / 0.45)
+					            var newPosition = mapAdapter.geometry.spherical.interpolate(from, to, marker.elapsedDuration / marker.totalDuration / 0.45)
                                 marker.setPosition(newPosition)
                              }
                         }
@@ -595,7 +595,7 @@ function drawFlightMarker(line, link) {
                              }
                         }
                         if (marker.status === "backward") {
-                            var newPosition = google.maps.geometry.spherical.interpolate(to, from, (marker.elapsedDuration / marker.totalDuration - 0.55) / 0.45)
+                            var newPosition = mapAdapter.geometry.spherical.interpolate(to, from, (marker.elapsedDuration / marker.totalDuration - 0.55) / 0.45)
                             marker.setPosition(newPosition)
                         }
 

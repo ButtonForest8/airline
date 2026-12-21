@@ -770,7 +770,7 @@ function showAllianceMap() {
                             $("#allianceBasePopup .airlineName").html(getAirlineLogoImg(baseInfo.airlineId) + "&nbsp;" + baseInfo.airlineName)
                             $("#allianceBasePopup .baseScale").html(baseInfo.scale)
 
-                            var infoWindow = new google.maps.InfoWindow({ maxWidth : 1200});
+                            var infoWindow = new mapAdapter.InfoWindow({ maxWidth : 1200});
                             var popup = $("#allianceBasePopup").clone()
                             popup.show()
                             infoWindow.setContent(popup[0])
@@ -786,7 +786,7 @@ function showAllianceMap() {
 
 				switchMap();
 				$("#worldMapCanvas").data("initCallback", function() { //if go back to world map, re-init the map
-				        map.controls[google.maps.ControlPosition.TOP_CENTER].clear()
+				        map.controls[mapAdapter.ControlPosition.TOP_CENTER].clear()
 				        clearAllPaths()
                         updateAirportMarkers(activeAirline)
                         updateLinksInfo() //redraw all flight paths
@@ -809,15 +809,15 @@ function showAllianceMap() {
 }
 
 function addExitButton() {
-    if (map.controls[google.maps.ControlPosition.TOP_CENTER].getLength() > 0) {
-        map.controls[google.maps.ControlPosition.TOP_CENTER].clear()
+    if (map.controls[mapAdapter.ControlPosition.TOP_CENTER].getLength() > 0) {
+        map.controls[mapAdapter.ControlPosition.TOP_CENTER].clear()
     }
-    map.controls[google.maps.ControlPosition.TOP_CENTER].push(createMapButton(map, 'Exit Alliance Flight Map', 'hideAllianceMap()', 'hideAllianceMapButton')[0]);
+    map.controls[mapAdapter.ControlPosition.TOP_CENTER].push(createMapButton(map, 'Exit Alliance Flight Map', 'hideAllianceMap()', 'hideAllianceMapButton')[0]);
 }
 
 function drawAllianceLink(link) {
-	var from = new google.maps.LatLng({lat: link.fromLatitude, lng: link.fromLongitude})
-	var to = new google.maps.LatLng({lat: link.toLatitude, lng: link.toLongitude})
+	var from = new mapAdapter.LatLng({lat: link.fromLatitude, lng: link.fromLongitude})
+	var to = new mapAdapter.LatLng({lat: link.toLatitude, lng: link.toLongitude})
 	//var pathKey = link.id
 	
 	var strokeColor = airlineColors[link.airlineId]
@@ -835,7 +835,7 @@ function drawAllianceLink(link) {
         strokeOpacity = maxOpacity
     }
 		
-	var linkPath = new google.maps.Polyline({
+	var linkPath = new mapAdapter.Polyline({
 			 geodesic: true,
 		     strokeColor: strokeColor,
 		     strokeOpacity: strokeOpacity,
@@ -849,7 +849,7 @@ function drawAllianceLink(link) {
 	var toAirport = getAirportText(link.toAirportCity, link.toAirportCode)
 	
 	
-	shadowPath = new google.maps.Polyline({
+	shadowPath = new mapAdapter.Polyline({
 		 geodesic: true,
 	     strokeColor: strokeColor,
 	     strokeOpacity: 0.0001,
@@ -876,7 +876,7 @@ function drawAllianceLink(link) {
             $("#linkPopupAirline").html(getAirlineLogoImg(this.airlineId) + "&nbsp;" + this.airlineName)
 
 
-            var infowindow = new google.maps.InfoWindow({
+            var infowindow = new mapAdapter.InfoWindow({
                  maxWidth : 1200});
 
             var popup = $("#linkPopup").clone()
@@ -1125,7 +1125,7 @@ function closeAllianceLinkPopup() {
 
 
 function hideAllianceMap() {
-    map.controls[google.maps.ControlPosition.TOP_CENTER].clear()
+    map.controls[mapAdapter.ControlPosition.TOP_CENTER].clear()
     clearAllPaths()
     updateAirportBaseMarkers([]) //revert base markers
     closeAlliancePopups()

@@ -37,7 +37,10 @@ case class DcfValuation(
   equityValue: BigDecimal,
   wacc: BigDecimal,
   costOfEquity: BigDecimal,
-  costOfDebt: BigDecimal
+  costOfDebt: BigDecimal,
+  currentDebtWeight: BigDecimal = BigDecimal(0),
+  optimalDebtWeight: BigDecimal = BigDecimal("0.65"),
+  expectedDistressCost: BigDecimal = BigDecimal(0)
 )
 
 case class EquityOffer(
@@ -45,7 +48,9 @@ case class EquityOffer(
   pricePerShare: BigDecimal,
   grossProceeds: Long,
   underwritingFee: Long,
-  netProceeds: Long
+  netProceeds: Long,
+  discountRate: BigDecimal = BigDecimal(0),
+  cappedByShareLimit: Boolean = false
 )
 
 case class DividendQuote(perShare: BigDecimal, shares: Long, totalPayout: Long, maximumPayout: Long)
@@ -91,46 +96,52 @@ case class EquityAction(
 object EquityMarket {
   val FOUNDER_SHARES = 10_000_000L
   val IPO_SHARES = 2_500_000L
-  val MAX_SEASONED_SHARES_PER_OFFER = 0.5
+  val MAX_SEASONED_SHARES_PER_OFFER = BigDecimal(1)
   val IPO_FEE_RATE = BigDecimal("0.05")
   val SEASONED_FEE_RATE = BigDecimal("0.025")
+  val BASE_SEASONED_DISCOUNT = BigDecimal("0.025")
+  val SEASONED_SIZE_DISCOUNT = BigDecimal("0.20")
+  val MAX_SEASONED_DISCOUNT = BigDecimal("0.40")
   val BUYBACK_PREMIUM = BigDecimal("0.05")
   val MINIMUM_SHARE_PRICE = BigDecimal("0.01")
   val MINIMUM_CASH_RESERVE = 500_000L
   val DEFAULT_DEBT_SPREAD = BigDecimal("0.025")
   val EQUITY_RISK_PREMIUM = BigDecimal("0.06")
   val LONG_RUN_GROWTH_RATE = BigDecimal("0.02")
+  val SIMULATED_CORPORATE_TAX_RATE = BigDecimal("0.21")
+  val LEVERAGE_EQUITY_PREMIUM = BigDecimal("0.025")
+  val DISTRESS_COST_COEFFICIENT = BigDecimal("0.000375")
+  val MAX_MODELED_DEBT_WEIGHT = BigDecimal("0.95")
 
   def calculateDcfValuation(valuation: EquityValuation): DcfValuation = {
     val riskFreeRate = valuation.riskFreeRate.max(BigDecimal(0)).min(BigDecimal("0.50"))
     val costOfDebt =
       if (valuation.annualDebtCost > 0) valuation.annualDebtCost.max(BigDecimal(0)).min(BigDecimal("0.50"))
       else riskFreeRate + DEFAULT_DEBT_SPREAD
-    val capitalBase = BigDecimal(valuation.bookEquity) + BigDecimal(Math.max(0L, valuation.debt))
-    val debtWeight =
-      if (capitalBase <= 0) BigDecimal(0)
-      else BigDecimal(Math.max(0L, valuation.debt)) / capitalBase
-    val distressPremium =
-      if (valuation.annualFreeCashFlow <= 0) BigDecimal("0.05")
-      else if (valuation.bookEquity == 0) BigDecimal("0.02")
-      else BigDecimal(0)
-    val costOfEquity = (riskFreeRate + EQUITY_RISK_PREMIUM + debtWeight * BigDecimal("0.04") + distressPremium)
-      .max(BigDecimal("0.06"))
-      .min(BigDecimal("0.35"))
+    val optimalDebtWeight = estimateOptimalDebtWeight(riskFreeRate, costOfDebt)
+    var currentDebtWeight = BigDecimal(0)
+    var costOfEquity = riskFreeRate + EQUITY_RISK_PREMIUM
+    var distressCost = BigDecimal(0)
     val assetValue = BigDecimal(Math.max(0L, valuation.cash)) + BigDecimal(Math.max(0L, valuation.assets))
     val minimumEnterpriseValue = BigDecimal(Math.max(0L, valuation.debt))
     val annualFreeCashFlow = BigDecimal(Math.max(0L, valuation.annualFreeCashFlow))
     var equityEstimate = BigDecimal(valuation.bookEquity).max(BigDecimal(0))
-    var currentWacc = costOfEquity
+    var currentWacc = estimateWeightedAverageCostOfCapital(BigDecimal(0), riskFreeRate, costOfDebt)
     var enterpriseValue = minimumEnterpriseValue.max(assetValue)
 
     (0 until 5).foreach { _ =>
       val totalCapital = equityEstimate + BigDecimal(Math.max(0L, valuation.debt))
-      val equityWeight =
-        if (totalCapital <= 0) BigDecimal(1)
-        else equityEstimate / totalCapital
-      val currentDebtWeight = BigDecimal(1) - equityWeight
-      currentWacc = (equityWeight * costOfEquity + currentDebtWeight * costOfDebt)
+      val rawDebtWeight =
+        if (totalCapital <= 0) BigDecimal(0)
+        else BigDecimal(Math.max(0L, valuation.debt)) / totalCapital
+      currentDebtWeight = rawDebtWeight.max(BigDecimal(0)).min(MAX_MODELED_DEBT_WEIGHT)
+      val equityWeight = BigDecimal(1) - currentDebtWeight
+      val debtToEquity = currentDebtWeight / equityWeight
+      costOfEquity = (riskFreeRate + EQUITY_RISK_PREMIUM + LEVERAGE_EQUITY_PREMIUM * debtToEquity)
+        .max(BigDecimal("0.06"))
+        .min(BigDecimal("0.60"))
+      distressCost = expectedDistressCostAtDebtWeight(currentDebtWeight)
+      currentWacc = estimateWeightedAverageCostOfCapital(currentDebtWeight, riskFreeRate, costOfDebt)
         .max(LONG_RUN_GROWTH_RATE + BigDecimal("0.01"))
         .min(BigDecimal("0.50"))
       val dcfEnterpriseValue =
@@ -146,8 +157,39 @@ object EquityMarket {
       equityValue = enterpriseValue - BigDecimal(Math.max(0L, valuation.debt)),
       wacc = currentWacc,
       costOfEquity = costOfEquity,
-      costOfDebt = costOfDebt
+      costOfDebt = costOfDebt,
+      currentDebtWeight = currentDebtWeight,
+      optimalDebtWeight = optimalDebtWeight,
+      expectedDistressCost = distressCost
     )
+  }
+
+  def estimateOptimalDebtWeight(riskFreeRate: BigDecimal, costOfDebt: BigDecimal): BigDecimal =
+    (0 to 95).map { percentage =>
+      BigDecimal(percentage) / 100
+    }.minBy(weight => estimateWeightedAverageCostOfCapital(weight, riskFreeRate, costOfDebt))
+
+  def estimateWeightedAverageCostOfCapital(
+    debtWeight: BigDecimal,
+    riskFreeRate: BigDecimal,
+    costOfDebt: BigDecimal
+  ): BigDecimal = {
+    val boundedDebtWeight = debtWeight.max(BigDecimal(0)).min(MAX_MODELED_DEBT_WEIGHT)
+    val equityWeight = BigDecimal(1) - boundedDebtWeight
+    val debtToEquity = boundedDebtWeight / equityWeight
+    val costOfEquity = (riskFreeRate + EQUITY_RISK_PREMIUM + LEVERAGE_EQUITY_PREMIUM * debtToEquity)
+      .max(BigDecimal("0.06"))
+      .min(BigDecimal("0.60"))
+    val afterTaxCostOfDebt = costOfDebt * (BigDecimal(1) - SIMULATED_CORPORATE_TAX_RATE)
+    val distressCost = expectedDistressCostAtDebtWeight(boundedDebtWeight)
+    equityWeight * costOfEquity + boundedDebtWeight * afterTaxCostOfDebt + distressCost
+  }
+
+  def expectedDistressCostAtDebtWeight(debtWeight: BigDecimal): BigDecimal = {
+    val boundedDebtWeight = debtWeight.max(BigDecimal(0)).min(MAX_MODELED_DEBT_WEIGHT)
+    val equityWeight = BigDecimal(1) - boundedDebtWeight
+    val debtToEquity = boundedDebtWeight / equityWeight
+    (DISTRESS_COST_COEFFICIENT * debtToEquity * debtToEquity).min(BigDecimal("0.50"))
   }
 
   def fairEquityValue(valuation: EquityValuation): BigDecimal = calculateDcfValuation(valuation).equityValue
@@ -173,22 +215,44 @@ object EquityMarket {
     } else if (listing.sharePrice <= 0) {
       Left("A valid share price is required before issuing shares")
     } else {
-      val shareLimit = (BigDecimal(listing.issuedShares) * BigDecimal(MAX_SEASONED_SHARES_PER_OFFER))
+      val shareLimit = (BigDecimal(listing.issuedShares) * MAX_SEASONED_SHARES_PER_OFFER)
         .setScale(0, BigDecimal.RoundingMode.DOWN)
         .toBigInt
         .min(BigInt(Long.MaxValue) - BigInt(listing.issuedShares))
         .max(BigInt(0))
         .toLong
-      val requestedShares = ((BigDecimal(requestedAmount) / listing.sharePrice)
+      val marketCapitalization = listing.marketCapitalization.max(BigDecimal(1))
+      val maximumRaiseAtMarketPrice = listing.sharePrice * BigDecimal(shareLimit)
+      val issueSizeRatio = (BigDecimal(requestedAmount).min(maximumRaiseAtMarketPrice) / marketCapitalization)
+        .max(BigDecimal(0))
+        .min(BigDecimal(1))
+      val calculatedDiscount = (BASE_SEASONED_DISCOUNT + SEASONED_SIZE_DISCOUNT * issueSizeRatio * issueSizeRatio)
+        .min(MAX_SEASONED_DISCOUNT)
+      val offerPrice = (listing.sharePrice * (BigDecimal(1) - calculatedDiscount))
+        .max(MINIMUM_SHARE_PRICE)
+        .setScale(2, BigDecimal.RoundingMode.HALF_UP)
+      val actualDiscount = BigDecimal(1) - offerPrice / listing.sharePrice
+      val requestedShares = ((BigDecimal(requestedAmount) / offerPrice)
         .setScale(0, BigDecimal.RoundingMode.DOWN)
         .min(BigDecimal(shareLimit))).toLong
       val shares = requestedShares
       if (shares <= 0) {
         Left(if (shareLimit <= 0) "The share count limit has been reached" else "The requested amount is too small to issue one share")
       } else {
-        val gross = (listing.sharePrice * BigDecimal(shares)).setScale(0, BigDecimal.RoundingMode.DOWN).toLong
+        val gross = (offerPrice * BigDecimal(shares))
+          .setScale(0, BigDecimal.RoundingMode.DOWN)
+          .min(BigDecimal(Long.MaxValue))
+          .toLong
         val fee = (BigDecimal(gross) * SEASONED_FEE_RATE).setScale(0, BigDecimal.RoundingMode.CEILING).toLong
-        Right(EquityOffer(shares, listing.sharePrice, gross, fee, gross - fee))
+        Right(EquityOffer(
+          shares,
+          offerPrice,
+          gross,
+          fee,
+          gross - fee,
+          actualDiscount,
+          cappedByShareLimit = shares == shareLimit && BigDecimal(gross) < BigDecimal(requestedAmount)
+        ))
       }
     }
   }

@@ -10,7 +10,7 @@ function showCampaignModal() {
     })
 
     if (!campaignMap) {
-     campaignMap = new google.maps.Map($('#campaignModal .campaignMap')[0], {
+     campaignMap = new mapAdapter.Map($('#campaignModal .campaignMap')[0], {
                                               //gestureHandling: 'none',
                                               disableDefaultUI: true,
                                               scrollwheel: false,
@@ -239,7 +239,7 @@ function populateCampaignMap(principalAirport, campaignArea, candidateArea, radi
 
     campaignMap.setCenter({lat: principalAirport.latitude, lng: principalAirport.longitude}); //this would eventually trigger an idle
 
-    var airportMapCircle = new google.maps.Circle({
+    var airportMapCircle = new mapAdapter.Circle({
                 center: {lat: principalAirport.latitude, lng: principalAirport.longitude},
                 radius: radius * 1000, //in meter
                 strokeColor: "#32CF47",
@@ -252,10 +252,10 @@ function populateCampaignMap(principalAirport, campaignArea, candidateArea, radi
     campaignMapElements.push(airportMapCircle)
     populateCampaignAirportMarkers(campaignMap, campaignArea, true)
     populateCampaignAirportMarkers(campaignMap, candidateArea, false)
-    google.maps.event.addListenerOnce(campaignMap, 'idle', function() {
+    mapAdapter.event.addListenerOnce(campaignMap, 'idle', function() {
         setTimeout(function() { //set a timeout here, otherwise it might not render part of the map...
             campaignMap.setCenter({lat: principalAirport.latitude, lng: principalAirport.longitude}); //this would eventually trigger an idle
-            google.maps.event.trigger(campaignMap, 'resize'); //this refreshes the map
+            mapAdapter.event.trigger(campaignMap, 'resize'); //this refreshes the map
             console.log('resize')
         }, 2000);
     });
@@ -270,7 +270,7 @@ function populateCampaignAirportMarkers(campaignMap, airports, hasCoverage) {
             icon = $("#map").data("disabledAirportMarker")
         }
         var position = {lat: airport.latitude, lng: airport.longitude};
-          var marker = new google.maps.Marker({
+          var marker = new mapAdapter.Marker({
                 position: position,
                 map: campaignMap,
                 airport: airport,
@@ -281,7 +281,7 @@ function populateCampaignAirportMarkers(campaignMap, airports, hasCoverage) {
            	marker.addListener('mouseover', function(event) {
            		$("#campaignAirportPopup .airportName").text(getAirportText(airport.city, airport.iata))
            		$("#campaignAirportPopup .airportPopulation").text(airport.population)
-           		infowindow = new google.maps.InfoWindow({
+			infowindow = new mapAdapter.InfoWindow({
            		       disableAutoPan : true
                  });
 

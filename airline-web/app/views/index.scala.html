@@ -33,9 +33,7 @@
 	  <link rel="stylesheet" type="text/css" href='@routes.Assets.versioned("javascripts/splitting/splitting-cells.css")'>
 	  <link rel="stylesheet" type="text/css" href='/assets/stylesheets/classic.css' id="uiTheme">
 	  <link rel="stylesheet" type="text/css" href='@routes.Assets.versioned("stylesheets/mobile.css")'> <!-- this has to be last so it overrides the CSS if mobile-->
-	  @if(!configuration.getOptional[String]("google.mapKey").exists(key => key.trim.nonEmpty && key.trim != "your key")) {
-	    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@@1.9.4/dist/leaflet.css">
-	  }
+	  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@@6.23.0/dist/maplibre-gl.css">
 
 
     
@@ -98,8 +96,6 @@
 	<script src='@routes.Assets.versioned("javascripts/confetti.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/admin.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/about.js")'></script>
-	<script src='https://unpkg.com/deck.gl@@8.9.22/dist.min.js'></script>
-	<script src='https://unpkg.com/@@deck.gl/google-maps@@8.9.22/dist.min.js'></script>
 	<script src='@routes.Assets.versioned("javascripts/heatmap.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/campaign.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/profile.js")'></script>
@@ -2489,7 +2485,10 @@
 								<div class="table-row"><div class="label"><h5>Annualized TTM free cash flow:</h5></div><div class="value" id="equityFreeCashFlow">-</div></div>
 								<div class="table-row"><div class="label"><h5>Simulated SOFR / WACC:</h5></div><div class="value" id="equityRateAssumptions">-</div></div>
 								<div class="table-row"><div class="label"><h5>Cost of equity / debt:</h5></div><div class="value" id="equityCostOfCapital">-</div></div>
+								<div class="table-row"><div class="label"><h5>Current / target debt mix:</h5></div><div class="value" id="equityLeverageAssumptions">-</div></div>
+								<div class="table-row"><div class="label"><h5>Expected distress premium:</h5></div><div class="value" id="equityDistressAssumption">-</div></div>
 							</div>
+							<p>DCF assumes a 21% corporate tax rate for tax shields; estimated taxes are deducted from valuation FCF but are not yet booked in the cash-flow statement. Debt excludes aircraft lease obligations, which are not modeled yet.</p>
 							<div id="equityOfferStatus" role="status"></div>
 							<div id="privateEquityActions">
 								<h5>Initial public offering</h5>
@@ -2502,7 +2501,7 @@
 							</div>
 							<div id="publicEquityActions" style="display: none;">
 								<h5>Seasoned equity offering</h5>
-								<p>Issue new shares to raise cash. Existing shareholders are diluted.</p>
+								<p>Issue new shares to raise cash. Existing shareholders are diluted; larger offers receive a larger discount to the current share price.</p>
 								<div class="table-row">
 									<div class="label">Raise amount:</div>
 									<div class="value"><input type="number" id="seasonedEquityAmount" min="1" step="100000" oninput="previewSeasonedOffer()"></div>
@@ -5805,13 +5804,12 @@
 
     <script src="@routes.Assets.versioned("javascripts/chat-popup.js")"></script>
 
-	@if(configuration.getOptional[String]("google.mapKey").exists(key => key.trim.nonEmpty && key.trim != "your key")) {
-      <script src='https://maps.googleapis.com/maps/api/js?v=3.43&key=@configuration.get[String]("google.mapKey")&libraries=geometry,drawing&callback=initMap'></script>
-	} else {
-	  <script src="https://cdn.jsdelivr.net/npm/leaflet@@1.9.4/dist/leaflet.js"></script>
-	  <script src='@routes.Assets.versioned("javascripts/openstreetmap.js")'></script>
-	  <script>initMap();</script>
-	}
+	<script src='@routes.Assets.versioned("javascripts/maplibre-compat.js")'></script>
+	<script type="module">
+		import * as maplibregl from 'https://cdn.jsdelivr.net/npm/maplibre-gl@@6.23.0/+esm';
+		window.maplibregl = maplibregl;
+		initMap();
+	</script>
 <!-- 	<script src="https://apis.google.com/js/platform.js"></script> -->
   <script src='/assets/firework/fscreen.js'></script>
   <script src='/assets/firework/stage.js'></script>

@@ -43,7 +43,9 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
     "pricePerShare" -> offer.pricePerShare,
     "grossProceeds" -> offer.grossProceeds,
     "underwritingFee" -> offer.underwritingFee,
-    "netProceeds" -> offer.netProceeds
+    "netProceeds" -> offer.netProceeds,
+    "discountRate" -> offer.discountRate,
+    "cappedByShareLimit" -> offer.cappedByShareLimit
   )
 
   private def actionJson(result: EquityActionResult): JsObject =
@@ -91,6 +93,10 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
       "costOfEquity" -> dcf.costOfEquity,
       "costOfDebt" -> dcf.costOfDebt,
       "wacc" -> dcf.wacc,
+      "currentDebtWeight" -> dcf.currentDebtWeight,
+      "targetDebtWeight" -> dcf.optimalDebtWeight,
+      "expectedDistressCost" -> dcf.expectedDistressCost,
+      "valuationTaxRate" -> EquityMarket.SIMULATED_CORPORATE_TAX_RATE,
       "maximumDividendPayout" -> EquityMarket.maximumDistributableCash(companyValuation)
     )
     val equityJson = EquityMarketSource.loadListing(request.user.id) match {

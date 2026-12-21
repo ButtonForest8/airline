@@ -52,7 +52,7 @@ html[data-ui-light-mode="true"] {
     src: local("Segoe UI Variable"), local("Segoe UI"), local("Arial")
 }
 
-.section, div.modal-content, div.tab-icon, #live-chat header, .chat, input, #topBar > div, #map .gmnoprint[role="menubar"], .gm-fullscreen-control, .googleMapIcon, .gm-svpc, .gm-control-active, div[style="position: relative; overflow: hidden; width: 30px; height: 1px; margin: 0px 5px; background-color: rgb(230, 230, 230); top: 0px;"], div[style="user-select: none; box-shadow: rgba(0, 0, 0, 0.3) 0px 1px 4px -1px; border-radius: 2px; cursor: pointer; background-color: rgb(255, 255, 255); width: 40px; height: 81px;"], .extendedTopBarDetails, .customTooltip .tooltiptext, #moreTopBarTab li {
+.section, div.modal-content, div.tab-icon, #live-chat header, .chat, input, #topBar > div, .mapControlIcon, .extendedTopBarDetails, .customTooltip .tooltiptext, #moreTopBarTab li {
     /*disable this for now...seems to have issues with blur for tooltip*/
 	/*backdrop-filter: var(--backdrop-blur) !important;*/
 }
@@ -100,12 +100,6 @@ div.button:hover:not([class*="disabled"]) {
 }
 div.button:active:not([class*="disabled"]) {
 	background-color: var(--background-1);
-}
-.gm-style-iw .gm-style-iw-d {
-    overflow: clip !important;
-}
-.gm-style-iw[style*="padding-bottom: 0px"] {
-    padding-bottom: 12px !important
 }
 /**/
 #patreonDiv a img {
@@ -169,23 +163,14 @@ div#topBar {
 	}
 }
 /**/
-/* back button for when you place the google maps man */
-div[jstcache="0"] > div:is([style="z-index: 24601; position: absolute; left: 0px; top: 0px;"]) {
-	top: 50px !important;
-	left: 50px !important
-}
-div[jstcache="0"] > :has(> .gm-iv-address) {
-	top: 50px !important;
-	left: 78px !important;
-}
 #mainContainer {
 	padding-top: 40px;
 }
-.gm-style .gm-style-iw-c {
+.maplibregl-popup-content {
 	background: var(--background-1);
 	box-shadow: var(--shadow-1);
 }
-.mapPopup, .mapPopup > div > h4, .gm-style .gm-style-iw-c {
+.mapPopup, .mapPopup > div > h4, .maplibregl-popup-content {
 	color: var(--color-1);
 }
 html[data-theme="dark"] [title="Close"] > span {
@@ -203,31 +188,8 @@ html[data-theme="dark"] [title="Close"] > span {
 .table-header .cell {
 	box-shadow: 0px 0px 5px 0px rgba(0, 0, 0, 0.4) inset !important;
 }
-#map .gmnoprint[role="menubar"] {
-	background: var(--background-1);
-	border-radius: 8px;
-	box-shadow: var(--shadow-1);
-}
-/* top-left map type selector */
-.gm-style-mtc > button, .gm-style-mtc {
-	background-color: #0000 !important;
-    color: var(--color-1) !important;
-	box-shadow: none !important;
-}
-/* arrow that's part of the airport box */
-.gm-style .gm-style-iw-tc::after {
-	display: none
-}
-.gm-fullscreen-control, .googleMapIcon, .gm-svpc, .gm-control-active {
+.maplibregl-ctrl-group, .mapControlIcon {
 	background: var(--background-1) !important;
-}
-/* this was the only way to select these that i could find */
-/* zoom buttons */
-div[style="user-select: none; box-shadow: rgba(0, 0, 0, 0.3) 0px 1px 4px -1px; border-radius: 2px; cursor: pointer; background-color: rgb(255, 255, 255); width: 40px; height: 81px;"] {
-	background: var(--background-3) !important
-}
-div[style="position: relative; overflow: hidden; width: 30px; height: 1px; margin: 0px 5px; background-color: rgb(230, 230, 230); top: 0px;"] {
-	background: none !important
 }
 input, .select-css {
 	background: var(--input-background);
@@ -236,10 +198,6 @@ input, .select-css {
 .planLinkPrice {
 	width: 64px
 }
-.gm-ui-hover-effect {
-	top: 0 !important;
-	right: 0 !important
-}
 .mapPopup * {
 	color: var(--color-1);
 }
@@ -247,7 +205,7 @@ input, .select-css {
 	box-shadow: var(--shadow-1);
 	backdrop-filter: var(--backdrop-blur) !important;
 }
-html[data-theme="dark"] :is(.gm-fullscreen-control img, .gmnoprint div button img) {
+html[data-theme="dark"] .maplibregl-ctrl-group button {
 	filter: invert(1)
 }
 /*==left icons, should be disabled in js but i don't really like adding js to 'themes'==*/
@@ -276,9 +234,6 @@ html[data-theme="dark"] :is(.gm-fullscreen-control img, .gmnoprint div button im
 	top: 0px !important;
 	position: fixed !important
 }
-#hideRivalMapButton {
-	top: 48px !important
-}
 #linksCanvas .mainPanel {
     width: 55%;
 }
@@ -295,64 +250,7 @@ html[data-theme="dark"] :is(.gm-fullscreen-control img, .gmnoprint div button im
 #sidePanel > * {
 	pointer-events: auto;
 }
-#map .gmnoprint[role="menubar"] {
-	position: fixed !important;
-	top: 40px !important;
-	left: 40px !important;
-	width: 100px
-}
-#map .gmnoprint[role="menubar"] > :first-child {
-	border-radius: 8px 8px 0 0 !important;
-}
-#map .gmnoprint[role="menubar"] > :last-child {
-	border-radius: 0 0 8px 8px !important;
-}
-#map .gmnoprint[role="menubar"] > * {
-	transition: all 0.2s !important;
-	width: 100px;
-	height: 40px !important
-}
-#map .gmnoprint[role="menubar"] > * button {
-	width: 100px;
-	padding: 0px !important
-}
-#map .gmnoprint[role="menubar"] > *:hover {
-	background: var(--background-2) !important
-}
-#map .gmnoprint[role="menubar"] > *:hover:active {
-	background: var(--background-1) !important
-}
-#map .gmnoprint[role="menubar"] ul:has(.ssQIHO-checkbox-menu-item) {
-	position: relative !important;
-	border-radius: 4px !important;
-	filter: invert(.9);
-	box-shadow: 0 5px 5px 0 #fff4 !important
-}
-#map .gmnoprint[role="menubar"] ul:has(.ssQIHO-checkbox-menu-item) {
-	left: 100% !important;
-	top: -100% !important;
-}
-.gm-fullscreen-control {
-	position: fixed !important;
-	top: 40px !important;
-	border-radius: 8px !important;
-	box-shadow: var(--shadow-2) !important;
-}
-#map div[style="user-select: none; box-shadow: rgba(0, 0, 0, 0.3) 0px 1px 4px -1px; border-radius: 2px; cursor: pointer; background-color: rgb(255, 255, 255); width: 40px; height: 81px;"] {
-	position: fixed !important;
-	top: 96px !important;
-	border-radius: 8px !important;
-	box-shadow: var(--shadow-2) !important;
-}
-#map div[style="user-select: none; box-shadow: rgba(0, 0, 0, 0.3) 0px 1px 4px -1px; border-radius: 2px; cursor: pointer; background-color: rgb(255, 255, 255); width: 40px; height: 81px;"] > * {
-	border-radius: 6px !important;
-	max-height: 36px !important;
-	max-width: 36px !important;
-	margin-top: 2px !important;
-	margin-left: 2px !important
-}
-#map .googleMapIcon {
-    position: fixed !important;
+#map .mapControlIcon {
     border-radius: 8px;
     box-shadow: var(--shadow-2) !important;
 }
@@ -371,13 +269,6 @@ html[data-theme="dark"] :is(.gm-fullscreen-control img, .gmnoprint div button im
 	top: 321px
 }
 */
-#map .gm-svpc {
-	position: fixed !important;
-	top: 136px !important;
-	left: 50px !important;
-	box-shadow: var(--shadow-2) !important;
-	border-radius: 8px !important
-}
 /* Mobile */
 .extendedTopBarDetails {
     position: absolute;

@@ -46,6 +46,14 @@ function loadEquityMarket() {
 				(Number(market.costOfEquity || 0) * 100).toFixed(2) + "% / " +
 				(Number(market.costOfDebt || 0) * 100).toFixed(2) + "%"
 			)
+			$("#equityLeverageAssumptions").text(
+				(Number(market.currentDebtWeight || 0) * 100).toFixed(1) + "% / " +
+				(Number(market.targetDebtWeight || 0) * 100).toFixed(1) + "%"
+			)
+			$("#equityDistressAssumption").text(
+				(Number(market.expectedDistressCost || 0) * 100).toFixed(2) + "% / " +
+				(Number(market.valuationTaxRate || 0) * 100).toFixed(0) + "% modeled tax rate"
+			)
 			$("#privateEquityActions").toggle(!market.listed)
 			$("#publicEquityActions").toggle(!!market.listed)
 			plotEquityPriceChart(market.history || [], $("#equityPriceChart"))
@@ -137,9 +145,11 @@ function previewSeasonedOffer() {
 		.done(function(offer) {
 			$("#seasonedOfferPreview").text(
 				commaSeparateNumber(offer.shares) + " shares at $" + Number(offer.pricePerShare).toFixed(2) +
-				"; gross $" + commaSeparateNumber(offer.grossProceeds) +
+				" (" + (Number(offer.discountRate || 0) * 100).toFixed(1) + "% discount); gross $" +
+				commaSeparateNumber(offer.grossProceeds) +
 				", fee $" + commaSeparateNumber(offer.underwritingFee) +
-				", net $" + commaSeparateNumber(offer.netProceeds) + "."
+				", net $" + commaSeparateNumber(offer.netProceeds) +
+				(offer.cappedByShareLimit ? " (maximum shares per offering reached)." : ".")
 			)
 			$("#issueSeasonedButton").prop("disabled", false)
 		})

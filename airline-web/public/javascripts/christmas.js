@@ -211,8 +211,8 @@ function toggleChristmasMarker() {
 			$.each(markersByLinkId.markers, function(index2, marker) {
 				marker.icon = {
 			        url: "assets/images/markers/dot.png",
-			        origin: new google.maps.Point(0, 0),
-			        anchor: new google.maps.Point(6, 6),
+			        origin: new mapAdapter.Point(0, 0),
+			        anchor: new mapAdapter.Point(6, 6),
 			    };
 			})
 		})

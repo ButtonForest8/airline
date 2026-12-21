@@ -408,7 +408,7 @@ function showRivalMap() {
                     var path = drawFlightPath(link, "#DC83FC")
                     paths.push(path)
                     //remove on click add on hover
-                    google.maps.event.clearInstanceListeners(path.shadow);
+                    mapAdapter.event.clearInstanceListeners(path.shadow);
                     var infoWindow
                     path.shadow.addListener('mouseover', function(event) {
                         var fromAirport = getAirportText(link.fromAirportCity, link.fromAirportCode)
@@ -418,7 +418,7 @@ function showRivalMap() {
                         $("#linkPopupCapacity").html(link.capacity.total)
                         $("#linkPopupAirline").html(getAirlineSpan(link.airlineId, link.airlineName))
 
-                        infoWindow = new google.maps.InfoWindow({
+                        infoWindow = new mapAdapter.InfoWindow({
                              maxWidth : 1200});
 
                         var popup = $("#linkPopup").clone()
@@ -463,14 +463,14 @@ function showRivalMap() {
     	    }
     });
     window.setTimeout(function() {
-        if (map.controls[google.maps.ControlPosition.TOP_CENTER].getLength() > 0) {
-            map.controls[google.maps.ControlPosition.TOP_CENTER].clear()
+        if (map.controls[mapAdapter.ControlPosition.TOP_CENTER].getLength() > 0) {
+            map.controls[mapAdapter.ControlPosition.TOP_CENTER].clear()
         }
-        map.controls[google.maps.ControlPosition.TOP_CENTER].push(createMapButton(map, 'Exit Rival Flight Map', 'hideRivalMap()', 'hideRivalMapButton')[0]);
+        map.controls[mapAdapter.ControlPosition.TOP_CENTER].push(createMapButton(map, 'Exit Rival Flight Map', 'hideRivalMap()', 'hideRivalMapButton')[0]);
     }, 1000); //delay otherwise it doesn't push to center
     switchMap()
     $("#worldMapCanvas").data("initCallback", function() { //if go back to world map, re-init the map
-    	map.controls[google.maps.ControlPosition.TOP_CENTER].clear()
+		map.controls[mapAdapter.ControlPosition.TOP_CENTER].clear()
     	clearAllPaths()
         updateAirportMarkers(activeAirline)
         updateLinksInfo() //redraw all flight paths
@@ -478,7 +478,7 @@ function showRivalMap() {
 }
 
 function hideRivalMap() {
-	map.controls[google.maps.ControlPosition.TOP_CENTER].clear()
+	map.controls[mapAdapter.ControlPosition.TOP_CENTER].clear()
 	clearAllPaths()
 	updateAirportBaseMarkers([]) //revert base markers
 	rivalMapAirlineId = undefined

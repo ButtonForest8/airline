@@ -142,19 +142,18 @@ a {
     box-sizing: border-box;
 }
 
-#map .free-market-map-hint {
-    max-width: 260px;
-    padding: 8px 10px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.94);
-    color: #222;
-    font-size: 13px;
-    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+.maplibre-compat-marker img {
+    display: block;
+    max-width: none;
 }
 
-#map .leaflet-popup-content button {
-    margin-top: 8px;
-    padding: 6px 10px;
+.maplibre-compat-marker-dot {
+    width: 10px;
+    height: 10px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #3388ff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .gameBrand {
@@ -511,12 +510,6 @@ div.selectedSection {
 
 
 
-.gm-style-iw {
-	overflow: hidden !important;
-	line-height: 1.35;
-	white-space: nowrap;
-}
-
 dd.info {
 	font-family: "Open Sans", Verdana, Arial, sans-serif;
 	line-height: 1.6em;
@@ -624,7 +617,7 @@ div.section {
 }
 	
 	
-.googleMapButton {
+.mapControlButton {
 	box-shadow: rgba(0, 0, 0, 0.298039) 0px 1px 4px -1px;
 	border-radius: 2px;
 	cursor: pointer;
@@ -634,7 +627,7 @@ div.section {
 	font-size: 11px;
 }
 
-.googleMapIcon {
+.mapControlIcon {
 	box-shadow: rgba(0, 0, 0, 0.298039) 0px 1px 4px -1px;
 	border-radius: 2px;
 	cursor: pointer;
@@ -646,7 +639,7 @@ div.section {
 	font-size: 11px;
 }
 
-div.googleMapPanel {
+div.mapControlPanel {
 	box-shadow: rgba(0, 0, 0, 0.3) 0px 1px 4px -1px;
 	border-radius: 3px;
 	background-color: rgb(255, 255, 255);

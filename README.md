@@ -53,7 +53,7 @@ You need Java 17 and a local MySQL-compatible database. Docker with the Compose 
    java -jar sbt-launch.jar "project airlineWeb" run
    ```
 
-5. Open [http://localhost:9000](http://localhost:9000), register an account, and create an airline. A Google Maps API key is optional: without one, the airport-selection map uses Leaflet and OpenStreetMap tiles so you can choose a headquarters. This keyless fallback covers airport selection; legacy route-path and airport-detail map views still require Google Maps. The public OpenStreetMap tile service has a fair-use policy and is intended here for local testing, not as an unlimited production map service.
+5. Open [http://localhost:9000](http://localhost:9000), register an account, and create an airline. Maps use MapLibre GL JS with OpenFreeMap vector tiles, so no Google Maps key or account is required. The public OpenFreeMap service requires visible map-data attribution, has no SLA, and may change its service terms; use a hosted tile provider or self-hosted tiles for a production deployment that needs guaranteed availability.
 
 Stop the web process with Ctrl-C (and the simulation too, if you started it). `docker compose down` stops MySQL but preserves its named data volume, so your game is still there next time. The Compose credentials are for local development only.
 

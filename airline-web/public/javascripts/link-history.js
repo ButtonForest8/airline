@@ -186,19 +186,19 @@ function hideLinkHistoryView() {
 }
 
 function drawLinkHistoryPath(link, inverted, watchedLinkId, step) {
-	var from = new google.maps.LatLng({lat: link.fromLatitude, lng: link.fromLongitude})
-	var to = new google.maps.LatLng({lat: link.toLatitude, lng: link.toLongitude})
+	var from = new mapAdapter.LatLng({lat: link.fromLatitude, lng: link.fromLongitude})
+	var to = new mapAdapter.LatLng({lat: link.toLatitude, lng: link.toLongitude})
 	var pathKey = link.fromAirportId + "|"  + link.toAirportId + "|" + inverted
 
 	var lineSymbol = {
-	    path: google.maps.SymbolPath.FORWARD_OPEN_ARROW
+	    path: mapAdapter.SymbolPath.FORWARD_OPEN_ARROW
 	};
 
 	var isWatchedLink = link.linkId == watchedLinkId
 
 	var relatedPath
 	if (!historyPaths[pathKey]) {
-		relatedPath = new google.maps.Polyline({
+		relatedPath = new mapAdapter.Polyline({
 			 geodesic: true,
 		     strokeColor: "#DC83FC",
 		     strokeOpacity: 0.8,
@@ -214,7 +214,7 @@ function drawLinkHistoryPath(link, inverted, watchedLinkId, step) {
 		     step : step
 		});
 
-		shadowPath = new google.maps.Polyline({
+		shadowPath = new mapAdapter.Polyline({
 			 geodesic: true,
 		     strokeOpacity: 0.0001,
 		     strokeWeight: 25,
@@ -292,7 +292,7 @@ function animateHistoryFlightMarkers(framesPerAnimation) {
                     marker.isActive = false
                     //console.log("next departure " + marker.nextDepartureFrame)
                 } else {
-                    var newPosition = google.maps.geometry.spherical.interpolate(marker.from, marker.to, marker.elapsedDuration / marker.totalDuration)
+                    var newPosition = mapAdapter.geometry.spherical.interpolate(marker.from, marker.to, marker.elapsedDuration / marker.totalDuration)
                     marker.setPosition(newPosition)
                 }
             }
@@ -346,11 +346,11 @@ function drawHistoryFlightMarker(line, framesPerAnimation, totalPassengers) {
 
 		var image = {
 	        url: "assets/images/markers/" + icon,
-	        origin: new google.maps.Point(0, 0),
-	        anchor: new google.maps.Point(6, 6),
+	        origin: new mapAdapter.Point(0, 0),
+	        anchor: new mapAdapter.Point(6, 6),
 	    };
 
-        var marker = new google.maps.Marker({
+        var marker = new mapAdapter.Marker({
             position: from,
             from : from,
             to : to,
@@ -455,7 +455,7 @@ function showLinkHistory() {
                 setLinkHistoryPassengerRow($("#linkHistoryGenericTransitPassengers"), this.genericTransitPassengers, true)
                 setLinkHistoryPassengerRow($("#linkHistoryHighSpeedRailPassengers"), this.highSpeedRailPassengers, true)
 
-                infowindow = new google.maps.InfoWindow({
+                infowindow = new mapAdapter.InfoWindow({
                      maxWidth : 400});
 
                 var popup = $("#linkHistoryPopup").clone()

@@ -15,10 +15,12 @@ import com.patson.MainSimulation
 
 
 object CashFlowSource {
+  Meta.leaseSchema
+
   def saveCashFlows(cashFlows: List[AirlineCashFlow]) = {
      //open the hsqldb
     val connection = Meta.getConnection()
-    val cashFlowPreparedStatement = connection.prepareStatement("REPLACE INTO " + CASH_FLOW_TABLE + "(airline, cash_flow, operation, loan_interest, loan_principle, base_construction, buy_airplane, sell_airplane, create_link, facility_construction, oil_contract, asset_transactions, bond_financing, equity_financing, loan_financing, period, cycle, income_tax) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    val cashFlowPreparedStatement = connection.prepareStatement("REPLACE INTO " + CASH_FLOW_TABLE + "(airline, cash_flow, operation, loan_interest, loan_principle, base_construction, buy_airplane, sell_airplane, create_link, facility_construction, oil_contract, asset_transactions, bond_financing, equity_financing, loan_financing, period, cycle, income_tax, lease_principal, lease_interest, lease_deposit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     
     try {
       connection.setAutoCommit(false)
@@ -42,6 +44,9 @@ object CashFlowSource {
           cashFlowPreparedStatement.setInt(16, period.id)
           cashFlowPreparedStatement.setInt(17, cashFlow.cycle)
           cashFlowPreparedStatement.setLong(18, cashFlow.incomeTax)
+          cashFlowPreparedStatement.setLong(19, cashFlow.leasePrincipal)
+          cashFlowPreparedStatement.setLong(20, cashFlow.leaseInterest)
+          cashFlowPreparedStatement.setLong(21, cashFlow.leaseDeposit)
           cashFlowPreparedStatement.addBatch()
       }
       
@@ -144,7 +149,10 @@ object CashFlowSource {
             bondFinancing,
             equityFinancing,
             loanFinancing,
-            resultSet.getLong("i.income_tax")
+            resultSet.getLong("i.income_tax"),
+            resultSet.getLong("i.lease_principal"),
+            resultSet.getLong("i.lease_interest"),
+            resultSet.getLong("i.lease_deposit")
           )
       }
        

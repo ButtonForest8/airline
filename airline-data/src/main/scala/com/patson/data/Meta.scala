@@ -150,6 +150,10 @@ object Meta {
     statement.execute()
     statement.close()
 
+    statement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRCRAFT_LEASE_TABLE)
+    statement.execute()
+    statement.close()
+
     statement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRPLANE_TABLE)
     statement.execute()
     statement.close()
@@ -298,6 +302,7 @@ object Meta {
     createAirlineNameHistory(connection)
     createUserWallpaper(connection)
     createAirplaneRenewal(connection)
+    createLeaseSchema(connection)
     createAirplaneConfiguration(connection)
     createAlliance(connection)
     createAllianceMissionTables(connection)
@@ -1074,6 +1079,39 @@ object Meta {
       ")")
     statement.execute()
     statement.close()
+  }
+
+  /** Creates what aircraft leasing needs; safe to run repeatedly, so that existing games pick it up on start */
+  lazy val leaseSchema: Unit = {
+    val connection = getConnection()
+    try {
+      createLeaseSchema(connection)
+    } finally {
+      connection.close()
+    }
+  }
+
+  def createLeaseSchema(connection: Connection): Unit = {
+    val statement = connection.prepareStatement("CREATE TABLE IF NOT EXISTS " + AIRCRAFT_LEASE_TABLE + "(" +
+      "lease_airplane INTEGER PRIMARY KEY, " +
+      "lease_term INTEGER NOT NULL, " +
+      "lease_commencement INTEGER NOT NULL, " +
+      "lease_weekly_rent BIGINT NOT NULL, " +
+      "lease_discount_rate DOUBLE NOT NULL, " +
+      "lease_liability BIGINT NOT NULL, " +
+      "lease_rou_asset BIGINT NOT NULL, " +
+      "lease_payments_made INTEGER NOT NULL, " +
+      "lease_deposit BIGINT NOT NULL, " +
+      "lease_auto_renew BOOLEAN NOT NULL, " +
+      "FOREIGN KEY(lease_airplane) REFERENCES " + AIRPLANE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+      ")")
+    statement.execute()
+    statement.close()
+    val column = "BIGINT NOT NULL DEFAULT 0"
+    List("lease_interest", "lease_depreciation", "lease_rent").foreach(addColumnIfMissing(connection, OTHERS_INCOME_TABLE, _, column))
+    List("lease_principal", "lease_interest", "lease_deposit").foreach(addColumnIfMissing(connection, CASH_FLOW_TABLE, _, column))
+    List("right_of_use_assets", "lease_deposits", "current_lease_liabilities", "long_term_lease_liabilities")
+      .foreach(addColumnIfMissing(connection, AIRLINE_BALANCE_SHEET_TABLE, _, column))
   }
 
   def addIncomeTaxColumns(connection: Connection): Unit = {

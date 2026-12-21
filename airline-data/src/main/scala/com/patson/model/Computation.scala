@@ -1,5 +1,7 @@
 package com.patson.model
 
+import com.patson.data.LeaseSource
+
 import com.patson.PassengerSimulation.LINK_COST_TOLERANCE_FACTOR
 import com.patson.model.airplane._
 import com.patson.data.{AirlineSource, AirplaneSource, AirportAssetSource, AirportSource, AllianceSource, BankSource, CountrySource, CycleSource, OilSource}
@@ -88,7 +90,9 @@ object Computation {
   val SELL_RATE = 0.8
   
   def calculateAirplaneSellValue(airplane : Airplane) : Int = {
-    (airplane.value * SELL_RATE).toInt
+    //based on the lower of the depreciated list value and what was actually paid for it (also depreciated),
+    //otherwise buying at a discount and selling straight back makes money
+    if (airplane.isLeased) 0 else (Math.min(airplane.value.toLong, airplane.carryingValue) * SELL_RATE).toInt
   }
   
   def calculateDistance(fromAirport : Airport, toAirport : Airport) : Int = {
@@ -269,12 +273,13 @@ object Computation {
     val amountFromLoans = BankSource.loadLoansByAirline(airlineId).map(_.earlyRepayment(currentCycle) * -1).sum //repay all loans now
     val amountFromOilContracts = OilSource.loadOilContractsByAirline(airlineId).map(_.contractTerminationPenalty(currentCycle) * -1).sum //termination penalty
     val existingBalance = AirlineCache.getAirline(airlineId).get.airlineInfo.balance
-    
-    ResetAmountInfo(amountFromAirplanes, amountFromBases, amountFromAssets, amountFromLoans, amountFromOilContracts, existingBalance)
+    val amountFromLeases = LeaseSource.loadByAirline(airlineId).values.map(lease => lease.deposit - lease.terminationFee).sum
+
+    ResetAmountInfo(amountFromAirplanes, amountFromBases, amountFromAssets, amountFromLoans, amountFromOilContracts, existingBalance, amountFromLeases)
   }
   
-  case class ResetAmountInfo(airplanes : Long, bases : Long, assets : Long, loans : Long, oilContracts : Long, existingBalance : Long) {
-    val overall = airplanes + bases + assets + loans + oilContracts + existingBalance
+  case class ResetAmountInfo(airplanes : Long, bases : Long, assets : Long, loans : Long, oilContracts : Long, existingBalance : Long, leases : Long) {
+    val overall = airplanes + bases + assets + loans + oilContracts + existingBalance + leases
   }
 
 //  def getAirplaneConstructionTime(model : Model, existingConstruction : Int) : Int = {

@@ -1,7 +1,8 @@
 package controllers
 
 import scala.math.BigDecimal.int2bigDecimal
-import com.patson.data.{AirlineSource, AirplaneSource, CashFlowSource, CountrySource, CycleSource, LinkSource}
+import com.patson.LeaseSimulation
+import com.patson.data.{AirlineSource, AirplaneSource, CashFlowSource, CountrySource, CycleSource, LeaseSource, LinkSource}
 import com.patson.data.airplane.ModelSource
 import com.patson.model.airplane.{Model, _}
 import com.patson.model._
@@ -229,6 +230,14 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
   }
   
   def getRejection(model: Model, quantity : Int, relationship : AirlineCountryRelationship, ownedModels : Set[Model], airline : Airline) : Option[String]= {
+    getAcquisitionRejection(model, relationship, ownedModels, airline).orElse {
+      val cost: Long = model.price.toLong * quantity
+      if (cost > airline.getBalance()) Some("Not enough cash to purchase this airplane model") else None
+    }
+  }
+
+  /** what stands in the way of operating a model, however it is paid for */
+  private def getAcquisitionRejection(model: Model, relationship : AirlineCountryRelationship, ownedModels : Set[Model], airline : Airline) : Option[String]= {
     if (airline.getHeadQuarter().isEmpty) { //no HQ
       return Some("Must build HQs before purchasing any airplanes")
     }
@@ -244,11 +253,6 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
       return Some("Can only own up to " + airline.airlineGrade.getModelFamilyLimit + " different airplane " + familyToken + " at current airline grade")
     }
 
-    val cost: Long = model.price.toLong * quantity
-    if (cost > airline.getBalance()) {
-      return Some("Not enough cash to purchase this airplane model")
-    }
-    
     return None
   }
   
@@ -409,11 +413,7 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
                         BadRequest("Configuration is not owned by this airline/model")
                       } else {
                         val dealerValue = airplane.dealerValue
-                        val purchaseRate = dealerValue.toDouble / airplane.model.price
-                        val purchasedAirplane = airplane.copy(
-                          value = airplane.model.price,
-                          purchaseRate = purchaseRate
-                        )
+                        val purchasedAirplane = airplane.asUsedPurchase
                         purchasedAirplane.buyFromDealer(airline, CycleSource.loadCycle())
                         purchasedAirplane.home = homeBase.airport
                         configuration.foreach { configuration =>
@@ -459,6 +459,8 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
       case Some(airplane) =>
         if (airplane.owner.id != airlineId || airplane.isSold) {
           Forbidden
+        } else if (airplane.isLeased) {
+          BadRequest("A leased airplane belongs to the lessor. Terminate the lease instead")
         } else if (!airplane.isReady) {
           BadRequest("airplane is not yet constructed or is sold")
         } else {
@@ -499,7 +501,9 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
       case Some(airplane) =>
         if (airplane.owner.id == airlineId) {
           val currentCycle = CycleSource.loadCycle()
-          if (!airplane.isReady) {
+          if (airplane.isLeased) {
+            BadRequest("A leased airplane belongs to the lessor and cannot be replaced")
+          } else if (!airplane.isReady) {
             BadRequest("airplane is not yet constructed")
           } else if (airplane.purchasedCycle > (currentCycle - airplane.model.constructionTime)) {
             BadRequest("airplane is not yet ready to be replaced")
@@ -633,6 +637,9 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
         val swappedToAirplane = toAirplane.copy(constructedCycle = fromConstructedCycle, purchasedCycle = fromPurchaseCycle, condition = fromCondition, value = fromValue, purchaseRate = fromPurchaseRate)
 
         AirplaneSource.updateAirplanes(List(swappedFromAirplane, swappedToAirplane))
+        if (fromAirplane.isLeased || toAirplane.isLeased) { //the lease stays with the airframe it was signed for
+          LeaseSource.swap(fromAirplane.id, fromAirplane.lease, toAirplane.id, toAirplane.lease, airlineId)
+        }
         LinkUtil.adjustLinksAfterAirplaneConfigurationChange(swappedFromAirplane.id)
         LinkUtil.adjustLinksAfterAirplaneConfigurationChange(swappedToAirplane.id)
 
@@ -710,6 +717,134 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
         Ok(Json.obj())
     }
 
+  }
+
+  private def leaseDeliveryTime(model : Model) : Int = (model.constructionTime + 1) / 2 //lessors hold delivery slots
+
+  private def leaseExposureRemaining(airline : Airline) : Long = {
+    val limit = LeasePricing.BASE_EXPOSURE_LIMIT + LeasePricing.EXPOSURE_ASSET_MULTIPLE * (Math.max(0L, airline.getBalance()) + Bank.getAssets(airline.id))
+    val leased = AirplaneSource.loadAirplanesByOwner(airline.id).filter(_.isLeased).map(_.model.price.toLong).sum
+    Math.max(0L, limit - leased)
+  }
+
+  private def getLeaseRejection(model : Model, airline : Airline) : Option[String] = {
+    if (!LeasePricing.isLeasable(model)) {
+      Some(s"Lessors do not offer the ${model.name}")
+    } else {
+      val relationship = AirlineCountryRelationship.getAirlineCountryRelationship(model.countryCode, airline)
+      val ownedModels = AirplaneOwnershipCache.getOwnership(airline.id).map(_.model).toSet
+      getAcquisitionRejection(model, relationship, ownedModels, airline)
+    }
+  }
+
+  def getLeaseOffers(airlineId : Int, modelId : Int) = AuthenticatedAirline(airlineId) { request =>
+    ModelSource.loadModelById(modelId) match {
+      case None => NotFound
+      case Some(model) =>
+        val market = LeaseSimulation.loadMarket(CycleSource.loadCycle())
+        val marketModel = LeaseSimulation.marketModel(model)
+        val offers = LeasePricing.TERMS.map { term =>
+          val lease = LeasePricing.sign(marketModel.price, term, market.sofr, market.discountRate, 0, false)
+          Json.obj("termWeeks" -> term, "weeklyRent" -> lease.weeklyRent, "deposit" -> lease.deposit,
+            "annualRate" -> LeasePricing.annualRentRate(term, market.sofr), "totalRent" -> lease.weeklyRent * term,
+            "liability" -> lease.liability)
+        }
+        var result = Json.obj("offers" -> offers, "deliveryTime" -> leaseDeliveryTime(marketModel), "listPrice" -> model.price,
+          "discountRate" -> market.discountRate, "exposureRemaining" -> leaseExposureRemaining(request.user),
+          "terminationFeeRatio" -> LeasePricing.TERMINATION_FEE_RATIO, "minTerminationFeeWeeks" -> LeasePricing.MIN_TERMINATION_FEE_WEEKS)
+        getLeaseRejection(model, request.user).foreach(rejection => result = result + ("rejection" -> JsString(rejection)))
+        Ok(result)
+    }
+  }
+
+  def leaseAirplane(airlineId : Int, modelId : Int, quantity : Int, homeAirportId : Int, configurationId : Int, term : Int, autoRenew : Boolean) = AuthenticatedAirline(airlineId) { request =>
+    this.synchronized {
+      val airline = request.user
+      ModelSource.loadModelById(modelId) match {
+        case None => BadRequest("unknown model")
+        case Some(model) =>
+          val configuration : Option[AirplaneConfiguration] =
+            if (configurationId == -1) None else AirplaneSource.loadAirplaneConfigurationById(configurationId)
+
+          getLeaseRejection(model, airline) match {
+            case Some(rejection) => BadRequest(rejection)
+            case None if !LeasePricing.TERMS.contains(term) => BadRequest("unknown lease term")
+            case None if quantity < 1 || quantity > 100 => BadRequest("invalid quantity")
+            case None if configuration.exists(c => c.airline.id != airlineId || c.model.id != modelId) =>
+              BadRequest("Configuration is not owned by this airline/model")
+            case None =>
+              airline.getBases().find(_.airport.id == homeAirportId) match {
+                case None => BadRequest(s"Home airport ID $homeAirportId is not valid")
+                case Some(homeBase) =>
+                  val currentCycle = CycleSource.loadCycle()
+                  val market = LeaseSimulation.loadMarket(currentCycle)
+                  val marketModel = LeaseSimulation.marketModel(model)
+                  val deliveryCycle = currentCycle + leaseDeliveryTime(marketModel)
+                  val lease = LeasePricing.sign(marketModel.price, term, market.sofr, market.discountRate, deliveryCycle, autoRenew)
+                  val totalDeposit = lease.deposit * quantity
+
+                  if (totalDeposit > airline.getBalance()) {
+                    BadRequest("Not enough cash for the security deposit")
+                  } else if (model.price.toLong * quantity > leaseExposureRemaining(airline)) {
+                    BadRequest("Lessors will not take on more exposure to your airline. Grow your cash or owned assets first")
+                  } else {
+                    val airplanes = List.fill(quantity)(Airplane(model, airline, constructedCycle = deliveryCycle, purchasedCycle = deliveryCycle,
+                      Airplane.MAX_CONDITION, depreciationRate = 0, value = model.price, home = homeBase.airport))
+                    airplanes.foreach { airplane =>
+                      configuration match {
+                        case None => airplane.assignDefaultConfiguration()
+                        case Some(configuration) => airplane.configuration = configuration
+                      }
+                    }
+                    AirplaneSource.saveAirplanes(airplanes)
+                    LeaseSource.insert(airplanes.filter(_.id != 0).map(airplane => (airplane.id, lease)), airlineId)
+                    AirlineSource.adjustAirlineBalance(airlineId, -totalDeposit)
+                    AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.LEASE_DEPOSIT, -totalDeposit))
+                    Accepted(Json.obj("updateCount" -> quantity))
+                  }
+              }
+          }
+      }
+    }
+  }
+
+  def terminateLease(airlineId : Int, airplaneId : Int) = AuthenticatedAirline(airlineId) { request =>
+    this.synchronized {
+      AirplaneSource.loadAirplaneById(airplaneId) match {
+        case Some(airplane) if airplane.owner.id == airlineId && airplane.isLeased =>
+          val lease = airplane.lease.get
+          if (!AirplaneSource.loadAirplaneLinkAssignmentsByAirplaneId(airplaneId).isEmpty) {
+            BadRequest("Remove the airplane from its routes before returning it")
+          } else if (lease.terminationFee > request.user.getBalance() + lease.deposit) {
+            BadRequest("Not enough cash for the early termination fee")
+          } else if (AirplaneSource.deleteAirplane(airplaneId, Some(airplane.version)) != 1) {
+            BadRequest("Something went wrong, try again!")
+          } else {
+            //derecognize the liability and the right-of-use asset; before delivery neither is on the books
+            val derecognized = if (lease.isCommenced(CycleSource.loadCycle())) lease.liability - lease.rouAsset else 0L
+            AirlineSource.adjustAirlineBalance(airlineId, lease.deposit - lease.terminationFee)
+            AirlineSource.saveTransaction(AirlineTransaction(airlineId, TransactionType.CAPITAL_GAIN, derecognized - lease.terminationFee))
+            AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.LEASE_PAYMENT, -lease.terminationFee))
+            AirlineSource.saveCashFlowItem(AirlineCashFlowItem(airlineId, CashFlowType.LEASE_DEPOSIT, lease.deposit))
+            Ok(Json.obj())
+          }
+        case _ => BadRequest("leased airplane not found")
+      }
+    }
+  }
+
+  def setLeaseAutoRenew(airlineId : Int, airplaneId : Int, autoRenew : Boolean) = AuthenticatedAirline(airlineId) { request =>
+    AirplaneSource.loadAirplaneById(airplaneId) match {
+      case Some(airplane) if airplane.owner.id == airlineId && airplane.isLeased =>
+        LeaseSource.setAutoRenew(airplaneId, autoRenew)
+        Ok(Json.obj())
+      case _ => BadRequest("leased airplane not found")
+    }
+  }
+
+  def setAllLeaseAutoRenew(airlineId : Int, autoRenew : Boolean) = AuthenticatedAirline(airlineId) { request =>
+    LeaseSource.loadByAirline(airlineId).keys.foreach(LeaseSource.setAutoRenew(_, autoRenew))
+    Ok(Json.obj())
   }
 
   def getPreferredSuppliers(airlineId : Int) = AuthenticatedAirline(airlineId) { request =>

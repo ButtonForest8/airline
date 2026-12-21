@@ -422,8 +422,11 @@ function changeOfficePeriod(period, type) {
     }
 }
 
+var displayedIncome
+
 function updateIncomeSheet(airlineIncome) {
 	if (airlineIncome) {
+		displayedIncome = airlineIncome
 		var periodCount
 		var inProgress
 		if (airlineIncome.period == "WEEKLY") {
@@ -446,12 +449,32 @@ function updateIncomeSheet(airlineIncome) {
 		var ebitda = ebit + depreciation
 		var incomeTax = Number(airlineIncome.incomeTax || 0)
 		var netIncome = Number(airlineIncome.netIncome || 0)
+		var operatingExpense = Number(airlineIncome.totalExpense || 0)
+
+		var leaseInterest = -Number(airlineIncome.leaseInterest || 0)
+		var leaseDepreciation = Number(airlineIncome.leaseDepreciation || 0)
+		var leaseRent = Number(airlineIncome.leaseRent || 0)
+		var beforeIfrs16 = $("#preIfrs16Toggle").is(":checked")
+		if (beforeIfrs16) { //the rent is an operating expense again, in place of ROU depreciation and lease interest
+			operatingExpense += leaseRent - leaseDepreciation
+			ebitda -= leaseRent
+			ebit += leaseDepreciation - leaseRent
+			interestExpense -= leaseInterest
+			ebt += leaseDepreciation + leaseInterest - leaseRent
+			netIncome = ebt - incomeTax
+		}
+		$("#incomeSheet .ifrs16Only").toggle(!beforeIfrs16)
+		$("#incomeSheet .preIfrs16Only").toggle(beforeIfrs16)
+		$("#leaseRentExpense").text('$' + commaSeparateNumber(-leaseRent))
+		$("#leaseDepreciationLine").text('$' + commaSeparateNumber(-leaseDepreciation))
+		$("#leaseInterestLine").text('$' + commaSeparateNumber(-leaseInterest))
+		$("#othersLeaseInterest").text('$' + commaSeparateNumber(airlineIncome.leaseInterest || 0))
 		var effectiveTaxRateText = ebt > 0 ? ((incomeTax / ebt) * 100).toFixed(1) + "%" : "-"
 
 		$("#officeCycleText").text(cycleText)
 		$("#totalProfit").text('$' + commaSeparateNumber(ebt))
         $("#totalRevenue").text('$' + commaSeparateNumber(airlineIncome.totalRevenue))
-        $("#totalExpense").text('$' + commaSeparateNumber(airlineIncome.totalExpense))
+        $("#totalExpense").text('$' + commaSeparateNumber(operatingExpense))
 		$("#ebitda").text('$' + commaSeparateNumber(ebitda))
 		$("#operatingProfit").text('$' + commaSeparateNumber(ebit))
 		$("#capitalGainLoss").text('$' + commaSeparateNumber(capitalGainLoss))
@@ -541,6 +564,9 @@ function updateCashFlowSheet(airlineCashFlow) {
         $("#cashFlowSheet .bondFinancing").text('$' + commaSeparateNumber(airlineCashFlow.bondFinancing))
         $("#cashFlowSheet .equityFinancing").text('$' + commaSeparateNumber(airlineCashFlow.equityFinancing))
         $("#cashFlowSheet .loanFinancing").text('$' + commaSeparateNumber(airlineCashFlow.loanFinancing))
+        $("#cashFlowSheet .leasePrincipal").text('$' + commaSeparateNumber(airlineCashFlow.leasePrincipal))
+        $("#cashFlowSheet .leaseInterest").text('$' + commaSeparateNumber(airlineCashFlow.leaseInterest))
+        $("#cashFlowSheet .leaseDeposit").text('$' + commaSeparateNumber(airlineCashFlow.leaseDeposit))
         updateCashFlowBridge(airlineCashFlow)
 	}
 }
@@ -552,7 +578,7 @@ function updateCashFlowBridge(airlineCashFlow) {
 	})[0]
 	var bridge = $("#cashFlowBridge")
 	if (!matchingIncome) {
-		bridge.find(".ebit, .ebitTaxes, .nopat, .depreciationAddback, .otherOperatingAdjustments, .bridgeOperatingCashFlow, .bridgeTaxPaid, .bridgeInvestingCashFlow, .unleveredFreeCashFlow, .freeCashFlow, .bridgeTaxShield").text("-")
+		bridge.find(".ebit, .ebitTaxes, .nopat, .depreciationAddback, .otherOperatingAdjustments, .bridgeOperatingCashFlow, .bridgeTaxPaid, .bridgeLeasePayments, .bridgeInvestingCashFlow, .unleveredFreeCashFlow, .freeCashFlow, .bridgeTaxShield").text("-")
 		return
 	}
 
@@ -567,8 +593,9 @@ function updateCashFlowBridge(airlineCashFlow) {
 	var taxCashFlow = Number(airlineCashFlow.incomeTax || 0)
 	var preTaxOperatingCashFlow = airlineCashFlow.operatingCashFlow - taxCashFlow
 	var otherOperatingAdjustments = preTaxOperatingCashFlow - ebit - depreciationAddback
-	var cashFreeCashFlow = airlineCashFlow.operatingCashFlow + airlineCashFlow.investingCashFlow
-	var unleveredFreeCashFlow = preTaxOperatingCashFlow + airlineCashFlow.investingCashFlow - ebitTaxes
+	var leasePayments = Number(airlineCashFlow.leaseCashFlow || 0) //negative when paid
+	var cashFreeCashFlow = airlineCashFlow.operatingCashFlow + airlineCashFlow.investingCashFlow + leasePayments
+	var unleveredFreeCashFlow = preTaxOperatingCashFlow + airlineCashFlow.investingCashFlow + leasePayments - ebitTaxes
 	var preInterestTax = Math.round(Math.max(0, ebit + capitalGainLoss) * taxRate)
 	var leveredTax = Math.round(Math.max(0, ebt) * taxRate)
 	var taxShield = Math.max(0, preInterestTax - leveredTax)
@@ -593,6 +620,7 @@ function updateCashFlowBridge(airlineCashFlow) {
 	bridge.find(".bridgeOperatingCashFlow").text('$' + commaSeparateNumber(preTaxOperatingCashFlow))
 	bridge.find(".bridgeTaxPaid").text('$' + commaSeparateNumber(taxCashFlow))
 	bridge.find(".bridgeInvestingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.investingCashFlow))
+	bridge.find(".bridgeLeasePayments").text('$' + commaSeparateNumber(leasePayments))
 	bridge.find(".unleveredFreeCashFlow").text('$' + commaSeparateNumber(unleveredFreeCashFlow))
 	bridge.find(".freeCashFlow").text('$' + commaSeparateNumber(cashFreeCashFlow))
 	bridge.find(".bridgeTaxShield").text(shieldLabel)
@@ -1263,6 +1291,7 @@ function updateResetAirlineInfo() {
 	    	$('.resetTooltip .assets').text(commaSeparateNumber(result.assets))
 	    	$('.resetTooltip .loans').text(commaSeparateNumber(result.loans))
 	    	$('.resetTooltip .oilContracts').text(commaSeparateNumber(result.oilContracts))
+	    	$('.resetTooltip .leases').text(commaSeparateNumber(result.leases))
 	    	$('.resetTooltip .cash').text(commaSeparateNumber(result.existingBalance))
 	    	$('.resetTooltip .overall').text(commaSeparateNumber(result.overall))
 	    	

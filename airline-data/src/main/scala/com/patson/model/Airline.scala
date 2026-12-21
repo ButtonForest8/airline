@@ -185,7 +185,8 @@ object OtherIncomeItemType extends Enumeration {
 object CashFlowType extends Enumeration {
   type CashFlowType = Value
   val BASE_CONSTRUCTION, BUY_AIRPLANE, SELL_AIRPLANE, CREATE_LINK, FACILITY_CONSTRUCTION, OIL_CONTRACT, ASSET_TRANSACTION, LOBBYING_APPLICATION,
-    INITIAL_PUBLIC_OFFERING, SEASONED_EQUITY, DIVIDEND, SHARE_BUYBACK, LOAN_PROCEEDS, LOAN_PRINCIPAL_REPAYMENT, LOAN_INTEREST_PAYMENT = Value
+    INITIAL_PUBLIC_OFFERING, SEASONED_EQUITY, DIVIDEND, SHARE_BUYBACK, LOAN_PROCEEDS, LOAN_PRINCIPAL_REPAYMENT, LOAN_INTEREST_PAYMENT,
+    LEASE_PAYMENT, LEASE_DEPOSIT = Value
 }
 
 object Period extends Enumeration {
@@ -198,7 +199,8 @@ case class AirlineTransaction(airlineId : Int, transactionType : TransactionType
 case class AirlineIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, links : LinksIncome, transactions : TransactionsIncome, others : OthersIncome, period : Period.Value = Period.WEEKLY, var cycle : Int = 0, incomeTax: Long = 0, lossCarryforward: Long = 0) {
   def operatingRevenue: Long = links.revenue + others.revenue
 
-  def interestExpense: Long = Math.max(0L, -others.loanInterest)
+  /** finance costs, including the interest on lease liabilities */
+  def interestExpense: Long = Math.max(0L, -others.loanInterest) + Math.max(0L, -others.leaseInterest)
 
   def operatingExpense: Long =
     links.expense +
@@ -209,6 +211,9 @@ case class AirlineIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, 
   def operatingProfit: Long = operatingRevenue - operatingExpense
 
   def profitBeforeTax: Long = operatingProfit + transactions.capitalGain - interestExpense
+
+  /** operating profit with the rent charged as an operating expense, as it was before IFRS 16 */
+  def operatingProfitBeforeIfrs16: Long = operatingProfit + others.leaseDepreciation - others.leaseRent
 
   def netIncome: Long = profitBeforeTax - incomeTax
 
@@ -261,7 +266,8 @@ case class TransactionsIncome(airlineId : Int, profit : Long = 0, revenue: Long 
         fuelHedgeCost = fuelHedgeCost + income2.fuelHedgeCost)
   }  
 }
-case class OthersIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, loanInterest : Long = 0, baseUpkeep : Long = 0, overtimeCompensation : Long = 0, serviceInvestment : Long = 0, advertisement : Long = 0, loungeUpkeep : Long = 0, loungeCost : Long = 0, loungeIncome : Long = 0, assetExpense : Long = 0, assetRevenue : Long = 0, fuelProfit : Long = 0, depreciation : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0) {
+case class OthersIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, loanInterest : Long = 0, baseUpkeep : Long = 0, overtimeCompensation : Long = 0, serviceInvestment : Long = 0, advertisement : Long = 0, loungeUpkeep : Long = 0, loungeCost : Long = 0, loungeIncome : Long = 0, assetExpense : Long = 0, assetRevenue : Long = 0, fuelProfit : Long = 0, depreciation : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0,
+  leaseInterest : Long = 0, leaseDepreciation : Long = 0, leaseRent : Long = 0) { //the last two are memos for the pre-IFRS 16 view
   def update(income2 : OthersIncome) : OthersIncome = {
     OthersIncome(airlineId, 
         profit = profit + income2.profit,
@@ -280,20 +286,26 @@ case class OthersIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, e
         fuelProfit = fuelProfit + income2.fuelProfit,
         depreciation = depreciation + income2.depreciation,
         period = period,
-        cycle = income2.cycle)
+        cycle = income2.cycle,
+        leaseInterest = leaseInterest + income2.leaseInterest,
+        leaseDepreciation = leaseDepreciation + income2.leaseDepreciation,
+        leaseRent = leaseRent + income2.leaseRent)
   }    
 }
 
 
 case class AirlineCashFlowItem(airlineId : Int, cashFlowType : CashFlowType.Value, amount : Long, var cycle : Int = 0)
-case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Long = 0, loanInterest : Long = 0, loanPrincipal : Long = 0, baseConstruction : Long = 0, buyAirplane : Long = 0, sellAirplane : Long = 0,  createLink : Long = 0, facilityConstruction : Long = 0, oilContract : Long = 0, assetTransactions : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0, bondFinancing: Long = 0, equityFinancing: Long = 0, loanFinancing: Long = 0, incomeTax: Long = 0) {
+case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Long = 0, loanInterest : Long = 0, loanPrincipal : Long = 0, baseConstruction : Long = 0, buyAirplane : Long = 0, sellAirplane : Long = 0,  createLink : Long = 0, facilityConstruction : Long = 0, oilContract : Long = 0, assetTransactions : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0, bondFinancing: Long = 0, equityFinancing: Long = 0, loanFinancing: Long = 0, incomeTax: Long = 0,
+  leasePrincipal: Long = 0, leaseInterest: Long = 0, leaseDeposit: Long = 0) {
   def operatingCashFlow: Long = operation + createLink + oilContract + incomeTax //incomeTax is negative when paid
 
-  def investingCashFlow: Long = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions
+  def investingCashFlow: Long = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions + leaseDeposit
 
   def debtFinancingCashFlow: Long = loanFinancing + bondFinancing + loanPrincipal + loanInterest
 
-  def financingCashFlow: Long = debtFinancingCashFlow + equityFinancing
+  def leaseCashFlow: Long = leasePrincipal + leaseInterest
+
+  def financingCashFlow: Long = debtFinancingCashFlow + equityFinancing + leaseCashFlow
 
   def netCashChange: Long = operatingCashFlow + investingCashFlow + financingCashFlow
 
@@ -318,7 +330,10 @@ case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Lon
         bondFinancing = bondFinancing + cashFlow2.bondFinancing,
         equityFinancing = equityFinancing + cashFlow2.equityFinancing,
         loanFinancing = loanFinancing + cashFlow2.loanFinancing,
-        incomeTax = incomeTax + cashFlow2.incomeTax)
+        incomeTax = incomeTax + cashFlow2.incomeTax,
+        leasePrincipal = leasePrincipal + cashFlow2.leasePrincipal,
+        leaseInterest = leaseInterest + cashFlow2.leaseInterest,
+        leaseDeposit = leaseDeposit + cashFlow2.leaseDeposit)
   }
 }
 

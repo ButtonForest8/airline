@@ -5,6 +5,7 @@ import com.patson.data.IncomeSource
 import com.patson.data.CycleSource
 import com.patson.data.AirlineSource
 import com.patson.data.AirplaneSource
+import com.patson.data.LeaseSource
 import com.patson.model.bank.{BondMarket, BondMarketSnapshot, BondOffer}
 
 object Bank {
@@ -45,7 +46,8 @@ object Bank {
     
     val totalCredit = creditFromAssets + creditFromProfit.getOrElse(0L)
     
-    val liability = existingLoans.map(_.remainingPayment(currentCycle)).sum
+    //lessors' claims count against the airline's credit like any other debt
+    val liability = existingLoans.map(_.remainingPayment(currentCycle)).sum + getLeaseLiability(airlineId, currentCycle)
     
     var availableLoanAmount = totalCredit - liability
     
@@ -102,6 +104,9 @@ object Bank {
     totalAssets
   }
 
+  def getLeaseLiability(airlineId: Int, currentCycle: Int): Long =
+    LeaseSource.loadByAirline(airlineId).values.filter(_.isCommenced(currentCycle)).map(_.liability).sum
+
   def getOutstandingDebt(airlineId: Int, currentCycle: Int): Long = {
     val loanPrincipal = BankSource.loadLoansByAirline(airlineId)
       .filter(_.remainingTerm(currentCycle) > 0)
@@ -133,7 +138,7 @@ object Bank {
       case Some(marketRate) =>
         val bonds = BankSource.loadCorporateBondsByAirline(airlineId)
         val activeBonds = bonds.filter(_.maturityCycle > currentCycle)
-        val outstandingDebt = getOutstandingDebt(airlineId, currentCycle)
+        val outstandingDebt = getOutstandingDebt(airlineId, currentCycle) + getLeaseLiability(airlineId, currentCycle)
         val balance = AirlineSource.loadAirlineById(airlineId, false).map(_.getBalance()).getOrElse(0L)
         val assetBase = Math.max(0L, getAssets(airlineId) + Math.max(0L, balance))
         val previousMonthCycle = currentCycle - currentCycle % 4 - 1

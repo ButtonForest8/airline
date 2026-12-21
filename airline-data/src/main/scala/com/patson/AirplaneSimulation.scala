@@ -104,6 +104,7 @@ object AirplaneSimulation {
     val fundsExhaustedAirlineIds = mutable.HashSet[Int]()
 
     val updatingAirplanes = airplanes //this contains airplanes from all airlines
+        .filterNot(_.isLeased) //leased airplanes are not the airline's to sell and replace
         .sortBy(_.condition) //lowest conditional airplane gets renewal first
         .map { airplane =>
       renewalThresholdsByAirline.get(airplane.owner.id) match {

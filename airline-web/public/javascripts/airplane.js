@@ -117,10 +117,11 @@ function updateAirplaneModelTable(sortProperty, sortOrder) {
 	
 	$.each(loadedModelsOwnerInfo, function(index, modelOwnerInfo) {
 		var row = $("<div class='table-row clickable' data-model-id='" + modelOwnerInfo.id + "' onclick='selectAirplaneModel(loadedModelsById[" + modelOwnerInfo.id + "])'></div>")
+		var leaseTag = modelOwnerInfo.leasable ? "<span class='leaseTag' title='Can be leased'>LEASE</span>" : ""
 		if (modelOwnerInfo.isFavorite) {
-		    row.append("<div class='cell'>" + modelOwnerInfo.name + "<img src='assets/images/icons/heart.png' height='10px'></div>")
+		    row.append("<div class='cell'>" + modelOwnerInfo.name + "<img src='assets/images/icons/heart.png' height='10px'>" + leaseTag + "</div>")
         } else {
-            row.append("<div class='cell'>" + modelOwnerInfo.name + "</div>")
+            row.append("<div class='cell'>" + modelOwnerInfo.name + leaseTag + "</div>")
 		}
 		row.append("<div class='cell'>" + modelOwnerInfo.family + "</div>")
 		row.append("<div class='cell' align='right'>" + commaSeparateNumber(modelOwnerInfo.price) + "</div>")
@@ -564,6 +565,7 @@ function updateModelInfo(modelId) {
 	} else {
 		enableButton($('#airplaneModelDetails .add'))
 	}
+	updateLeaseButton($('#airplaneModelDetails .leaseButton'), model)
 }
 
 function selectAirplaneModel(model) {
@@ -632,6 +634,7 @@ function selectAirplaneModel(model) {
 	} else {
 		enableButton($('#airplaneCanvas .add'))
 	}
+	updateLeaseButton($('#airplaneCanvas .leaseButton'), model)
 	loadAirplaneModelStats(model)
 
 	$('#airplaneCanvas #airplaneModelDetail').fadeIn(200)
@@ -890,7 +893,7 @@ function addAirplaneInventoryDivByBase(containerDiv, modelId, compareKey, compar
 function addAirplaneHangarDivByModel($containerDiv, modelInfo) {
     var $airplanesDiv = $("<div style= 'width : 100%; height : 70px; overflow: auto;'></div>")
 
-    var allAirplanes = $.merge($.merge($.merge([], modelInfo.assignedAirplanes), modelInfo.availableAirplanes), modelInfo.constructingAirplanes)
+    var allAirplanes = filterByOwnership($.merge($.merge($.merge([], modelInfo.assignedAirplanes), modelInfo.availableAirplanes), modelInfo.constructingAirplanes))
     //group by base Id
     var airplanesByAirportId = {}
 
@@ -927,6 +930,14 @@ function addAirplaneHangarDivByModel($containerDiv, modelInfo) {
 }
 
 
+
+//the hangar can show everything, or only owned or only leased airplanes
+function filterByOwnership(airplanes) {
+    var ownership = $('#airplaneCanvas .hangar .ownershipFilter').val()
+    return $.grep(airplanes, function(airplane) {
+        return ownership === 'all' || (ownership === 'leased') === !!airplane.isLeased
+    })
+}
 
 function getAirplaneIconImg(airplane, badConditionThreshold, isAssigned) {
     var img = $("<img>")
@@ -1005,7 +1016,13 @@ function getAirplaneIcon(airplane, badConditionThreshold, explicitIsAssigned) {
     var conditionDiv = $("<div class='condition' style='position: absolute; right: 0; top: 0; color:#454544; background-color: " + color + "; font-size: 8px; display: none;'></div>")
     conditionDiv.text(Math.floor(condition))
 
-    div.attr("title", "#"+ airplaneId + " condition: " + condition.toFixed(2) + "% util: " + utilization + "%")
+    var title = "#"+ airplaneId + " condition: " + condition.toFixed(2) + "% util: " + utilization + "%"
+    if (airplane.isLeased) {
+        div.addClass("leased")
+        div.append("<div class='leaseMarker'>L</div>")
+        title += " | leased, " + airplane.lease.remainingPayments + " weeks left" + (airplane.lease.autoRenew ? ", auto renews" : "")
+    }
+    div.attr("title", title)
     div.append(conditionDiv)
 
     return div;
@@ -1204,6 +1221,7 @@ function loadOwnedAirplaneDetails(airplaneId, selectedItem, closeCallback, disab
     	    	}
 
     	    	$("#ownedAirplaneDetail").data("airplane", airplane)
+    	    	updateAirplaneDetailsForLease(airplane)
 
                 $.ajax({
                     type: 'GET',
@@ -1377,6 +1395,8 @@ function selectAirplaneTab($selectedTab) {
       showAirplaneMarket()
     } else if (selectedType === 'hangar') {
       showAirplaneHangar()
+    } else if (selectedType === 'leases') {
+      showLeases()
     }
 
     var selectedDetails = $('#airplaneCanvas div.detailsGroup').children('.details.' + selectedType)
@@ -1500,6 +1520,10 @@ function populateHangarByModel($container) {
 
     $.each(sorted, function(index, modelOwnerInfo) {
         if (modelOwnerInfo.totalOwned > 0) {
+            var allOfModel = [].concat(modelOwnerInfo.assignedAirplanes, modelOwnerInfo.availableAirplanes, modelOwnerInfo.constructingAirplanes)
+            if (filterByOwnership(allOfModel).length == 0) {
+                return
+            }
             var modelId = modelOwnerInfo.id
             var $inventoryDiv = $("<div style='min-width : 300px; min-height : 85px; flex: 1;' class='section clickable'></div>")
             if (!modelOwnerInfo.isFullLoad) {

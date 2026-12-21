@@ -55,6 +55,8 @@ You need Java 17 and a local MySQL-compatible database. Docker with the Compose 
 
 5. Open [http://localhost:9000](http://localhost:9000), register an account, and create an airline. Maps use MapLibre GL JS with OpenFreeMap vector tiles, so no Google Maps key or account is required. The public OpenFreeMap service requires visible map-data attribution, has no SLA, and may change its service terms; use a hosted tile provider or self-hosted tiles for a production deployment that needs guaranteed availability.
 
+After pulling or making changes under `airline-data`, run the `publishLocal` command from step 2 again and restart the website and simulation. A website left running across a publish can fail with `NoClassDefFoundError`.
+
 Stop the web process with Ctrl-C (and the simulation too, if you started it). `docker compose down` stops MySQL but preserves its named data volume, so your game is still there next time. The Compose credentials are for local development only.
 
 Optional: Elasticsearch 7.x is needed for flight search. Airport image search and password-reset email need additional Google/API configuration; they are not required for a basic preview.
@@ -68,6 +70,20 @@ java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.Corpora
 ```
 
 Bond auto-renewal can be enabled per bond from the financing screen. At maturity, the game attempts to refinance the face value at the then-current market yield and deducts the new underwriting fee; if the market will not underwrite the issue, the bond matures normally and principal is repaid.
+
+## Aircraft leasing
+
+Popular Airbus and Boeing types (the A320 and A330-300 / A330-900neo / A350 families, and the 737, 787 and 777-300ER) can be leased as well as bought.
+
+- **Terms:** 2, 5 or 8 years. Annual rent is SOFR plus 6% of the aircraft's market value, with a premium of 2.25 points on 2-year and 0.75 points on 5-year leases.
+- **Cost up front:** a refundable deposit of 13 weeks' rent. Delivery takes half the normal build time.
+- **Early termination:** 35% of the remaining rent, with a minimum of 4 weeks' rent. The aircraft must be off its routes first.
+- **Renewal:** auto renew can be toggled per aircraft or for all. It applies only while the aircraft is in good condition and the airline's cash balance is not negative.
+- **Accounting:** follows IFRS 16, with a right-of-use asset and lease liability on the balance sheet, and depreciation and interest on the income statement. The income statement can also be shown the pre-IFRS 16 way. Free cash flow is after all lease payments, so lease liabilities are not deducted again as debt in the equity valuation.
+
+Leased aircraft cannot be sold or replaced. No patcher is needed for an existing database: the lease table and columns are added automatically without resetting game data.
+
+Selling an owned aircraft returns 80% of the lower of its depreciated value and its book value (that value scaled by the price paid), so buying at a discount and selling straight back loses money.
 
 ## Existing database update: alliance simulation tables
 
@@ -100,19 +116,6 @@ java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.Account
 The Office statements are IFRS-inspired rather than a complete IFRS implementation. Aircraft are capitalized at purchase consideration, disposal gains/losses compare proceeds with carrying value, bond issuance costs are amortized into effective interest expense, and cash flows are grouped into operating, investing, and financing activities. Previously saved periods cannot be fully reclassified where the game did not retain the underlying loan-proceeds events; complete loan financing detail is available for cycles recorded after this update.
 
 The Oil screen calls legacy fixed-volume oil contracts **jet fuel swaps** and shows an indicative maturity curve based on simulated spot, carry, and a maturity risk spread. This is a simplified in-game curve, not a live commodity-market feed.
-
-## Cloudflare deployment
-
-This project is not a Worker that can be deployed by simply connecting this repository to Workers Builds. It is a Scala/Play JVM application plus a separate MySQL database and a stateful Pekko simulation process.
-
-Cloudflare **Containers** can run Linux applications such as a Java app, but require a Worker to start and route requests to the container, and are available on a Workers Paid plan. A Cloudflare deployment would still need:
-
-- A container image and a Worker/Container gateway for the Play web app.
-- A MySQL database reachable by the app. Hyperdrive is a Worker binding; this Java process cannot use that binding directly. Cloudflare D1 is SQLite and is not a drop-in replacement for this application's MySQL JDBC database.
-- A safe scheduled simulation design. `MainSingleCycle` now runs one full cycle and exits, but it does not yet use a database lock or idempotency key. A Cloudflare schedule must prevent retries or overlapping triggers from advancing the shared cycle twice. Cloudflare's Cron Container example is designed for short-lived tasks, so first measure whether one complete cycle fits the platform's limits.
-- A replacement or reconfiguration for Pekko remoting: the current simulation and web processes assume localhost networking, which will not work unchanged across separate hosted containers.
-
-So, yes, Cloudflare Containers may be a future hosting option, but connecting Git alone and scheduling a couple of jobs is not enough. For the quickest deployment of the current code, use a JVM-capable container host or VM with a managed MySQL database; Cloudflare can still provide DNS/CDN/proxying. For Containers, first build and test the app image and one-cycle job, then add a Worker gateway and Cron Trigger. See Cloudflare's [Containers](https://developers.cloudflare.com/containers/), [Cron Container example](https://developers.cloudflare.com/containers/examples/cron/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), and [Git integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/) documentation.
 
 ## Banners
 Self notes, too much trouble for other people to set it up right now. Just do NOT enable the banner. (disabled by default, to enable change `bannerEnabled` in `application.conf`

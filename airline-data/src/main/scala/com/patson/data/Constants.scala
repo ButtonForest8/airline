@@ -102,6 +102,7 @@ object Constants {
   val AIRPLANE_MODEL_AIRLINE_DISCOUNT_TABLE = "airplane_model_airline_discount"
   val AIRPLANE_MODEL_DISCOUNT_TABLE = "airplane_model_discount"
   val AIRPLANE_TABLE = "airplane"
+  val AIRCRAFT_LEASE_TABLE = "aircraft_lease"
   val AIRPLANE_INDEX_1 = "airplane_index_1"
   val AIRPLANE_INDEX_2 = "airplane_index_2"
   val USER_TABLE = "user"

@@ -7,7 +7,7 @@ import scala.collection.mutable._
 import scala.collection.immutable
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
-import com.patson.model.airplane.Airplane
+import com.patson.model.airplane.{AircraftLease, Airplane}
 import com.patson.model.notice.GameOverNotice
 import com.patson.model.oil.OilPrice
 import com.patson.model.oil.OilInventoryPolicy
@@ -70,6 +70,12 @@ object AirlineSimulation {
     val fuelInventoryPolicyByAirlineId = OilSource.loadAllOilInventoryPolicies.map(policy => (policy.airline.id, policy)).toMap
     val currentFuelPrice = OilSource.loadOilPriceByCycle(cycle).get.price
     val oilConsumptionEntries = ListBuffer[OilConsumptionHistory]()
+
+    val leasesByAirlineId = LeaseSource.loadAllByAirline()
+    val airplanesById = airplanes.map(airplane => (airplane.id, airplane)).toMap
+    val leaseMarket = LeaseSimulation.loadMarket(cycle)
+    val updatedLeases = ListBuffer[(Int, AircraftLease)]()
+    val returnedAirplanes = ListBuffer[Int]()
 
     allAirlines.foreach { airline =>
         var totalCashRevenue = 0L
@@ -185,6 +191,12 @@ object AirlineSimulation {
         val unassignedAirplanesDepreciation = allAirplanesDepreciation - linksDepreciation //account depreciation on planes that are without assigned links
         othersSummary.put(OtherIncomeItemType.DEPRECIATION, -1 * unassignedAirplanesDepreciation) //not a cash expense
 
+        val leaseWeek = LeaseSimulation.book(leasesByAirlineId.getOrElse(airline.id, List.empty), airplanesById, currentCycle, leaseMarket, airline.getBalance())
+        updatedLeases ++= leaseWeek.updated
+        returnedAirplanes ++= leaseWeek.returned
+        totalCashExpense += leaseWeek.interest + leaseWeek.principal
+        totalCashRevenue += leaseWeek.depositRefund
+
         val transactionalCashFlowItems: scala.collection.immutable.Map[CashFlowType.Value, Long] =
           allTransactionalCashFlowItems.get(airline.id) match {
             case Some(items) => items.groupBy(_.cashFlowType).view.mapValues(_.map(_.amount).sum).toMap
@@ -196,7 +208,7 @@ object AirlineSimulation {
         val paymentCycle = currentCycle + 1 //the completed week is booked at the start of the next cycle
         val (loanPayment, interestPayment) = updateLoans(airline, paymentCycle)
         val (bondProceeds, bondInterest, bondPrincipal, bondInterestExpense) = updateBonds(airline, paymentCycle)
-        val interestExpense = interestPayment + bondInterestExpense - earlyLoanInterest
+        val interestExpense = interestPayment + bondInterestExpense - earlyLoanInterest //lease interest is reported separately
         othersSummary.put(OtherIncomeItemType.LOAN_INTEREST, -1 * interestExpense)
         totalCashExpense += loanPayment + bondInterest + bondPrincipal
 
@@ -301,7 +313,7 @@ object AirlineSimulation {
           }
         }
 
-        val othersIncome = OthersIncome(airline.id, othersRevenue - othersExpense, othersRevenue, othersExpense
+        val othersIncome = OthersIncome(airline.id, othersRevenue - othersExpense - leaseWeek.interest, othersRevenue, othersExpense + leaseWeek.interest
             , loanInterest = othersSummary.getOrElse(OtherIncomeItemType.LOAN_INTEREST, 0)
             , baseUpkeep = othersSummary.getOrElse(OtherIncomeItemType.BASE_UPKEEP, 0)
             , overtimeCompensation = othersSummary.getOrElse(OtherIncomeItemType.OVERTIME_COMPENSATION, 0)
@@ -315,6 +327,9 @@ object AirlineSimulation {
             , fuelProfit = othersSummary.getOrElse(OtherIncomeItemType.FUEL_PROFIT, 0)
             , depreciation = othersSummary.getOrElse(OtherIncomeItemType.DEPRECIATION, 0)
             , cycle = currentCycle
+            , leaseInterest = -1 * leaseWeek.interest
+            , leaseDepreciation = leaseWeek.depreciation
+            , leaseRent = leaseWeek.interest + leaseWeek.principal
         )
 
 
@@ -333,7 +348,8 @@ object AirlineSimulation {
         //cash flow computation
         val totalCashFlow = totalCashRevenue - totalCashExpense + bondProceeds - incomeTax
 
-        val operationCashFlow = totalCashFlow + loanPayment + bondInterest + bondPrincipal - bondProceeds + incomeTax //tax is reported on its own line
+        val operationCashFlow = totalCashFlow + loanPayment + bondInterest + bondPrincipal - bondProceeds + incomeTax + //tax is reported on its own line
+          leaseWeek.interest + leaseWeek.principal - leaseWeek.depositRefund //lease flows are financing and investing
         cashFlows.put(airline, totalCashFlow) //this is week end flow, used for actual adjustment
 
         //below is for accounting purpose
@@ -358,9 +374,13 @@ object AirlineSimulation {
         val loanPrincipalCashFlow = -(loanPayment - interestPayment + bondPrincipal) + earlyLoanPrincipal
         val loanInterestCashFlow = -(interestPayment + bondInterest) + earlyLoanInterest
         val operatingCashFlowWithTransactions = operationCashFlow + createLink + oilContract - incomeTax
-        val investingCashFlow = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions
+        val leaseDeposit = transactionalCashFlowItems.getOrElse(CashFlowType.LEASE_DEPOSIT, 0L) + leaseWeek.depositRefund
+        //rent principal plus any early termination fee paid during the week
+        val leasePrincipal = transactionalCashFlowItems.getOrElse(CashFlowType.LEASE_PAYMENT, 0L) - leaseWeek.principal
+        val leaseInterest = -leaseWeek.interest
+        val investingCashFlow = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions + leaseDeposit
         val financingCashFlow =
-          loanFinancing + bondProceeds + loanPrincipalCashFlow + loanInterestCashFlow + equityFinancing
+          loanFinancing + bondProceeds + loanPrincipalCashFlow + loanInterestCashFlow + equityFinancing + leasePrincipal + leaseInterest
         val accountingCashFlow = operatingCashFlowWithTransactions + investingCashFlow + financingCashFlow
 
         val airlineWeeklyCashFlow = AirlineCashFlow(
@@ -380,7 +400,10 @@ object AirlineSimulation {
           bondFinancing = bondProceeds,
           equityFinancing = equityFinancing,
           loanFinancing = loanFinancing,
-          incomeTax = -incomeTax
+          incomeTax = -incomeTax,
+          leasePrincipal = leasePrincipal,
+          leaseInterest = leaseInterest,
+          leaseDeposit = leaseDeposit
         )
         allCashFlows += airlineWeeklyCashFlow
         allCashFlows ++= computeAccumulateCashFlow(airlineWeeklyCashFlow)
@@ -473,6 +496,8 @@ object AirlineSimulation {
       case(airline, cashFlow) => AirlineSource.adjustAirlineBalance(airline.id, cashFlow)
     }
     TaxSource.saveTaxAccounts(updatedTaxAccounts.values.toList)
+    LeaseSource.saveState(updatedLeases.toList)
+    returnedAirplanes.foreach(AirplaneSource.deleteAirplane(_, None)) //back to the lessor; the lease goes with it
     //taken after balances and tax positions are booked; "cycle + 1" is when the week's debt service was applied
     BalanceSheetSource.save(allAirlines.map(airline => BalanceSheetSource.build(airline.id, currentCycle + 1).copy(cycle = currentCycle)), currentCycle)
     IncomeSource.saveIncomes(allIncomes.toList)

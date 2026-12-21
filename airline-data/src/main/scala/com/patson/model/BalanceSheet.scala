@@ -23,20 +23,25 @@ case class BalanceSheet(
   hedgeLiability: Long = 0L,
   shareCapital: Long = 0L,
   treasuryStock: Long = 0L,
-  dividends: Long = 0L
+  dividends: Long = 0L,
+  rightOfUseAssets: Long = 0L,
+  leaseDeposits: Long = 0L,
+  currentLeaseLiabilities: Long = 0L,
+  longTermLeaseLiabilities: Long = 0L
 ) {
   def currentAssets: Long = cash
-  def nonCurrentAssets: Long = aircraft + bases + lounges + airportAssets + deferredTaxAsset + hedgeAsset
+  def nonCurrentAssets: Long = aircraft + bases + lounges + airportAssets + deferredTaxAsset + hedgeAsset + rightOfUseAssets + leaseDeposits
   def totalAssets: Long = currentAssets + nonCurrentAssets
-  def currentLiabilities: Long = currentLoans + currentBonds
-  def nonCurrentLiabilities: Long = longTermLoans + longTermBonds + hedgeLiability
+  def currentLiabilities: Long = currentLoans + currentBonds + currentLeaseLiabilities
+  def nonCurrentLiabilities: Long = longTermLoans + longTermBonds + hedgeLiability + longTermLeaseLiabilities
   def totalLiabilities: Long = currentLiabilities + nonCurrentLiabilities
   def totalEquity: Long = totalAssets - totalLiabilities
   /** unrealized swap gains and losses, which have not passed through the income statement */
   def hedgeReserve: Long = hedgeAsset - hedgeLiability
   /** what is left of equity: founder capital plus accumulated earnings */
   def retainedEarnings: Long = totalEquity - shareCapital - treasuryStock - dividends - hedgeReserve
-  def totalDebt: Long = currentLoans + longTermLoans + currentBonds + longTermBonds
+  def leaseLiabilities: Long = currentLeaseLiabilities + longTermLeaseLiabilities
+  def totalDebt: Long = currentLoans + longTermLoans + currentBonds + longTermBonds + leaseLiabilities
   def netDebt: Long = totalDebt - cash
 }
 

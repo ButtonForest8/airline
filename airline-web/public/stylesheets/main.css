@@ -1166,3 +1166,31 @@ iframe.clip {
     box-shadow: inset 0 0 2px white, 0 0 4px rgba(0, 0, 0, 0.6);
 }
 
+
+/* leased aircraft stand out from owned ones */
+.airplaneIcon.leased {
+    background: rgba(155, 89, 208, 0.35);
+    box-shadow: inset 0 0 0 1px #b57edc;
+    border-radius: 3px;
+}
+.airplaneIcon .leaseMarker {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    padding: 0 2px;
+    background: #8e44ad;
+    color: #fff;
+    font-size: 8px;
+    font-weight: bold;
+}
+.leaseTag {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: #8e44ad;
+    color: #fff;
+    font-size: 9px;
+    font-weight: bold;
+    vertical-align: middle;
+}

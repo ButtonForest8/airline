@@ -70,6 +70,7 @@
 	<script src='@routes.Assets.versioned("javascripts/airport.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/airport-asset.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/airplane.js")'></script>
+    <script src='@routes.Assets.versioned("javascripts/lease.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/model-configuration.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/airline.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/link-history.js")'></script>
@@ -1025,6 +1026,7 @@
 										<div class="value delivery"></div>
 									</div>
 									<div class="button add" onclick="promptBuyNewAirplane($('#airplaneModelDetails .selectedModel').val(), true, $('#planLinkFromAirportId').val())">Purchase</div>
+									<div class="button leaseButton" style="display: none;" onclick="if (!$(this).hasClass('disabled')) promptLeaseAirplane($('#airplaneModelDetails .selectedModel').val(), true, $('#planLinkFromAirportId').val())">Lease</div>
 									<div class="button" onclick="showAirplaneBaseFromPlanLink($('#airplaneModelDetails .selectedModel').val())">Base</div>
 									<div class="button" onclick="showAirplaneModelConfigurationsFromPlanLink($('#airplaneModelDetails .selectedModel').val())">Config</div>
 									<input type="hidden" class="selectedModel"/>
@@ -1589,7 +1591,8 @@
 							<div class="table" style="width: 30%; margin-bottom: 10px;">
 								<div class="table-header">
 									<div class="cell detailsSelection clickable selected" data-type="market" onclick="selectAirplaneTab($(this))" style="border-radius: 5px 0 0 5px">Market</div>
-									<div class="cell detailsSelection clickable" data-type="hangar" onclick="selectAirplaneTab($(this));" style="border-radius: 0 5px 5px 0">Hangar</div>
+									<div class="cell detailsSelection clickable" data-type="hangar" onclick="selectAirplaneTab($(this));">Hangar</div>
+									<div class="cell detailsSelection clickable" data-type="leases" onclick="selectAirplaneTab($(this));" style="border-radius: 0 5px 5px 0">Leases</div>
 								</div>
 							</div>
 
@@ -1679,7 +1682,36 @@
 <!--										<option value="byModel" selected="selected">By Model</option>-->
 <!--										<option value="byBase">By Base</option>-->
 <!--									</select>-->
+									&nbsp;&nbsp;Show
+									<select class="select-css ownershipFilter" onchange="populateHangerModels()">
+										<option value="all" selected="selected">All airplanes</option>
+										<option value="owned">Owned only</option>
+										<option value="leased">Leased only</option>
+									</select>
+									<span class="remarks"><span class="leaseTag">L</span> marks a leased airplane</span>
 									<div class="sectionContainer" style="display: flex; flex-wrap: wrap;">
+									</div>
+								</div>
+								<div class="leases details" style="width: 100%; height: calc(100% - 30px); overflow:auto; display: none;">
+									<div class="section leaseSummary" style="width: 98%;">
+										<h4>Leased Fleet</h4>
+										<div>Airplanes: <strong class="leaseCount"></strong>&nbsp;&nbsp; Rent: <strong class="leaseRentTotal"></strong> / week&nbsp;&nbsp; Lease liabilities: <strong class="leaseLiabilityTotal"></strong></div>
+										<div style="margin-top: 8px;">
+											<div class="button" onclick="setAllLeaseAutoRenew(true)">Auto renew all</div>
+											<div class="button" onclick="setAllLeaseAutoRenew(false)">Auto renew none</div>
+										</div>
+										<div class="remarks" style="margin-top: 8px;">An auto renewing lease starts a new term of the same length at the current market rent, provided the airplane is still in good condition and you have a positive cash balance. Otherwise the airplane goes back to the lessor, leaves its routes and the deposit is refunded.</div>
+									</div>
+									<div class="table data leaseTable" style="width: 98%;">
+										<div class="table-header">
+											<div class="cell" style="width: 28%">Airplane</div>
+											<div class="cell" style="width: 8%">Base</div>
+											<div class="cell" style="width: 14%" align="right">Rent / week</div>
+											<div class="cell" style="width: 15%" align="right">Remaining</div>
+											<div class="cell" style="width: 14%" align="right">Liability</div>
+											<div class="cell" style="width: 13%" align="right">Exit fee</div>
+											<div class="cell" style="width: 8%" align="center">Auto</div>
+										</div>
 									</div>
 								</div>
 							</div>
@@ -1755,6 +1787,7 @@
 									<input type="hidden" class="selectedModel"/>
 								</div>
 								<div class="button add" onclick="promptBuyNewAirplane($('#airplaneCanvas .selectedModel').val(), false)">Purchase</div>
+								<div class="button leaseButton" style="display: none;" onclick="if (!$(this).hasClass('disabled')) promptLeaseAirplane($('#airplaneCanvas .selectedModel').val(), false)">Lease</div>
 								<div class="button" onclick="showAirplaneBase($('#airplaneCanvas .selectedModel').val())">Base</div>
 								<div class="button" onclick="showAirplaneModelConfigurations($('#airplaneCanvas .selectedModel').val())">Config</div>
 								<div class="button" onclick="showAllAirplaneInventory($('#airplaneCanvas .selectedModel').val())">Inventory</div>
@@ -1999,6 +2032,7 @@
 								<div style="height: 100%; float: left; padding-right: 10px; box-sizing: border-box;" class="verticalGroup">
 									<div class="table data section" style="width: 100%;">
 										<h4>Income Statement</h4>
+										<label style="font-size: 0.85em;" title="Treat lease rent as an operating expense, as airlines reported before 2019"><input type="checkbox" id="preIfrs16Toggle" onchange="updateIncomeSheet(displayedIncome)"> Show before IFRS 16</label>
 										<div class="table-row">
 											<div class="cell">Operating Revenue:</div>
 											<div id="totalRevenue" class="cell" style="text-align: right;"></div>
@@ -2007,9 +2041,17 @@
 											<div class="cell">Operating Expenses:</div>
 											<div id="totalExpense" class="cell" style="text-align: right;"></div>
 										</div>
+										<div class="table-row preIfrs16Only" style="display: none;">
+											<div class="cell">&nbsp;&nbsp;of which Aircraft Lease Rent:</div>
+											<div id="leaseRentExpense" class="cell" style="text-align: right;"></div>
+										</div>
 										<div class="table-row">
 											<div class="cell">EBITDA:</div>
 											<div id="ebitda" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row ifrs16Only">
+											<div class="cell">&nbsp;&nbsp;Right-of-use Depreciation:</div>
+											<div id="leaseDepreciationLine" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
 											<div class="cell">Operating Profit (EBIT):</div>
@@ -2022,6 +2064,10 @@
 										<div class="table-row">
 											<div class="cell">Interest Expense:</div>
 											<div id="interestExpense" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row ifrs16Only">
+											<div class="cell">&nbsp;&nbsp;of which Lease Interest:</div>
+											<div id="leaseInterestLine" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
 											<div class="cell">Profit Before Tax (EBT):</div>
@@ -2044,7 +2090,7 @@
 											<div id="lossCarryforward" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">
-											Tax is charged weekly on year-to-date profit; a negative amount is a refund of tax paid earlier in the same 52-week tax year. Losses left at year end carry forward and can offset up to 80% of a later year's profit.
+											Tax is charged weekly on year-to-date profit; a negative amount is a refund of tax paid earlier in the same 52-week tax year. Losses left at year end carry forward and can offset up to 80% of a later year's profit. Under IFRS 16 leased airplanes add right-of-use depreciation above EBIT and interest below it, in place of rent; the flight and other breakdowns are always shown that way.
 										</div>
 									</div>
 									<div class="table data section" style="width: 100%;">
@@ -2171,6 +2217,10 @@
 											<div id="othersFuelProfit" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
+											<div class="cell">Lease Interest:</div>
+											<div id="othersLeaseInterest" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row">
 											<div class="cell">Depreciation:</div>
 											<div id="othersDepreciation" class="cell" style="text-align: right;"></div>
 										</div>
@@ -2203,6 +2253,8 @@
 <div class="table-row"><div class="cell">Cash</div><div class="cash cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell"><strong>Total current assets</strong></div><div class="currentAssets cell" style="text-align: right; font-weight: bold;"></div></div>
 <div class="table-row"><div class="cell">Aircraft (net of depreciation)</div><div class="aircraft cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Right-of-use assets (leased aircraft)</div><div class="rightOfUseAssets cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Lease security deposits</div><div class="leaseDeposits cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Bases</div><div class="bases cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Lounges</div><div class="lounges cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Airport assets</div><div class="airportAssets cell" style="text-align: right;"></div></div>
@@ -2225,9 +2277,11 @@
 <h4>Liabilities</h4>
 <div class="table-row"><div class="cell">Bank loans due within 1 year</div><div class="currentLoans cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Bonds due within 1 year</div><div class="currentBonds cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Lease liabilities due within 1 year</div><div class="currentLeaseLiabilities cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell"><strong>Total current liabilities</strong></div><div class="currentLiabilities cell" style="text-align: right; font-weight: bold;"></div></div>
 <div class="table-row"><div class="cell">Long-term bank loans</div><div class="longTermLoans cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Long-term bonds (amortized cost)</div><div class="longTermBonds cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Long-term lease liabilities</div><div class="longTermLeaseLiabilities cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Fuel swaps out of the money</div><div class="hedgeLiability cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell"><strong>Total non-current liabilities</strong></div><div class="nonCurrentLiabilities cell" style="text-align: right; font-weight: bold;"></div></div>
 <div class="table-row"><div class="cell"><strong>Total liabilities</strong></div><div class="totalLiabilities cell" style="text-align: right; font-weight: bold;"></div></div>
@@ -2244,7 +2298,7 @@
 </div>
 </div>
 <div style="clear: both;"></div>
-<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">Fuel swaps are marked to the current curve, undiscounted. The deferred tax asset values losses carried forward at your headquarters tax rate.</div>
+<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">Fuel swaps are marked to the current curve, undiscounted. The deferred tax asset values losses carried forward at your headquarters tax rate. Total and net debt include lease liabilities, as under IFRS 16.</div>
 </div>
 
 <div style="width : 100%; display: none;" id="cashFlowSheet" class="sheet">
@@ -2310,6 +2364,10 @@
 												<div class="bridgeInvestingCashFlow cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
+												<div class="cell">Less: Lease Payments (incl. interest):</div>
+												<div class="bridgeLeasePayments cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
 												<div class="cell"><strong>Est. Unlevered FCF (FCFF):</strong></div>
 												<div class="unleveredFreeCashFlow cell" style="text-align: right; font-weight: bold;"></div>
 											</div>
@@ -2322,7 +2380,7 @@
 												<div class="bridgeTaxShield cell" style="text-align: right;"></div>
 											</div>
 											<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">
-												FCFF deducts estimated taxes on EBIT (matching the DCF valuation model); the interest tax shield is captured in WACC so it is not double-counted. Actual income tax paid is booked to operating cash flow; working-capital accruals are not modeled.
+												Both free cash flow figures are after all lease payments, the way airlines usually report it, so lease liabilities are not deducted again as debt in the valuation. FCFF deducts estimated taxes on EBIT (matching the DCF valuation model); the interest tax shield is captured in WACC so it is not double-counted. Actual income tax paid is booked to operating cash flow; working-capital accruals are not modeled.
 											</div>
 										</div>
 									</div>
@@ -2340,6 +2398,18 @@
 											<div class="table-row">
 												<div class="cell">Debt Principal Repayment:</div>
 												<div class="loanPrincipal cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Lease Principal &amp; Exit Fees:</div>
+												<div class="leasePrincipal cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Lease Interest:</div>
+												<div class="leaseInterest cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Lease Deposits:</div>
+												<div class="leaseDeposit cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
 												<div class="cell">Base Construction:</div>
@@ -2515,6 +2585,10 @@
                                             <div class="table-row">
                                                 <div class="label">Loans Repayment</div>
                                                 <div class="value loans"></div>
+                                            </div>
+                                            <div class="table-row">
+                                                <div class="label">Lease Deposits less Exit Fees</div>
+                                                <div class="value leases"></div>
                                             </div>
                                             <div class="table-row">
                                                 <div class="label">Jet Fuel Swap Termination</div>
@@ -5109,6 +5183,66 @@
 		</div>
 	</div>
 
+	<div id="leaseAirplaneModal" class="modal">
+		<div class="modal-content" style="width : 440px;">
+			<span class="close" onclick="closeModal($('#leaseAirplaneModal'))">&times;</span>
+			<h4 style="margin-bottom: 10px;">Lease <span class="modelName"></span></h4>
+			<div class="table" style="width: 100%;">
+				<div class="table-row">
+					<div class="cell"><h5>Lease term:</h5></div>
+					<div class="cell"><select class="term select-css" onchange="updateLeaseSummary()"></select></div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Quantity:</h5></div>
+					<div class="cell"><input type="text" class="quantity" size="3" maxlength="3" oninput="updateLeaseSummary()"></div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Delivery Time:</h5></div>
+					<div class="cell delivery"></div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Home airport:</h5></div>
+					<div class="cell"><select class="homeOptions select-css"></select></div>
+				</div>
+				<div class="table-row seatConfiguration">
+					<div class="cell"><h5>Seat configuration:</h5></div>
+					<div class="cell">
+						<img src='@routes.Assets.versioned("images/icons/arrow-180.png")' class='button' style="vertical-align: middle;" onclick="switchAirplaneConfigurationOption($('#leaseAirplaneModal'), -1)"/>
+						<div class="configuration-options" style="display : inline-block; width: 80%"></div>
+						<img src='@routes.Assets.versioned("images/icons/arrow.png")' class='button' style="vertical-align: middle;" onclick="switchAirplaneConfigurationOption($('#leaseAirplaneModal'), 1)"/>
+					</div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Auto renew:</h5></div>
+					<div class="cell"><input type="checkbox" class="autoRenew"></div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Rent per week:</h5></div>
+					<div class="cell"><strong class="weeklyRent"></strong><div class="remarks annualRate"></div></div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Deposit due now:</h5></div>
+					<div class="cell deposit"></div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Total rent over term:</h5></div>
+					<div class="cell totalRent"></div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Balance sheet liability:</h5></div>
+					<div class="cell liability"></div>
+				</div>
+				<div class="table-row">
+					<div class="cell"><h5>Buying instead:</h5></div>
+					<div class="cell buyPrice"></div>
+				</div>
+			</div>
+			<div class="remarks" style="margin: 8px 0;">The lease cannot be cancelled for free: returning early costs 35% of the rent still to be paid (at least 4 weeks). You cannot sell or replace a leased airplane.</div>
+			<div class="button add confirm" onclick="if (!$(this).hasClass('disabled')) confirmLease()">Sign Lease</div>
+			<div class="button" onclick="closeModal($('#leaseAirplaneModal'))">Cancel</div>
+		</div>
+	</div>
+
 	<!-- popup of owned airplane details and control -->
 	<div id="ownedAirplaneDetailModal" class="modal">
 		<div class="modal-content"  style="width : 600px;">
@@ -5140,11 +5274,39 @@
 						<div class="cell"><h5>Deliver in:</h5></div>
 						<div class="cell" id="airplaneDetailsDelivery" style="font-weight: bold;"></div>
 					</div>
-					<div class="table-row">
+					<div class="table-row leasedOnly">
+						<div class="cell"><h5>Ownership:</h5></div>
+						<div class="cell"><span class="leaseTag">LEASED</span></div>
+					</div>
+					<div class="table-row leasedOnly">
+						<div class="cell"><h5>Rent:</h5></div>
+						<div class="cell leaseRent"></div>
+					</div>
+					<div class="table-row leasedOnly">
+						<div class="cell"><h5>Term remaining:</h5></div>
+						<div class="cell leaseRemaining"></div>
+					</div>
+					<div class="table-row leasedOnly">
+						<div class="cell"><h5>Lease liability:</h5></div>
+						<div class="cell leaseLiability"></div>
+					</div>
+					<div class="table-row leasedOnly">
+						<div class="cell"><h5>Deposit held:</h5></div>
+						<div class="cell leaseDeposit"></div>
+					</div>
+					<div class="table-row leasedOnly">
+						<div class="cell"><h5>Early termination fee:</h5></div>
+						<div class="cell leaseTerminationFee"></div>
+					</div>
+					<div class="table-row leasedOnly">
+						<div class="cell"><h5>Auto renew:</h5></div>
+						<div class="cell"><input type="checkbox" class="leaseAutoRenew"></div>
+					</div>
+					<div class="table-row ownedOnly">
 						<div class="cell"><h5>Selling value:</h5></div>
 						<div class="cell" id="airplaneDetailsSellValue"></div>
 					</div>
-					<div class="table-row">
+					<div class="table-row ownedOnly">
 						<div class="cell"><h5>Replace cost:</h5></div>
 						<div class="cell" id="airplaneDetailsReplaceCost"></div>
 					</div>
@@ -5193,8 +5355,9 @@
 <!--					</div>-->
 				</div>
 				<input type="hidden" id="actionAirplaneId">
-				<div class="button" id ="sellAirplaneButton" onclick="promptConfirm('Sell this airplane?', sellAirplane, $('#actionAirplaneId').val())">Sell</div>
-				<div class="button" id ="replaceAirplaneButton" onclick="promptConfirm('Replace this airplane?', replaceAirplane, $('#actionAirplaneId').val())">Replace</div>
+				<div class="button leasedOnly" id="terminateLeaseButton">Terminate Lease</div>
+				<div class="button ownedOnly" id ="sellAirplaneButton" onclick="promptConfirm('Sell this airplane?', sellAirplane, $('#actionAirplaneId').val())">Sell</div>
+				<div class="button ownedOnly" id ="replaceAirplaneButton" onclick="promptConfirm('Replace this airplane?', replaceAirplane, $('#actionAirplaneId').val())">Replace</div>
 			</div>
 		</div>
 	</div>

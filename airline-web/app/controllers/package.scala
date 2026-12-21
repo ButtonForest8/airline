@@ -3,6 +3,7 @@ import org.apache.pekko.stream.ActorMaterializer
 import com.patson.{AllianceMissionSimulation, Util}
 import com.patson.data._
 import com.patson.data.airplane._
+import com.patson.model.airplane.{AircraftLease, LeasePricing}
 import com.patson.model.{AirlineBaseSpecialization, AirlineCashFlow, AirlineIncome, Computation, _}
 import com.patson.model.airplane._
 import com.patson.model.alliance.{AllianceMission, AllianceMissionReward, AllianceMissionStatus}
@@ -70,6 +71,7 @@ package object controllers {
       "airplaneType" -> JsString(airplaneModel.airplaneTypeLabel),
       "turnaroundTime" -> JsNumber(airplaneModel.turnaroundTime),
       "runwayRequirement" -> JsNumber(airplaneModel.runwayRequirement),
+      "leasable" -> JsBoolean(LeasePricing.isLeasable(airplaneModel)),
       "badConditionThreshold" -> JsNumber(Airplane.BAD_CONDITION), //same for all models for now
       "criticalConditionThreshold" -> JsNumber(Airplane.CRITICAL_CONDITION), //same for all models for now
       "constructionTime" -> JsNumber(airplaneModel.constructionTime),
@@ -83,7 +85,7 @@ package object controllers {
 
   object SimpleAirplaneWrite extends Writes[Airplane] {
     def writes(airplane: Airplane): JsValue = {
-      JsObject(List(
+      val json = JsObject(List(
         "id" -> JsNumber(airplane.id),
         "ownerId" -> JsNumber(airplane.owner.id),
         "ownerName" -> JsString(airplane.owner.name),
@@ -110,10 +112,25 @@ package object controllers {
         "maxFlightMinutes" -> JsNumber(Airplane.MAX_FLIGHT_MINUTES),
         "homeAirportId" -> JsNumber(airplane.home.id),
         "badConditionThreshold" -> JsNumber(Airplane.BAD_CONDITION),
-        "criticalConditionThreshold" -> JsNumber(Airplane.CRITICAL_CONDITION)
+        "criticalConditionThreshold" -> JsNumber(Airplane.CRITICAL_CONDITION),
+        "isLeased" -> JsBoolean(airplane.isLeased)
       ))
+      airplane.lease.fold(json)(lease => json + ("lease" -> leaseJson(lease)))
     }
   }
+
+  def leaseJson(lease: AircraftLease): JsObject = Json.obj(
+    "termWeeks" -> lease.termWeeks,
+    "commencementCycle" -> lease.commencementCycle,
+    "lastPaymentCycle" -> lease.lastPaymentCycle,
+    "weeklyRent" -> lease.weeklyRent,
+    "remainingPayments" -> lease.remainingPayments,
+    "liability" -> lease.liability,
+    "rouAsset" -> lease.rouAsset,
+    "deposit" -> lease.deposit,
+    "terminationFee" -> lease.terminationFee,
+    "autoRenew" -> lease.autoRenew
+  )
 
   implicit object AirplaneWrites extends Writes[Airplane] {
     def writes(airplane: Airplane): JsValue = {
@@ -460,6 +477,9 @@ package object controllers {
         "incomeTax" -> JsNumber(airlineIncome.incomeTax),
         "netIncome" -> JsNumber(airlineIncome.netIncome),
         "lossCarryforward" -> JsNumber(airlineIncome.lossCarryforward),
+        "leaseInterest" -> JsNumber(airlineIncome.others.leaseInterest),
+        "leaseDepreciation" -> JsNumber(airlineIncome.others.leaseDepreciation),
+        "leaseRent" -> JsNumber(airlineIncome.others.leaseRent),
         "linksProfit" -> JsNumber(airlineIncome.links.profit),
         "linksRevenue" -> JsNumber(airlineIncome.links.revenue),
         "linksExpense" -> JsNumber(airlineIncome.links.expense),
@@ -510,7 +530,9 @@ package object controllers {
         "totalLiabilities" -> sheet.totalLiabilities, "shareCapital" -> sheet.shareCapital, "treasuryStock" -> sheet.treasuryStock,
         "dividends" -> sheet.dividends, "hedgeReserve" -> sheet.hedgeReserve, "retainedEarnings" -> sheet.retainedEarnings,
         "totalEquity" -> sheet.totalEquity, "totalLiabilitiesAndEquity" -> (sheet.totalLiabilities + sheet.totalEquity),
-        "totalDebt" -> sheet.totalDebt, "netDebt" -> sheet.netDebt)
+        "totalDebt" -> sheet.totalDebt, "netDebt" -> sheet.netDebt,
+        "rightOfUseAssets" -> sheet.rightOfUseAssets, "leaseDeposits" -> sheet.leaseDeposits,
+        "currentLeaseLiabilities" -> sheet.currentLeaseLiabilities, "longTermLeaseLiabilities" -> sheet.longTermLeaseLiabilities)
       JsObject(("cycle" -> JsNumber(sheet.cycle)) :: amounts.map { case (name, amount) => name -> JsNumber(amount) })
     }
   }
@@ -538,6 +560,10 @@ package object controllers {
         "equityFinancing" -> JsNumber(airlineCashFlow.equityFinancing),
         "loanFinancing" -> JsNumber(airlineCashFlow.loanFinancing),
         "incomeTax" -> JsNumber(airlineCashFlow.incomeTax),
+        "leasePrincipal" -> JsNumber(airlineCashFlow.leasePrincipal),
+        "leaseInterest" -> JsNumber(airlineCashFlow.leaseInterest),
+        "leaseDeposit" -> JsNumber(airlineCashFlow.leaseDeposit),
+        "leaseCashFlow" -> JsNumber(airlineCashFlow.leaseCashFlow),
         "period" -> JsString(airlineCashFlow.period.toString()),
         "cycle" -> JsNumber(airlineCashFlow.cycle)))
     }

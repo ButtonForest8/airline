@@ -15,6 +15,7 @@ import com.patson.MainSimulation
 
 
 object IncomeSource {
+  Meta.leaseSchema
   val FULL_LOAD = Map(DetailType.AIRLINE -> true, DetailType.AIRPORT -> true, DetailType.AIRPLANE -> true)
   val SIMPLE_LOAD = Map(DetailType.AIRLINE -> false, DetailType.AIRPORT -> false, DetailType.AIRPLANE -> false)
   val ID_LOAD : Map[DetailType.Type, Boolean] = Map.empty
@@ -31,7 +32,7 @@ object IncomeSource {
     val incomePreparedStatement = connection.prepareStatement("REPLACE INTO " + INCOME_TABLE + "(airline, profit, revenue, expense, period, cycle, income_tax, loss_carryforward) VALUES(?,?,?,?,?,?,?,?)")
     val linksPreparedStatement = connection.prepareStatement("REPLACE INTO " + LINKS_INCOME_TABLE + "(airline, profit, revenue, expense, ticket_revenue, airport_fee, fuel_cost, crew_cost, inflight_cost, delay_compensation, maintenance_cost, lounge_cost, depreciation, period, cycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     val transactionsPreparedStatement = connection.prepareStatement("REPLACE INTO " + TRANSACTIONS_INCOME_TABLE + "(airline, profit, revenue, expense, capital_gain, create_link, fuel_hedge_cost, period, cycle) VALUES(?,?,?,?,?,?,?,?,?)")
-    val othersPreparedStatement = connection.prepareStatement("REPLACE INTO " + OTHERS_INCOME_TABLE + "(airline, profit, revenue, expense, loan_interest, base_upkeep, service_investment, advertisement, lounge_upkeep, lounge_cost, lounge_income, asset_expense, asset_revenue, fuel_profit, depreciation, overtime_compensation, period, cycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    val othersPreparedStatement = connection.prepareStatement("REPLACE INTO " + OTHERS_INCOME_TABLE + "(airline, profit, revenue, expense, loan_interest, base_upkeep, service_investment, advertisement, lounge_upkeep, lounge_cost, lounge_income, asset_expense, asset_revenue, fuel_profit, depreciation, overtime_compensation, period, cycle, lease_interest, lease_depreciation, lease_rent) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     
     try {
       connection.setAutoCommit(false)
@@ -96,6 +97,9 @@ object IncomeSource {
           othersPreparedStatement.setLong(16, income.others.overtimeCompensation)
           othersPreparedStatement.setInt(17, period.id)
           othersPreparedStatement.setInt(18, income.cycle)
+          othersPreparedStatement.setLong(19, income.others.leaseInterest)
+          othersPreparedStatement.setLong(20, income.others.leaseDepreciation)
+          othersPreparedStatement.setLong(21, income.others.leaseRent)
           othersPreparedStatement.addBatch()
           
           
@@ -260,7 +264,10 @@ object IncomeSource {
                          fuelProfit = resultSet.getLong("o.fuel_profit"),
                          depreciation = resultSet.getLong("o.depreciation"),
                          period = Period(resultSet.getInt("o.period")),
-                         cycle = resultSet.getInt("o.cycle"))
+                         cycle = resultSet.getInt("o.cycle"),
+                         leaseInterest = resultSet.getLong("o.lease_interest"),
+                         leaseDepreciation = resultSet.getLong("o.lease_depreciation"),
+                         leaseRent = resultSet.getLong("o.lease_rent"))
           
           incomes += AirlineIncome(airlineId, totalProfit, totalRevenue, totalExpense, linksBalance, transactionsBalance, othersBalance, period, cycle,
             incomeTax = resultSet.getLong("i.income_tax"),

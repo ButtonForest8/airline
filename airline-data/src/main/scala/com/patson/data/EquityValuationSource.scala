@@ -27,7 +27,7 @@ object EquityValuationSource {
       else boundedLong(weeklyFreeCashFlows.foldLeft(BigInt(0))(_ + _) * WEEKS_PER_YEAR / weeklyFreeCashFlows.size)
     val annualOperatingProfit = IncomeSource
       .loadIncomeByAirline(airlineId, currentCycle - 1, Period.WEEKLY)
-      .map(income => boundedLong(BigInt(income.operatingProfit) * WEEKS_PER_YEAR))
+      .map(income => boundedLong(BigInt(income.operatingProfitBeforeIfrs16) * WEEKS_PER_YEAR))
       .getOrElse(0L)
     val riskFreeRate = BankSource.loadLoanInterestRatesFromCycle(0)
       .filter(_.cycle <= currentCycle)
@@ -49,12 +49,13 @@ object EquityValuationSource {
     )
   }
 
+  //lease payments are deducted like any operating cost, which is why lease liabilities are not also counted as debt here
   private def freeCashFlow(flow: AirlineCashFlow, operatingProfit: Long, taxRate: BigDecimal): BigInt = {
     val estimatedTax = (BigDecimal(Math.max(0L, operatingProfit)) * taxRate)
       .setScale(0, BigDecimal.RoundingMode.HALF_UP)
       .toBigInt
     //add back the tax actually paid (which reflects interest and NOLs) before deducting the unlevered estimate
-    BigInt(flow.operatingCashFlow) - BigInt(flow.incomeTax) + BigInt(flow.investingCashFlow) - estimatedTax
+    BigInt(flow.operatingCashFlow) - BigInt(flow.incomeTax) + BigInt(flow.investingCashFlow) + BigInt(flow.leaseCashFlow) - estimatedTax
   }
 
   private def boundedLong(value: BigInt): Long =

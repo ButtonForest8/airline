@@ -166,6 +166,6 @@ class AccountingStatementsSpec extends FunSuite {
 
     assert(airplane.carryingValue == 50_000_000L)
     assert(airplane.depreciationExpense == 500_000L)
-    assert(Computation.calculateAirplaneSellValue(airplane) == 80_000_000)
+    assert(Computation.calculateAirplaneSellValue(airplane) == 40_000_000)
   }
 }

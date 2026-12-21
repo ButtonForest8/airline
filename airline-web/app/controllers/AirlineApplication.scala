@@ -100,6 +100,7 @@ class AirlineApplication @Inject()(cc: ControllerComponents) extends AbstractCon
       "loans" -> JsNumber(info.loans),
       "oilContracts" -> JsNumber(info.oilContracts),
       "existingBalance" -> JsNumber(info.existingBalance),
+      "leases" -> JsNumber(info.leases),
       "overall" -> JsNumber(info.overall)))
     }
   }

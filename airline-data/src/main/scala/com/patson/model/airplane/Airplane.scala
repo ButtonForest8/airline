@@ -3,15 +3,21 @@ package com.patson.model.airplane
 import com.patson.data.{AirplaneSource, LinkSource}
 import com.patson.model.{Airline, Airport, Computation, IdObject, Link, LinkClassValues}
 
-case class Airplane(model : Model, var owner : Airline, constructedCycle : Int, var purchasedCycle : Int, condition : Double, depreciationRate : Int, value : Int, var isSold : Boolean = false, var dealerRatio : Double = Airplane.DEFAULT_DEALER_RATIO, var configuration : AirplaneConfiguration = AirplaneConfiguration.empty, var home : Airport = Airport.fromId(0), isReady : Boolean = true, var purchaseRate : Double = 1, version : Int = 0,var id : Int = 0) extends IdObject {
+case class Airplane(model : Model, var owner : Airline, constructedCycle : Int, var purchasedCycle : Int, condition : Double, depreciationRate : Int, value : Int, var isSold : Boolean = false, var dealerRatio : Double = Airplane.DEFAULT_DEALER_RATIO, var configuration : AirplaneConfiguration = AirplaneConfiguration.empty, var home : Airport = Airport.fromId(0), isReady : Boolean = true, var purchaseRate : Double = 1, version : Int = 0,var id : Int = 0, lease : Option[AircraftLease] = None) extends IdObject {
   //val isReady = (currentCycle : Int) => currentCycle >= constructedCycle && !isSold
   val dealerValue = {
     (value * dealerRatio).toInt
   }
 
-  def carryingValue: Long = Math.max(0L, Math.round(value.toDouble * purchaseRate))
+  def isLeased: Boolean = lease.isDefined
 
-  def depreciationExpense: Long = Math.max(0L, Math.round(depreciationRate.toDouble * purchaseRate))
+  /** value on the owned aircraft line; a leased aircraft is carried as a right-of-use asset instead */
+  def carryingValue: Long = if (isLeased) 0L else Math.max(0L, Math.round(value.toDouble * purchaseRate))
+
+  def depreciationExpense: Long = lease match {
+    case Some(lease) => lease.weeklyDepreciation
+    case None => Math.max(0L, Math.round(depreciationRate.toDouble * purchaseRate))
+  }
   
   def sellToDealer() = {
     dealerRatio = Airplane.DEFAULT_DEALER_RATIO
@@ -30,6 +36,12 @@ case class Airplane(model : Model, var owner : Airline, constructedCycle : Int, 
 
     assignDefaultConfiguration()
   }
+
+  /**
+    * The airplane as bought from the second hand market: it keeps its current value, and purchaseRate records
+    * the dealer's mark up or down, so that carryingValue equals the price paid (dealerValue).
+    */
+  def asUsedPurchase: Airplane = copy(purchaseRate = dealerRatio)
 
   /**
     * Replaces this airplane with a brand new one of the same model, bought at the current (discounted) market price.

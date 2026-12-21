@@ -288,6 +288,7 @@ object Meta {
     createLoan(connection)
     createCorporateBond(connection, resetExisting = true)
     createEquityMarketTables(connection)
+    createAirlineTaxTable(connection, resetExisting = true)
     createCountryMarketShare(connection)
     createCountryAirlineTitle(connection)
     createAirlineLogo(connection)
@@ -809,6 +810,8 @@ object Meta {
       "expense LONG," +
       "period INTEGER," +
       "cycle INTEGER," +
+      "income_tax BIGINT NOT NULL DEFAULT 0," +
+      "loss_carryforward BIGINT NOT NULL DEFAULT 0," +
       "PRIMARY KEY (airline, period, cycle)" +
       ")")
     statement.execute()
@@ -909,6 +912,7 @@ object Meta {
       "bond_financing BIGINT(20) NOT NULL DEFAULT 0, " +
       "equity_financing BIGINT(20) NOT NULL DEFAULT 0, " +
       "loan_financing BIGINT(20) NOT NULL DEFAULT 0, " +
+      "income_tax BIGINT(20) NOT NULL DEFAULT 0, " +
       "period INTEGER," +
       "cycle INTEGER," +
       "PRIMARY KEY (airline, period, cycle)" +
@@ -1032,6 +1036,30 @@ object Meta {
       ")")
     actionStatement.execute()
     actionStatement.close()
+  }
+
+  def createAirlineTaxTable(connection: Connection, resetExisting: Boolean = false): Unit = {
+    if (resetExisting) {
+      val dropStatement = connection.prepareStatement("DROP TABLE IF EXISTS " + AIRLINE_TAX_TABLE)
+      dropStatement.execute()
+      dropStatement.close()
+    }
+    val statement = connection.prepareStatement("CREATE TABLE IF NOT EXISTS " + AIRLINE_TAX_TABLE + "(" +
+      "airline INTEGER PRIMARY KEY, " +
+      "loss_carryforward BIGINT NOT NULL, " +
+      "year_taxable_income BIGINT NOT NULL, " +
+      "year_tax_paid BIGINT NOT NULL, " +
+      "tax_year INTEGER NOT NULL, " +
+      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+      ")")
+    statement.execute()
+    statement.close()
+  }
+
+  def addIncomeTaxColumns(connection: Connection): Unit = {
+    addColumnIfMissing(connection, INCOME_TABLE, "income_tax", "BIGINT NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, INCOME_TABLE, "loss_carryforward", "BIGINT NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, CASH_FLOW_TABLE, "income_tax", "BIGINT NOT NULL DEFAULT 0")
   }
 
   def createCountryMarketShare(connection : Connection) {

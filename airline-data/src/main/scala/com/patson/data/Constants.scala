@@ -68,6 +68,7 @@ object Constants {
   val AIRLINE_TRANSACTION_INDEX_1 = "airline_transaction_index_1"
   val AIRLINE_TRANSACTION_INDEX_2 = "airline_transaction_index_2"
   val AIRLINE_CASH_FLOW_ITEM_TABLE = "airline_cash_flow_item"
+  val AIRLINE_TAX_TABLE = "airline_tax"
   val AIRLINE_BASE_SPECIALIZATION_TABLE = "airline_base_specialization"
   val AIRLINE_BASE_SPECIALIZATION_LAST_UPDATE_TABLE = "airline_base_specialization_last_update"
   val HIGH_SPEED_RAIL_TABLE = "high_speed_rail"

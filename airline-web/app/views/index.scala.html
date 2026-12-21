@@ -2027,23 +2027,23 @@
 											<div id="totalProfit" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell">Est. Income Tax (21%):</div>
-											<div id="estimatedIncomeTax" class="cell" style="text-align: right;"></div>
+											<div class="cell">Income Tax (21%):</div>
+											<div id="incomeTax" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell"><strong>Est. Net Income:</strong></div>
-											<div id="estimatedNetIncome" class="cell" style="text-align: right; font-weight: bold;"></div>
+											<div class="cell"><strong>Net Income:</strong></div>
+											<div id="netIncome" class="cell" style="text-align: right; font-weight: bold;"></div>
 										</div>
 										<div class="table-row">
 											<div class="cell">Effective Tax Rate:</div>
 											<div id="effectiveTaxRate" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell">Interest Tax Shield:</div>
-											<div id="interestTaxShield" class="cell" style="text-align: right;"></div>
+											<div class="cell">Tax Losses Carried Forward:</div>
+											<div id="lossCarryforward" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">
-											Pro-forma corporate taxes use the 21% DCF rate and are <strong>not yet deducted from cash</strong>. Loss carryforwards (NOLs) are not modeled.
+											Tax is charged weekly on year-to-date profit; a negative amount is a refund of tax paid earlier in the same 52-week tax year. Losses left at year end carry forward and can offset up to 80% of a later year's profit.
 										</div>
 									</div>
 									<div class="table data section" style="width: 100%;">
@@ -2207,6 +2207,10 @@
 												<div class="operation cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
+												<div class="cell">&nbsp;&nbsp;of which Income Tax Paid:</div>
+												<div class="incomeTaxPaid cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
 												<div class="cell">Investing Activities:</div>
 												<div class="investingCashFlow cell" style="text-align: right;"></div>
 											</div>
@@ -2246,6 +2250,10 @@
 												<div class="bridgeOperatingCashFlow cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
+												<div class="cell">Income Tax Paid:</div>
+												<div class="bridgeTaxPaid cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
 												<div class="cell">Investing Cash Flow (net CapEx):</div>
 												<div class="bridgeInvestingCashFlow cell" style="text-align: right;"></div>
 											</div>
@@ -2254,7 +2262,7 @@
 												<div class="unleveredFreeCashFlow cell" style="text-align: right; font-weight: bold;"></div>
 											</div>
 											<div class="table-row">
-												<div class="cell">Cash FCF (ex-tax, pre-financing):</div>
+												<div class="cell">Cash FCF (after tax, pre-financing):</div>
 												<div class="freeCashFlow cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
@@ -2262,7 +2270,7 @@
 												<div class="bridgeTaxShield cell" style="text-align: right;"></div>
 											</div>
 											<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">
-												FCFF deducts estimated taxes on EBIT (matching the DCF valuation model); the interest tax shield is captured in WACC so it is not double-counted. Taxes and working-capital accruals are not yet booked to cash.
+												FCFF deducts estimated taxes on EBIT (matching the DCF valuation model); the interest tax shield is captured in WACC so it is not double-counted. Actual income tax paid is booked to operating cash flow; working-capital accruals are not modeled.
 											</div>
 										</div>
 									</div>
@@ -2527,7 +2535,7 @@
 								<div class="table-row"><div class="label"><h5>Current / target debt mix:</h5></div><div class="value" id="equityLeverageAssumptions">-</div></div>
 								<div class="table-row"><div class="label"><h5>Expected distress premium:</h5></div><div class="value" id="equityDistressAssumption">-</div></div>
 							</div>
-							<p>DCF assumes a 21% corporate tax rate for tax shields; estimated taxes are deducted from valuation FCF but are not yet booked in the cash-flow statement. Debt excludes aircraft lease obligations, which are not modeled yet.</p>
+							<p>DCF assumes a 21% corporate tax rate for tax shields; valuation FCF deducts unlevered taxes at that rate, separately from the actual tax your airline pays. Debt excludes aircraft lease obligations, which are not modeled yet.</p>
 							<div id="equityOfferStatus" role="status"></div>
 							<div id="privateEquityActions">
 								<h5>Initial public offering</h5>

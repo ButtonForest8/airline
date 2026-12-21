@@ -195,7 +195,7 @@ object Period extends Enumeration {
 
 
 case class AirlineTransaction(airlineId : Int, transactionType : TransactionType.Value, amount : Long, var cycle : Int = 0)
-case class AirlineIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, links : LinksIncome, transactions : TransactionsIncome, others : OthersIncome, period : Period.Value = Period.WEEKLY, var cycle : Int = 0) {
+case class AirlineIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, expense: Long = 0, links : LinksIncome, transactions : TransactionsIncome, others : OthersIncome, period : Period.Value = Period.WEEKLY, var cycle : Int = 0, incomeTax: Long = 0, lossCarryforward: Long = 0) {
   def operatingRevenue: Long = links.revenue + others.revenue
 
   def interestExpense: Long = Math.max(0L, -others.loanInterest)
@@ -210,6 +210,8 @@ case class AirlineIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, 
 
   def profitBeforeTax: Long = operatingProfit + transactions.capitalGain - interestExpense
 
+  def netIncome: Long = profitBeforeTax - incomeTax
+
   /**
    * Current income is expected to be MONTHLY/YEARLY. Adds parameter (WEEKLY income) to this current income object and return a new Airline income with period same as this object but cycle as the parameter
    */
@@ -222,7 +224,9 @@ case class AirlineIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, 
         transactions = transactions.update(income2.transactions),
         others = others.update(income2.others),
         period = period,
-        cycle = income2.cycle)
+        cycle = income2.cycle,
+        incomeTax = incomeTax + income2.incomeTax,
+        lossCarryforward = income2.lossCarryforward) //a balance, not a flow: keep the latest
   }
 }
 case class LinksIncome(airlineId : Int, profit : Long = 0, revenue : Long = 0, expense : Long = 0, ticketRevenue: Long = 0, airportFee : Long = 0, fuelCost : Long = 0, crewCost : Long = 0, inflightCost : Long = 0, delayCompensation : Long = 0, maintenanceCost: Long = 0, loungeCost : Long = 0, depreciation : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0) {
@@ -282,8 +286,8 @@ case class OthersIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, e
 
 
 case class AirlineCashFlowItem(airlineId : Int, cashFlowType : CashFlowType.Value, amount : Long, var cycle : Int = 0)
-case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Long = 0, loanInterest : Long = 0, loanPrincipal : Long = 0, baseConstruction : Long = 0, buyAirplane : Long = 0, sellAirplane : Long = 0,  createLink : Long = 0, facilityConstruction : Long = 0, oilContract : Long = 0, assetTransactions : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0, bondFinancing: Long = 0, equityFinancing: Long = 0, loanFinancing: Long = 0) {
-  def operatingCashFlow: Long = operation + createLink + oilContract
+case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Long = 0, loanInterest : Long = 0, loanPrincipal : Long = 0, baseConstruction : Long = 0, buyAirplane : Long = 0, sellAirplane : Long = 0,  createLink : Long = 0, facilityConstruction : Long = 0, oilContract : Long = 0, assetTransactions : Long = 0, period : Period.Value = Period.WEEKLY, var cycle : Int = 0, bondFinancing: Long = 0, equityFinancing: Long = 0, loanFinancing: Long = 0, incomeTax: Long = 0) {
+  def operatingCashFlow: Long = operation + createLink + oilContract + incomeTax //incomeTax is negative when paid
 
   def investingCashFlow: Long = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions
 
@@ -313,7 +317,8 @@ case class AirlineCashFlow(airlineId : Int, cashFlow : Long = 0, operation : Lon
         cycle = cashFlow2.cycle,
         bondFinancing = bondFinancing + cashFlow2.bondFinancing,
         equityFinancing = equityFinancing + cashFlow2.equityFinancing,
-        loanFinancing = loanFinancing + cashFlow2.loanFinancing)
+        loanFinancing = loanFinancing + cashFlow2.loanFinancing,
+        incomeTax = incomeTax + cashFlow2.incomeTax)
   }
 }
 
@@ -351,6 +356,7 @@ object Airline {
         }
         BankSource.deleteCorporateBondsByAirline(airlineId)
         EquityMarketSource.deleteByAirline(airlineId)
+        TaxSource.deleteByAirline(airlineId) //a restarted airline does not keep its tax losses
 
         //remove all oil contract
         OilSource.deleteOilContractByCriteria(List(("airline", airlineId)))

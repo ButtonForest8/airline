@@ -426,22 +426,9 @@ function updateIncomeSheet(airlineIncome) {
 		var ebt = Number(airlineIncome.totalProfit || 0)
 		var depreciation = -(Number(airlineIncome.linksDepreciation || 0) + Number(airlineIncome.othersDepreciation || 0))
 		var ebitda = ebit + depreciation
-		var taxRate = 0.21
-		var preInterestTax = Math.round(Math.max(0, ebit + capitalGainLoss) * taxRate)
-		var estimatedTax = Math.round(Math.max(0, ebt) * taxRate)
-		var estimatedNetIncome = ebt - estimatedTax
-		var taxShield = Math.max(0, preInterestTax - estimatedTax)
-		var effectiveTaxRateText = ebt > 0 ? ((estimatedTax / ebt) * 100).toFixed(1) + "%" : "0.0%"
-		var taxShieldText
-		if (interestExpense <= 0) {
-			taxShieldText = "$0 (no debt interest)"
-		} else if (taxShield <= 0) {
-			taxShieldText = "$0 (no taxable profit)"
-		} else if (ebt < 0) {
-			taxShieldText = "$" + commaSeparateNumber(taxShield) + " (partial)"
-		} else {
-			taxShieldText = "$" + commaSeparateNumber(taxShield) + " (full)"
-		}
+		var incomeTax = Number(airlineIncome.incomeTax || 0)
+		var netIncome = Number(airlineIncome.netIncome || 0)
+		var effectiveTaxRateText = ebt > 0 ? ((incomeTax / ebt) * 100).toFixed(1) + "%" : "-"
 
 		$("#officeCycleText").text(cycleText)
 		$("#totalProfit").text('$' + commaSeparateNumber(ebt))
@@ -451,10 +438,10 @@ function updateIncomeSheet(airlineIncome) {
 		$("#operatingProfit").text('$' + commaSeparateNumber(ebit))
 		$("#capitalGainLoss").text('$' + commaSeparateNumber(capitalGainLoss))
 		$("#interestExpense").text('$' + commaSeparateNumber(-interestExpense))
-		$("#estimatedIncomeTax").text('$' + commaSeparateNumber(-estimatedTax))
-		$("#estimatedNetIncome").text('$' + commaSeparateNumber(estimatedNetIncome))
+		$("#incomeTax").text('$' + commaSeparateNumber(-incomeTax))
+		$("#netIncome").text('$' + commaSeparateNumber(netIncome))
 		$("#effectiveTaxRate").text(effectiveTaxRateText)
-		$("#interestTaxShield").text(taxShieldText)
+		$("#lossCarryforward").text('$' + commaSeparateNumber(airlineIncome.lossCarryforward || 0))
         $("#linksProfit").text('$' + commaSeparateNumber(airlineIncome.linksProfit))
         $("#linksRevenue").text('$' + commaSeparateNumber(airlineIncome.linksRevenue))
         $("#linksExpense").text('$' + commaSeparateNumber(airlineIncome.linksExpense))
@@ -520,6 +507,7 @@ function updateCashFlowSheet(airlineCashFlow) {
 		$("#officeCycleText").text(cycleText)
 		$("#cashFlowSheet .totalCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.totalCashFlow))
         $("#cashFlowSheet .operation").text('$' + commaSeparateNumber(airlineCashFlow.operatingCashFlow))
+        $("#cashFlowSheet .incomeTaxPaid").text('$' + commaSeparateNumber(airlineCashFlow.incomeTax))
         $("#cashFlowSheet .investingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.investingCashFlow))
         $("#cashFlowSheet .financingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.financingCashFlow))
         $("#cashFlowSheet .debtFinancingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.debtFinancingCashFlow))
@@ -546,7 +534,7 @@ function updateCashFlowBridge(airlineCashFlow) {
 	})[0]
 	var bridge = $("#cashFlowBridge")
 	if (!matchingIncome) {
-		bridge.find(".ebit, .ebitTaxes, .nopat, .depreciationAddback, .otherOperatingAdjustments, .bridgeOperatingCashFlow, .bridgeInvestingCashFlow, .unleveredFreeCashFlow, .freeCashFlow, .bridgeTaxShield").text("-")
+		bridge.find(".ebit, .ebitTaxes, .nopat, .depreciationAddback, .otherOperatingAdjustments, .bridgeOperatingCashFlow, .bridgeTaxPaid, .bridgeInvestingCashFlow, .unleveredFreeCashFlow, .freeCashFlow, .bridgeTaxShield").text("-")
 		return
 	}
 
@@ -558,15 +546,19 @@ function updateCashFlowBridge(airlineCashFlow) {
 	var ebitTaxes = Math.round(Math.max(0, ebit) * taxRate)
 	var nopat = ebit - ebitTaxes
 	var depreciationAddback = -(Number(matchingIncome.linksDepreciation || 0) + Number(matchingIncome.othersDepreciation || 0))
-	var otherOperatingAdjustments = airlineCashFlow.operatingCashFlow - ebit - depreciationAddback
+	var taxCashFlow = Number(airlineCashFlow.incomeTax || 0)
+	var preTaxOperatingCashFlow = airlineCashFlow.operatingCashFlow - taxCashFlow
+	var otherOperatingAdjustments = preTaxOperatingCashFlow - ebit - depreciationAddback
 	var cashFreeCashFlow = airlineCashFlow.operatingCashFlow + airlineCashFlow.investingCashFlow
-	var unleveredFreeCashFlow = cashFreeCashFlow - ebitTaxes
+	var unleveredFreeCashFlow = preTaxOperatingCashFlow + airlineCashFlow.investingCashFlow - ebitTaxes
 	var preInterestTax = Math.round(Math.max(0, ebit + capitalGainLoss) * taxRate)
 	var leveredTax = Math.round(Math.max(0, ebt) * taxRate)
 	var taxShield = Math.max(0, preInterestTax - leveredTax)
 	var shieldLabel
 	if (interestExpense <= 0) {
 		shieldLabel = "$0 (no interest)"
+	} else if (ebt > 0 && Number(matchingIncome.incomeTax || 0) === 0) {
+		shieldLabel = "$0 (profit sheltered by losses)"
 	} else if (taxShield <= 0) {
 		shieldLabel = "$0 (loss period)"
 	} else if (ebt < 0) {
@@ -580,7 +572,8 @@ function updateCashFlowBridge(airlineCashFlow) {
 	bridge.find(".nopat").text('$' + commaSeparateNumber(nopat))
 	bridge.find(".depreciationAddback").text('$' + commaSeparateNumber(depreciationAddback))
 	bridge.find(".otherOperatingAdjustments").text('$' + commaSeparateNumber(otherOperatingAdjustments))
-	bridge.find(".bridgeOperatingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.operatingCashFlow))
+	bridge.find(".bridgeOperatingCashFlow").text('$' + commaSeparateNumber(preTaxOperatingCashFlow))
+	bridge.find(".bridgeTaxPaid").text('$' + commaSeparateNumber(taxCashFlow))
 	bridge.find(".bridgeInvestingCashFlow").text('$' + commaSeparateNumber(airlineCashFlow.investingCashFlow))
 	bridge.find(".unleveredFreeCashFlow").text('$' + commaSeparateNumber(unleveredFreeCashFlow))
 	bridge.find(".freeCashFlow").text('$' + commaSeparateNumber(cashFreeCashFlow))

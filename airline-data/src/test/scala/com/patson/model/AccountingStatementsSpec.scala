@@ -69,6 +69,49 @@ class AccountingStatementsSpec extends FunSuite {
     assert(effectiveInterest < cashCoupons + 2_000_000L)
   }
 
+  test("income tax is charged on profit and reduces net income and operating cash flow") {
+    val (account, tax) = TaxAccount(1).assess(1_000L, cycle = 1)
+    assert(tax == 210L)
+    assert(account.projectedLossCarryforward == 0L)
+
+    val income = AirlineIncome(1, links = LinksIncome(1, revenue = 1_000L), transactions = TransactionsIncome(1), others = OthersIncome(1), incomeTax = tax)
+    assert(income.netIncome == 790L)
+    assert(AirlineCashFlow(1, operation = 1_000L, incomeTax = -tax).operatingCashFlow == 790L)
+  }
+
+  test("a later loss in the same tax year refunds tax already paid") {
+    val (profitable, _) = TaxAccount(1).assess(1_000L, cycle = 1)
+    val (partlyReversed, partialRefund) = profitable.assess(-400L, cycle = 2)
+    assert(partialRefund == -84L)
+
+    val (lossMaking, fullRefund) = partlyReversed.assess(-1_000L, cycle = 3)
+    assert(fullRefund == -126L)
+    assert(lossMaking.yearTaxPaid == 0L)
+    assert(lossMaking.projectedLossCarryforward == 400L)
+  }
+
+  test("a loss year carries forward and offsets at most 80% of later profit") {
+    val (lossYear, lossTax) = TaxAccount(1).assess(-1_000L, cycle = 51)
+    assert(lossTax == 0L)
+
+    val (nextYear, tax) = lossYear.assess(500L, cycle = 52)
+    assert(nextYear.lossCarryforward == 1_000L)
+    assert(nextYear.lossDeduction == 400L)
+    assert(tax == 21L)
+    assert(nextYear.projectedLossCarryforward == 600L)
+
+    val (laterYear, _) = nextYear.assess(0L, cycle = 104)
+    assert(laterYear.lossCarryforward == 600L)
+    assert(laterYear.yearTaxPaid == 0L)
+  }
+
+  test("monthly and yearly statements sum tax and keep the latest loss balance") {
+    def week(tax: Long, losses: Long) = AirlineIncome(1, links = LinksIncome(1), transactions = TransactionsIncome(1), others = OthersIncome(1), incomeTax = tax, lossCarryforward = losses)
+    val total = week(30L, 500L).update(week(-10L, 200L))
+    assert(total.incomeTax == 20L)
+    assert(total.lossCarryforward == 200L)
+  }
+
   test("discounted aircraft use purchase consideration as carrying and depreciation basis") {
     val model = Model(
       name = "Test aircraft",

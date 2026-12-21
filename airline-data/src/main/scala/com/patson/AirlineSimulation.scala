@@ -59,6 +59,8 @@ object AirlineSimulation {
     val airportChampionsByAirlineId : immutable.Map[Int, List[AirportChampionInfo]] = ChampionUtil.loadAirportChampionInfo().groupBy(_.loyalist.airline.id)
     val titlesByCountryCodeAndAirlineId : immutable.Map[(String, Int), List[CountryAirlineTitle]]= CountrySource.loadCountryAirlineTitlesByCriteria(List.empty).groupBy(entry => (entry.country.countryCode, entry.airline.id)) //key is (CountryCode, AirlineId)
     val cashFlows = Map[Airline, Long]() //cash flow for actual deduction
+    val taxAccountsByAirlineId = TaxSource.loadAllTaxAccounts()
+    val updatedTaxAccounts = Map[Int, TaxAccount]()
 
     val alliances = AllianceSource.loadAllAlliances()
     val allianceByAirlineId :scala.collection.immutable.Map[Int, Alliance] = alliances.flatMap { alliance => (alliance.members.filter(_.role != AllianceRole.APPLICANT).map(member => (member.airline.id, alliance))) }.toMap
@@ -319,14 +321,18 @@ object AirlineSimulation {
         val airlineRevenue = linksIncome.revenue + transactionsIncome.revenue + othersIncome.revenue
         val airlineExpense = linksIncome.expense + transactionsIncome.expense + othersIncome.expense
         val airlineProfit = airlineRevenue - airlineExpense
-        val airlineWeeklyIncome = AirlineIncome(airline.id, airlineProfit, airlineRevenue, airlineExpense, linksIncome, transactionsIncome, othersIncome, cycle = currentCycle)
+        val pretaxIncome = AirlineIncome(airline.id, airlineProfit, airlineRevenue, airlineExpense, linksIncome, transactionsIncome, othersIncome, cycle = currentCycle)
+        val (taxAccount, incomeTax) = taxAccountsByAirlineId.getOrElse(airline.id, TaxAccount(airline.id, taxYear = currentCycle / TaxAccount.WEEKS_PER_TAX_YEAR))
+          .assess(pretaxIncome.profitBeforeTax, currentCycle)
+        updatedTaxAccounts.put(airline.id, taxAccount)
+        val airlineWeeklyIncome = pretaxIncome.copy(incomeTax = incomeTax, lossCarryforward = taxAccount.projectedLossCarryforward)
         allIncomes += airlineWeeklyIncome
         allIncomes ++= computeAccumulateIncome(airlineWeeklyIncome)
 
         //cash flow computation
-        val totalCashFlow = totalCashRevenue - totalCashExpense + bondProceeds
+        val totalCashFlow = totalCashRevenue - totalCashExpense + bondProceeds - incomeTax
 
-        val operationCashFlow = totalCashFlow + loanPayment + bondInterest + bondPrincipal - bondProceeds
+        val operationCashFlow = totalCashFlow + loanPayment + bondInterest + bondPrincipal - bondProceeds + incomeTax //tax is reported on its own line
         cashFlows.put(airline, totalCashFlow) //this is week end flow, used for actual adjustment
 
         //below is for accounting purpose
@@ -350,7 +356,7 @@ object AirlineSimulation {
 
         val loanPrincipalCashFlow = -(loanPayment - interestPayment + bondPrincipal) + earlyLoanPrincipal
         val loanInterestCashFlow = -(interestPayment + bondInterest) + earlyLoanInterest
-        val operatingCashFlowWithTransactions = operationCashFlow + createLink + oilContract
+        val operatingCashFlowWithTransactions = operationCashFlow + createLink + oilContract - incomeTax
         val investingCashFlow = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions
         val financingCashFlow =
           loanFinancing + bondProceeds + loanPrincipalCashFlow + loanInterestCashFlow + equityFinancing
@@ -372,7 +378,8 @@ object AirlineSimulation {
           cycle = currentCycle,
           bondFinancing = bondProceeds,
           equityFinancing = equityFinancing,
-          loanFinancing = loanFinancing
+          loanFinancing = loanFinancing,
+          incomeTax = -incomeTax
         )
         allCashFlows += airlineWeeklyCashFlow
         allCashFlows ++= computeAccumulateCashFlow(airlineWeeklyCashFlow)
@@ -451,6 +458,7 @@ object AirlineSimulation {
             }
             println(s"Resetting $airline due to negative cash and unprofitable flights")
             Airline.resetAirline(airline.id, newBalance = resetBalance)
+            updatedTaxAccounts.remove(airline.id) //do not save back the position the reset just deleted
             NoticeSource.saveTrackingNotice(airline.id, GameOverNotice())
           }
         }
@@ -463,6 +471,7 @@ object AirlineSimulation {
     cashFlows.foreach { //for balance it's safer to use adjust instead of setting it directly
       case(airline, cashFlow) => AirlineSource.adjustAirlineBalance(airline.id, cashFlow)
     }
+    TaxSource.saveTaxAccounts(updatedTaxAccounts.values.toList)
     IncomeSource.saveIncomes(allIncomes.toList)
     
     //purge previous entry of current year/month

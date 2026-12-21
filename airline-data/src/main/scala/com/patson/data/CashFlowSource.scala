@@ -18,7 +18,7 @@ object CashFlowSource {
   def saveCashFlows(cashFlows: List[AirlineCashFlow]) = {
      //open the hsqldb
     val connection = Meta.getConnection()
-    val cashFlowPreparedStatement = connection.prepareStatement("REPLACE INTO " + CASH_FLOW_TABLE + "(airline, cash_flow, operation, loan_interest, loan_principle, base_construction, buy_airplane, sell_airplane, create_link, facility_construction, oil_contract, asset_transactions, bond_financing, equity_financing, loan_financing, period, cycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    val cashFlowPreparedStatement = connection.prepareStatement("REPLACE INTO " + CASH_FLOW_TABLE + "(airline, cash_flow, operation, loan_interest, loan_principle, base_construction, buy_airplane, sell_airplane, create_link, facility_construction, oil_contract, asset_transactions, bond_financing, equity_financing, loan_financing, period, cycle, income_tax) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     
     try {
       connection.setAutoCommit(false)
@@ -41,6 +41,7 @@ object CashFlowSource {
           cashFlowPreparedStatement.setLong(15, cashFlow.loanFinancing)
           cashFlowPreparedStatement.setInt(16, period.id)
           cashFlowPreparedStatement.setInt(17, cashFlow.cycle)
+          cashFlowPreparedStatement.setLong(18, cashFlow.incomeTax)
           cashFlowPreparedStatement.addBatch()
       }
       
@@ -142,7 +143,8 @@ object CashFlowSource {
             cycle,
             bondFinancing,
             equityFinancing,
-            loanFinancing
+            loanFinancing,
+            resultSet.getLong("i.income_tax")
           )
       }
        

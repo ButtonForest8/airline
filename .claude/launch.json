@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "airline-web",
+      "runtimeExecutable": "java",
+      "runtimeArgs": ["-jar", "sbt-launch.jar", "project airlineWeb", "run"],
+      "port": 9000
+    }
+  ]
+}

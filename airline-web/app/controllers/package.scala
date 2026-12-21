@@ -457,6 +457,9 @@ package object controllers {
         "operatingProfit" -> JsNumber(airlineIncome.operatingProfit),
         "capitalGainLoss" -> JsNumber(airlineIncome.transactions.capitalGain),
         "interestExpense" -> JsNumber(airlineIncome.interestExpense),
+        "incomeTax" -> JsNumber(airlineIncome.incomeTax),
+        "netIncome" -> JsNumber(airlineIncome.netIncome),
+        "lossCarryforward" -> JsNumber(airlineIncome.lossCarryforward),
         "linksProfit" -> JsNumber(airlineIncome.links.profit),
         "linksRevenue" -> JsNumber(airlineIncome.links.revenue),
         "linksExpense" -> JsNumber(airlineIncome.links.expense),
@@ -517,6 +520,7 @@ package object controllers {
         "bondFinancing" -> JsNumber(airlineCashFlow.bondFinancing),
         "equityFinancing" -> JsNumber(airlineCashFlow.equityFinancing),
         "loanFinancing" -> JsNumber(airlineCashFlow.loanFinancing),
+        "incomeTax" -> JsNumber(airlineCashFlow.incomeTax),
         "period" -> JsString(airlineCashFlow.period.toString()),
         "cycle" -> JsNumber(airlineCashFlow.cycle)))
     }

@@ -50,7 +50,8 @@ object EquityValuationSource {
     val estimatedTax = (BigDecimal(Math.max(0L, operatingProfit)) * EquityMarket.SIMULATED_CORPORATE_TAX_RATE)
       .setScale(0, BigDecimal.RoundingMode.HALF_UP)
       .toBigInt
-    BigInt(flow.operatingCashFlow) + BigInt(flow.investingCashFlow) - estimatedTax
+    //add back the tax actually paid (which reflects interest and NOLs) before deducting the unlevered estimate
+    BigInt(flow.operatingCashFlow) - BigInt(flow.incomeTax) + BigInt(flow.investingCashFlow) - estimatedTax
   }
 
   private def boundedLong(value: BigInt): Long =

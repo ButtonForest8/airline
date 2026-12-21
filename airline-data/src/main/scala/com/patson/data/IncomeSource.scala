@@ -28,7 +28,7 @@ object IncomeSource {
   def saveIncomes(incomes: List[AirlineIncome]) = {
      //open the hsqldb
     val connection = Meta.getConnection()
-    val incomePreparedStatement = connection.prepareStatement("REPLACE INTO " + INCOME_TABLE + "(airline, profit, revenue, expense, period, cycle) VALUES(?,?,?,?,?,?)")
+    val incomePreparedStatement = connection.prepareStatement("REPLACE INTO " + INCOME_TABLE + "(airline, profit, revenue, expense, period, cycle, income_tax, loss_carryforward) VALUES(?,?,?,?,?,?,?,?)")
     val linksPreparedStatement = connection.prepareStatement("REPLACE INTO " + LINKS_INCOME_TABLE + "(airline, profit, revenue, expense, ticket_revenue, airport_fee, fuel_cost, crew_cost, inflight_cost, delay_compensation, maintenance_cost, lounge_cost, depreciation, period, cycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
     val transactionsPreparedStatement = connection.prepareStatement("REPLACE INTO " + TRANSACTIONS_INCOME_TABLE + "(airline, profit, revenue, expense, capital_gain, create_link, fuel_hedge_cost, period, cycle) VALUES(?,?,?,?,?,?,?,?,?)")
     val othersPreparedStatement = connection.prepareStatement("REPLACE INTO " + OTHERS_INCOME_TABLE + "(airline, profit, revenue, expense, loan_interest, base_upkeep, service_investment, advertisement, lounge_upkeep, lounge_cost, lounge_income, asset_expense, asset_revenue, fuel_profit, depreciation, overtime_compensation, period, cycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -43,6 +43,8 @@ object IncomeSource {
           incomePreparedStatement.setLong(4, income.expense)
           incomePreparedStatement.setInt(5, period.id)
           incomePreparedStatement.setInt(6, income.cycle)
+          incomePreparedStatement.setLong(7, income.incomeTax)
+          incomePreparedStatement.setLong(8, income.lossCarryforward)
           incomePreparedStatement.addBatch()
           
           linksPreparedStatement.setInt(1, income.airlineId)
@@ -260,7 +262,9 @@ object IncomeSource {
                          period = Period(resultSet.getInt("o.period")),
                          cycle = resultSet.getInt("o.cycle"))
           
-          incomes += AirlineIncome(airlineId, totalProfit, totalRevenue, totalExpense, linksBalance, transactionsBalance, othersBalance, period, cycle)
+          incomes += AirlineIncome(airlineId, totalProfit, totalRevenue, totalExpense, linksBalance, transactionsBalance, othersBalance, period, cycle,
+            incomeTax = resultSet.getLong("i.income_tax"),
+            lossCarryforward = resultSet.getLong("i.loss_carryforward"))
       }
        
        incomes.toList

@@ -53,8 +53,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 500_000_000
         override val baseRequirement : Int = 5
 
-        override val maxRoi : Double = 1.0 / 25
-        override val initRoi : Double = 1.0 / 70
+        override val maxRoi : Double = 0.13
+        override val initRoi : Double = 0.09
     }
 
     case class BeachResortAssetType() extends HotelAssetType {
@@ -65,8 +65,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 200_000_000
         override val baseRequirement : Int = 3
 
-        override val maxRoi : Double = 1.0 / 20
-        override val initRoi : Double = 1.0 / 50
+        override val maxRoi : Double = 0.13
+        override val initRoi : Double = 0.09
     }
 
     case class ConventionCenterAssetType() extends AirportAssetType {
@@ -101,8 +101,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 200_000_000
         override val baseRequirement : Int = 3
 
-        override val maxRoi : Double = 1.0 / 25
-        override val initRoi : Double = 1.0 / 50
+        override val maxRoi : Double = 0.11
+        override val initRoi : Double = 0.08
     }
 
     case class SportArenaAssetType() extends AdmissionAssetType {
@@ -113,8 +113,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 200_000_000
         override val baseRequirement : Int = 3
 
-        override val maxRoi : Double = 1.0 / 35
-        override val initRoi : Double = 1.0 / 100
+        override val maxRoi : Double = 0.14
+        override val initRoi : Double = 0.10
     }
 
     case class ShoppingMallAssetType() extends RentalAssetType {
@@ -125,8 +125,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 800_000_000
         override val baseRequirement : Int = 5
 
-        override val maxRoi : Double = 1.0 / 25
-        override val initRoi : Double = 1.0 / 80
+        override val maxRoi : Double = 0.11
+        override val initRoi : Double = 0.08
     }
 
     case class GrandHotelTouristAssetType() extends HotelAssetType {
@@ -136,8 +136,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 300_000_000
         override val baseRequirement : Int = 5
 
-        override val maxRoi : Double = 1.0 / 35
-        override val initRoi : Double = 1.0 / 60
+        override val maxRoi : Double = 0.13
+        override val initRoi : Double = 0.09
     }
     case class GrandHotelBusinessAssetType() extends HotelAssetType {
         override val label = "Grand Business Hotel"
@@ -146,8 +146,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 300_000_000
         override val baseRequirement : Int = 5
 
-        override val maxRoi : Double = 1.0 / 35
-        override val initRoi : Double = 1.0 / 60
+        override val maxRoi : Double = 0.13
+        override val initRoi : Double = 0.09
     }
     case class AmusementParkAssetType() extends AdmissionAssetType {
         override val label = "Amusement Park"
@@ -156,8 +156,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 800_000_000
         override val baseRequirement : Int = 9
 
-        override val maxRoi : Double = 1.0 / 20
-        override val initRoi : Double = 1.0 / 100
+        override val maxRoi : Double = 0.14
+        override val initRoi : Double = 0.10
     }
     case class SubwayAssetType() extends AirportAssetType {
         override val label = "Subway"
@@ -176,8 +176,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 600_000_000
         override val baseRequirement : Int = 10
 
-        override val maxRoi : Double = 1.0 / 50
-        override val initRoi : Double = 1.0 / 200
+        override val maxRoi : Double = 0.14
+        override val initRoi : Double = 0.10
     }
     case class ScienceParkAssetType() extends RentalAssetType {
         override val label = "Science Park"
@@ -207,8 +207,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 500000000
         override val baseRequirement : Int = 5
 
-        override val maxRoi : Double = 1.0 / 30
-        override val initRoi : Double = 1.0 / 40
+        override val maxRoi : Double = 0.09
+        override val initRoi : Double = 0.07
     }
     case class TravelAgencyAssetType() extends AirportAssetType {
         override val label = "Travel Agency"
@@ -217,8 +217,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 100_000_000
         override val baseRequirement : Int = 3
 
-        override val maxRoi : Double = 1.0 / 10
-        override val initRoi : Double = 1.0 / 100
+        override val maxRoi : Double = 0.14
+        override val initRoi : Double = 0.10
     }
     case class GameArcadeAssetType() extends AirportAssetType {
         override val label = "Game Arcade"
@@ -227,8 +227,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 30_000_000
         override val baseRequirement : Int = 3
 
-        override val maxRoi : Double = 1.0 / 15
-        override val initRoi : Double = 1.0 / 50
+        override val maxRoi : Double = 0.14
+        override val initRoi : Double = 0.10
     }
     case class CinemaAssetType() extends AdmissionAssetType {
         override val label = "Cinema"
@@ -237,8 +237,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 50_000_000
         override val baseRequirement : Int = 3
 
-        override val maxRoi : Double = 1.0 / 30
-        override val initRoi : Double = 1.0 / 50
+        override val maxRoi : Double = 0.14
+        override val initRoi : Double = 0.10
     }
     case class InnAssetType() extends HotelAssetType {
         override val label = "Inn"
@@ -247,8 +247,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 10_000_000
         override val baseRequirement : Int = 1
 
-        override val maxRoi : Double = 1.0 / 8
-        override val initRoi : Double = 1.0 / 30
+        override val maxRoi : Double = 0.13
+        override val initRoi : Double = 0.09
     }
     case class GolfCourseAssetType() extends AdmissionAssetType {
         override val label = "Golf Course"
@@ -257,8 +257,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 400_000_000
         override val baseRequirement : Int = 5
 
-        override val maxRoi : Double = 1.0 / 25
-        override val initRoi : Double = 1.0 / 80
+        override val maxRoi : Double = 0.14
+        override val initRoi : Double = 0.10
     }
     case class OfficeBuilding1AssetType() extends RentalAssetType {
         override val label = "Office Building I"
@@ -267,8 +267,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 300_000_000
         override val baseRequirement : Int = 7
 
-        override val maxRoi : Double = 1.0 / 35
-        override val initRoi : Double = 1.0 / 70
+        override val maxRoi : Double = 0.11
+        override val initRoi : Double = 0.08
     }
     case class AverageHotelAssetType() extends HotelAssetType {
         override val label = "Hotel"
@@ -277,8 +277,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 100_000_000
         override val baseRequirement : Int = 5
 
-        override val maxRoi : Double = 1.0 / 25
-        override val initRoi : Double = 1.0 / 60
+        override val maxRoi : Double = 0.13
+        override val initRoi : Double = 0.09
     }
     case class OfficeBuilding2AssetType() extends RentalAssetType {
         override val label = "Office Building II"
@@ -287,8 +287,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 500_000_000
         override val baseRequirement : Int = 9
 
-        override val maxRoi : Double = 1.0 / 45
-        override val initRoi : Double = 1.0 / 90
+        override val maxRoi : Double = 0.11
+        override val initRoi : Double = 0.08
     }
     case class RestaurantAssetType() extends AirportAssetType {
         override val label = "Restaurant"
@@ -297,8 +297,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 10_000_000
         override val baseRequirement : Int = 1
 
-        override val maxRoi : Double = 1.0 / 10
-        override val initRoi : Double = 1.0 / 50
+        override val maxRoi : Double = 0.14
+        override val initRoi : Double = 0.10
     }
     case class OfficeBuilding3AssetType() extends RentalAssetType {
         override val label = "Office Building III"
@@ -307,8 +307,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 1_000_000_000
         override val baseRequirement : Int = 11
 
-        override val maxRoi : Double = 1.0 / 55
-        override val initRoi : Double = 1.0 / 100
+        override val maxRoi : Double = 0.11
+        override val initRoi : Double = 0.08
     }
     case class LuxuriousHotelAssetType() extends HotelAssetType {
         override val label = "Luxurious Hotel"
@@ -317,8 +317,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 500_000_000
         override val baseRequirement : Int = 7
 
-        override val maxRoi : Double = 1.0 / 30
-        override val initRoi : Double = 1.0 / 100
+        override val maxRoi : Double = 0.13
+        override val initRoi : Double = 0.09
     }
     case class OfficeBuilding4AssetType() extends RentalAssetType {
         override val label = "Office Building IV"
@@ -327,8 +327,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 1_500_000_000
         override val baseRequirement : Int = 12
 
-        override val maxRoi : Double = 1.0 / 65
-        override val initRoi : Double = 1.0 / 120
+        override val maxRoi : Double = 0.11
+        override val initRoi : Double = 0.08
     }
     case class CityTransitAssetType() extends AirportAssetType {
         override val label = "City Transit"
@@ -347,8 +347,8 @@ object AirportAssetType extends Enumeration {
         override val baseCost : Long = 200_000_000
         override val baseRequirement : Int = 7
 
-        override val maxRoi : Double = 1.0 / 20
-        override val initRoi : Double = 1.0 / 60
+        override val maxRoi : Double = 0.13
+        override val initRoi : Double = 0.09
 
     }
 

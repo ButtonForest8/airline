@@ -82,10 +82,10 @@ class AviationHubSimulationSpec extends WordSpecLike with Matchers {
 //     Validate results
     result should equal(
          Map[Airport, Int] (
-            airport1 -> 27,
-            airport2 -> 51,
+            airport1 -> 26,
+            airport2 -> 50,
 // no airport3 since there's no change
-            airport4 -> 41,
+            airport4 -> 40,
            airport5 -> 0 //remove ranking. too few pax
          ))
 

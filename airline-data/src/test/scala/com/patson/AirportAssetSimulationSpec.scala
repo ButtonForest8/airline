@@ -26,7 +26,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       val lowProfit = result.revenue - result.expense
       assert(lowProfit / result.revenue < 0.1)
       assert(lowOccupancy > 0)
-      assert(lowRoomRate > 50 && lowRoomRate < 100)
+      assert(lowRoomRate > 250 && lowRoomRate < 450)
 
       transferPax = asset.capacity * 5
       arrivalPax = asset.capacity * 5
@@ -37,7 +37,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       val midProfit = result.revenue - result.expense
       assert(midProfit > 0)
       assert(midOccupancy > 0)
-      assert(midRoomRate < 300)
+      assert(midRoomRate < 600)
 
       transferPax = asset.capacity * 100
       arrivalPax = asset.capacity * 100
@@ -48,7 +48,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       val highProfit = result.revenue - result.expense
       assert(highProfit > 0)
       assert(highOccupancy > 0)
-      assert(highRoomRate < 500)
+      assert(highRoomRate < 700)
 
       assert(lowRoomRate < midRoomRate)
       assert(midRoomRate < highRoomRate)
@@ -61,7 +61,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       var performance = result.properties("performance")
       assert(performance == 100)
       var rate = result.properties("rate")
-      assert(rate > 100 && rate < 300)
+      assert(rate > 450 && rate < 700)
 
       assetType = AirportAssetType.GRAND_HOTEL_TOURIST
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
@@ -69,7 +69,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 300)
+      assert(rate > 500 && rate < 800)
 
       assetType = AirportAssetType.GRAND_HOTEL_BUSINESS
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
@@ -77,7 +77,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 300)
+      assert(rate > 800 && rate < 1200)
 
       assetType = AirportAssetType.BEACH_RESORT
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
@@ -85,7 +85,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 300)
+      assert(rate > 300 && rate < 550)
 
 
       assetType = AirportAssetType.SKI_RESORT
@@ -94,7 +94,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 300)
+      assert(rate > 1100 && rate < 1800)
 
 
       assetType = AirportAssetType.INN
@@ -103,7 +103,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 50 && rate < 120)
+      assert(rate > 120 && rate < 190)
 
       assetType = AirportAssetType.HOTEL
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
@@ -111,7 +111,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 200)
+      assert(rate > 450 && rate < 700)
 
       assetType = AirportAssetType.LUXURIOUS_HOTEL
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
@@ -119,7 +119,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 150 && rate < 300)
+      assert(rate > 1200 && rate < 1800)
     }
     "compute correct room rate on all Hotel types (level 10), max ROI".in {
       var assetType : AirportAssetType.Value = AirportAssetType.AIRPORT_HOTEL
@@ -129,7 +129,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       var performance = result.properties("performance")
       assert(performance == 100)
       var rate = result.properties("rate")
-      assert(rate > 300 && rate < 600)
+      assert(rate > 650 && rate < 1000)
 
       assetType = AirportAssetType.GRAND_HOTEL_TOURIST
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty)
@@ -137,7 +137,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 300)
+      assert(rate > 700 && rate < 1100)
 
       assetType = AirportAssetType.GRAND_HOTEL_BUSINESS
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty)
@@ -145,7 +145,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 200 && rate < 400)
+      assert(rate > 1100 && rate < 1700)
 
       assetType = AirportAssetType.BEACH_RESORT
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty)
@@ -153,7 +153,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 300)
+      assert(rate > 450 && rate < 750)
 
 
       assetType = AirportAssetType.SKI_RESORT
@@ -162,7 +162,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 400 && rate < 700)
+      assert(rate > 1600 && rate < 2500)
 
 
       assetType = AirportAssetType.INN
@@ -179,7 +179,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 150 && rate < 300)
+      assert(rate > 650 && rate < 1000)
 
       assetType = AirportAssetType.LUXURIOUS_HOTEL
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty)
@@ -187,7 +187,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 400 && rate < 700)
+      assert(rate > 1600 && rate < 2600)
     }
 
     "reach max profit when demand is huge".in {
@@ -274,7 +274,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       val worstProfit = result.revenue - result.expense
       assert(worstProfit < 0)
       assert(worstOccupancy > 500 && worstOccupancy < 3000)
-      assert(worstAdmissionRate > 20 && worstAdmissionRate < 60)
+      assert(worstAdmissionRate > 350 && worstAdmissionRate < 550)
 
       var transferPax = asset.capacity
       var arrivalPax = asset.capacity
@@ -286,7 +286,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       val lowProfit = result.revenue - result.expense
       assert(lowProfit < 0)
       assert(lowOccupancy > 0)
-      assert(lowAdmissionRate > 30 && lowAdmissionRate < 70)
+      assert(lowAdmissionRate > 350 && lowAdmissionRate < 550)
 
       transferPax = asset.capacity * 5
       arrivalPax = asset.capacity * 5
@@ -297,7 +297,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       val midProfit = result.revenue - result.expense
       assert(midProfit > 0)
       assert(midOccupancy > 0)
-      assert(midAdmissionRate > 50 && midAdmissionRate < 100)
+      assert(midAdmissionRate > 400 && midAdmissionRate < 700)
 
       transferPax = asset.capacity * 15
       arrivalPax = asset.capacity * 15
@@ -308,7 +308,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       val highProfit = result.revenue - result.expense
       assert(highProfit > 0)
       assert(highOccupancy > 0)
-      assert(highAdmissionRate > 50 && highAdmissionRate < 100)
+      assert(highAdmissionRate > 500 && highAdmissionRate < 800)
 
       assert(worstOccupancy < lowOccupancy)
       assert(lowOccupancy < midOccupancy)
@@ -326,7 +326,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       var performance = result.properties("performance")
       assert(performance == 100)
       var rate = result.properties("rate")
-      assert(rate > 100 && rate < 300)
+      assert(rate > 900 && rate < 1400)
 
       assetType = AirportAssetType.STADIUM
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty, 0 + assetType.constructionDuration)
@@ -334,7 +334,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 250)
+      assert(rate > 1700 && rate < 2600)
 
       assetType = AirportAssetType.MUSEUM
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty, 0 + assetType.constructionDuration)
@@ -359,7 +359,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 50 && rate < 100)
+      assert(rate > 550 && rate < 900)
 
 
       assetType = AirportAssetType.CINEMA
@@ -368,7 +368,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 10 && rate < 25)
+      assert(rate > 70 && rate < 110)
 
       assetType = AirportAssetType.GOLF_COURSE
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty, 0 + assetType.constructionDuration)
@@ -376,7 +376,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 3000 && rate < 5000)
+      assert(rate > 5000 && rate < 9000)
     }
 
     "compute reasonable rate on all asset types (level 10), profit = maxRoi".in {
@@ -388,7 +388,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       var performance = result.properties("performance")
       assert(performance == 100)
       var rate = result.properties("rate")
-      assert(rate > 100 && rate < 1000)
+      assert(rate > 1700 && rate < 2700)
 
       assetType = AirportAssetType.STADIUM
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty, 0 + assetType.constructionDuration)
@@ -396,7 +396,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 300 && rate < 1000)
+      assert(rate > 3300 && rate < 5000)
 
       assetType = AirportAssetType.MUSEUM
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty, 0 + assetType.constructionDuration)
@@ -421,7 +421,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 100 && rate < 400)
+      assert(rate > 1100 && rate < 1700)
 
 
       assetType = AirportAssetType.CINEMA
@@ -430,7 +430,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 30 && rate < 60)
+      assert(rate > 130 && rate < 250)
 
       assetType = AirportAssetType.GOLF_COURSE
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty, 0 + assetType.constructionDuration)
@@ -438,7 +438,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       performance = result.properties("performance")
       assert(performance == 100)
       rate = result.properties("rate")
-      assert(rate > 10000 && rate < 20000)
+      assert(rate > 10000 && rate < 17000)
 
 
     }
@@ -568,7 +568,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       var rate = result.properties("rate100Point")
       var performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 150 && rate < 300) //between $1.5 - $3 per month
+      assert(rate > 1100 && rate < 1700)
 
       assetType = AirportAssetType.OFFICE_BUILDING_2
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
@@ -576,7 +576,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 200 && rate < 300)
+      assert(rate > 1500 && rate < 2400)
 
       assetType = AirportAssetType.OFFICE_BUILDING_3
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
@@ -584,7 +584,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 250 && rate < 350)
+      assert(rate > 2000 && rate < 3100)
 
       assetType = AirportAssetType.OFFICE_BUILDING_4
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
@@ -592,7 +592,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 300 && rate < 450)
+      assert(rate > 2700 && rate < 4200)
 
 
       assetType = AirportAssetType.RESIDENTIAL_COMPLEX
@@ -601,7 +601,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 100 && rate < 200)
+      assert(rate > 450 && rate < 750)
 
 
       assetType = AirportAssetType.SCIENCE_PARK
@@ -618,7 +618,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 3000 && rate < 5000)
+      assert(rate > 18000 && rate < 28000)
     }
 
     "compute correct rental rate on all rental types (level 10), big wealthy city, profit = max roi".in {
@@ -630,7 +630,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       var rate = result.properties("rate100Point")
       var performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 500 && rate < 700)
+      assert(rate > 2000 && rate < 3200)
 
       assetType = AirportAssetType.OFFICE_BUILDING_2
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty)
@@ -638,7 +638,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 600 && rate < 750)
+      assert(rate > 2800 && rate < 4400)
 
       assetType = AirportAssetType.OFFICE_BUILDING_3
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty)
@@ -646,7 +646,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 650 && rate < 850)
+      assert(rate > 3800 && rate < 6000)
 
       assetType = AirportAssetType.OFFICE_BUILDING_4
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(highIncomeAirport, assetType), Some(airline), "", 10, Some(0), List.empty, 0, 0, roi = assetType.maxRoi, false, Map.empty)
@@ -654,7 +654,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 700 && rate < 1000)
+      assert(rate > 5000 && rate < 8000)
 
 
       assetType = AirportAssetType.RESIDENTIAL_COMPLEX
@@ -663,7 +663,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 300 && rate < 500)
+      assert(rate > 850 && rate < 1400)
 
 
       assetType = AirportAssetType.SCIENCE_PARK
@@ -680,7 +680,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       rate = result.properties("rate100Point")
       performance = result.properties("performance")
       assert(performance == 100)
-      assert(rate > 10000 && rate < 20000)
+      assert(rate > 34000 && rate < 52000)
     }
 
     "performance factor level 1 check".in {
@@ -745,7 +745,7 @@ class AirportAssetSimulationSpec extends WordSpecLike with Matchers {
       assert(performance < 100 && performance > 75)
 
       assetType = AirportAssetType.RESIDENTIAL_COMPLEX
-      airport = highIncomeAirport.copy(basePopulation = 55000)
+      airport = highIncomeAirport.copy(basePopulation = 110000)
       asset = AirportAsset.getAirportAsset(AirportAssetBlueprint(airport, assetType), Some(airline), "", 1, Some(0), List.empty, 0, 0, roi = assetType.initRoi, false, Map.empty)
       paxStats = PassengerStats(0, 0, 0, 0, 0)
       result = AirportAssetSimulation.simulateRentalAssetPerformance(asset.asInstanceOf[RentalAsset], paxStats)

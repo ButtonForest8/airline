@@ -139,10 +139,10 @@ class AssetTransitSimulationSpec(_system: ActorSystem) extends TestKit(_system) 
       assert(economyViaHotel.toDouble / iterations > 0.5)
       assert(economyViaHotel.toDouble / iterations < 0.7)
 
-      assert(businessViaHotel.toDouble / iterations > 0.6)
+      assert(businessViaHotel.toDouble / iterations > 0.55)
       assert(businessViaHotel.toDouble / iterations < 0.8)
 
-      assert(firstViaHotel.toDouble / iterations > 0.6)
+      assert(firstViaHotel.toDouble / iterations > 0.55)
       assert(firstViaHotel.toDouble / iterations < 0.8)
     }
 

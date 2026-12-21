@@ -80,28 +80,67 @@ function loadEquityMarket() {
 	})
 }
 
+//a finance action is a form (.table), a warning line and a button. The quote is shown as extra rows of the form
+function startQuote(action) {
+	var $action = $(action)
+	var id = ($action.data('quoteId') || 0) + 1
+	$action.data('quoteId', id)
+	$action.find('.button').addClass('disabled')
+	return id
+}
+
+//false if the input has changed since this quote was requested
+function isLatestQuote(action, id) {
+	return $(action).data('quoteId') === id
+}
+
+function showQuote(action, rows, warning) {
+	var $action = $(action)
+	var $table = $action.find('.table')
+	$table.children('.quoteRow').remove()
+	$.each(rows, function(index, entry) {
+		var $row = $("<div class='table-row quoteRow'></div>")
+		$row.append($("<div class='label'></div>").append($("<h5></h5>").text(entry[0] + ":")))
+		$row.append($("<div class='value'></div>").text(entry[1]))
+		$table.append($row)
+	})
+	$action.find('.warning').text(warning || "")
+}
+
+function dollars(amount) {
+	return '$' + commaSeparateNumber(amount)
+}
+
+function percent(rate, decimals) {
+	return (Number(rate || 0) * 100).toFixed(decimals) + '%'
+}
+
+function errorMessage(jqXHR, fallback) {
+	return jqXHR.responseJSON && (jqXHR.responseJSON.error || jqXHR.responseJSON.rejection) || jqXHR.responseText || fallback
+}
+
 function previewIpoOffer() {
-	$("#issueIpoButton").prop("disabled", true)
+	var quoteId = startQuote("#ipoAction")
 	$.getJSON("airlines/" + activeAirline.id + "/equity/ipo-offer")
 		.done(function(offer) {
+			if (!isLatestQuote("#ipoAction", quoteId)) return
 			var validTicker = /^[A-Z]{1,5}$/.test($("#ipoTicker").val().trim())
-			$("#ipoOfferPreview").text(
-				commaSeparateNumber(offer.shares) + " new shares at $" + Number(offer.pricePerShare).toFixed(2) +
-				"; residual equity $" + commaSeparateNumber(offer.equityValue) +
-				" (enterprise value $" + commaSeparateNumber(offer.enterpriseValue) +
-				" less debt); annualized FCF $" + commaSeparateNumber(offer.annualFreeCashFlow) +
-				" from " + offer.freeCashFlowWeeks + " weeks; SOFR " +
-				(Number(offer.riskFreeRate) * 100).toFixed(2) + "%, WACC " +
-				(Number(offer.wacc) * 100).toFixed(2) + "%" +
-				"; gross $" + commaSeparateNumber(offer.grossProceeds) +
-				", underwriting fee $" + commaSeparateNumber(offer.underwritingFee) +
-				", net cash $" + commaSeparateNumber(offer.netProceeds) + "."
-			)
-			$("#issueIpoButton").prop("disabled", !validTicker)
-			$("#equityOfferStatus").text(validTicker ? "" : "Enter a unique ticker of 1-5 letters before going public.")
+			showQuote("#ipoAction", [
+				["New shares", commaSeparateNumber(offer.shares)],
+				["Price per share", '$' + Number(offer.pricePerShare).toFixed(2)],
+				["Gross proceeds", dollars(offer.grossProceeds)],
+				["Underwriting fee", dollars(offer.underwritingFee)],
+				["Net cash", dollars(offer.netProceeds)],
+				["Enterprise value", dollars(offer.enterpriseValue)],
+				["Equity value (less debt)", dollars(offer.equityValue)],
+				["Annualized free cash flow", dollars(offer.annualFreeCashFlow) + " (" + offer.freeCashFlowWeeks + " weeks)"],
+				["SOFR / WACC", percent(offer.riskFreeRate, 2) + " / " + percent(offer.wacc, 2)]
+			], validTicker ? "" : "Enter a unique ticker of 1-5 letters before going public.")
+			$("#issueIpoButton").toggleClass("disabled", !validTicker)
 		})
 		.fail(function(jqXHR) {
-			$("#ipoOfferPreview").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "IPO quote unavailable.")
+			if (!isLatestQuote("#ipoAction", quoteId)) return
+			showQuote("#ipoAction", [], errorMessage(jqXHR, "IPO quote unavailable."))
 		})
 }
 
@@ -135,26 +174,27 @@ function submitIpo() {
 }
 
 function previewSeasonedOffer() {
+	var quoteId = startQuote("#seasonedAction")
 	var amount = parseInt($("#seasonedEquityAmount").val())
-	$("#issueSeasonedButton").prop("disabled", true)
 	if (isNaN(amount) || amount <= 0) {
-		$("#seasonedOfferPreview").text("Enter an amount to preview the offer.")
+		showQuote("#seasonedAction", [], "Enter an amount to preview the offer.")
 		return
 	}
 	$.getJSON("airlines/" + activeAirline.id + "/equity/seasoned-offer", { requestedAmount: amount })
 		.done(function(offer) {
-			$("#seasonedOfferPreview").text(
-				commaSeparateNumber(offer.shares) + " shares at $" + Number(offer.pricePerShare).toFixed(2) +
-				" (" + (Number(offer.discountRate || 0) * 100).toFixed(1) + "% discount); gross $" +
-				commaSeparateNumber(offer.grossProceeds) +
-				", fee $" + commaSeparateNumber(offer.underwritingFee) +
-				", net $" + commaSeparateNumber(offer.netProceeds) +
-				(offer.cappedByShareLimit ? " (maximum shares per offering reached)." : ".")
-			)
-			$("#issueSeasonedButton").prop("disabled", false)
+			if (!isLatestQuote("#seasonedAction", quoteId)) return
+			showQuote("#seasonedAction", [
+				["New shares", commaSeparateNumber(offer.shares)],
+				["Price per share", '$' + Number(offer.pricePerShare).toFixed(2) + " (" + percent(offer.discountRate, 1) + " discount)"],
+				["Gross proceeds", dollars(offer.grossProceeds)],
+				["Underwriting fee", dollars(offer.underwritingFee)],
+				["Net cash", dollars(offer.netProceeds)]
+			], offer.cappedByShareLimit ? "Maximum shares per offering reached." : "")
+			$("#issueSeasonedButton").removeClass("disabled")
 		})
 		.fail(function(jqXHR) {
-			$("#seasonedOfferPreview").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Offer unavailable.")
+			if (!isLatestQuote("#seasonedAction", quoteId)) return
+			showQuote("#seasonedAction", [], errorMessage(jqXHR, "Offer unavailable."))
 		})
 }
 
@@ -186,23 +226,24 @@ function submitSeasonedEquity() {
 }
 
 function previewDividend() {
+	var quoteId = startQuote("#dividendAction")
 	var perShare = parseFloat($("#dividendPerShare").val())
-	$("#declareDividendButton").prop("disabled", true)
 	if (isNaN(perShare) || perShare <= 0) {
-		$("#dividendPreview").text("Enter a dividend per share to preview the cash payout.")
+		showQuote("#dividendAction", [], "Enter a dividend per share to preview the cash payout.")
 		return
 	}
 	$.getJSON("airlines/" + activeAirline.id + "/equity/dividend-offer", { perShare: perShare })
 		.done(function(quote) {
-			$("#dividendPreview").text(
-				"$" + Number(quote.perShare).toFixed(2) + " per share; total cash payout $" +
-				commaSeparateNumber(quote.totalPayout) + " (available limit $" +
-				commaSeparateNumber(quote.maximumPayout) + ")."
-			)
-			$("#declareDividendButton").prop("disabled", false)
+			if (!isLatestQuote("#dividendAction", quoteId)) return
+			showQuote("#dividendAction", [
+				["Total cash payout", dollars(quote.totalPayout)],
+				["Available limit", dollars(quote.maximumPayout)]
+			])
+			$("#declareDividendButton").removeClass("disabled")
 		})
 		.fail(function(jqXHR) {
-			$("#dividendPreview").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Dividend quote unavailable.")
+			if (!isLatestQuote("#dividendAction", quoteId)) return
+			showQuote("#dividendAction", [], errorMessage(jqXHR, "Dividend quote unavailable."))
 		})
 }
 
@@ -234,24 +275,26 @@ function submitEquityDividend() {
 }
 
 function previewBuyback() {
+	var quoteId = startQuote("#buybackAction")
 	var amount = parseInt($("#buybackAmount").val())
-	$("#buybackButton").prop("disabled", true)
 	if (isNaN(amount) || amount <= 0) {
-		$("#buybackPreview").text("Enter a budget to preview a repurchase.")
+		showQuote("#buybackAction", [], "Enter a budget to preview a repurchase.")
 		return
 	}
 	$.getJSON("airlines/" + activeAirline.id + "/equity/buyback-offer", { requestedAmount: amount })
 		.done(function(quote) {
-			$("#buybackPreview").text(
-				"Repurchase " + commaSeparateNumber(quote.shares) + " public shares at $" +
-				Number(quote.pricePerShare).toFixed(2) + " each; total $" +
-				commaSeparateNumber(quote.totalCost) + " (cycle limit " +
-				commaSeparateNumber(quote.maximumShares) + " shares)."
-			)
-			$("#buybackButton").prop("disabled", false)
+			if (!isLatestQuote("#buybackAction", quoteId)) return
+			showQuote("#buybackAction", [
+				["Shares repurchased", commaSeparateNumber(quote.shares)],
+				["Price per share", '$' + Number(quote.pricePerShare).toFixed(2)],
+				["Total cost", dollars(quote.totalCost)],
+				["Cycle limit", commaSeparateNumber(quote.maximumShares) + " shares"]
+			])
+			$("#buybackButton").removeClass("disabled")
 		})
 		.fail(function(jqXHR) {
-			$("#buybackPreview").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Buyback quote unavailable.")
+			if (!isLatestQuote("#buybackAction", quoteId)) return
+			showQuote("#buybackAction", [], errorMessage(jqXHR, "Buyback quote unavailable."))
 		})
 }
 
@@ -335,51 +378,54 @@ function loadBondMarket() {
 			previewBondOffer()
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			$("#bondOfferRejection").text(jqXHR.responseText || errorThrown)
-			$("#issueBondButton").prop("disabled", true)
+			showQuote("#bondAction", [], errorMessage(jqXHR, errorThrown))
+			$("#issueBondButton").addClass("disabled")
 		}
 	})
 }
 
 function previewBondOffer() {
+	var quoteId = startQuote("#bondAction")
 	var amount = parseInt($("#newBondAmount").val())
 	var term = parseInt($("#newBondTerm").val())
-	var url = "airlines/" + activeAirline.id + "/bond-offer"
-	$("#bondOfferPreview").text("Estimating market yield...")
-	$("#bondOfferRejection").text("")
-	$("#issueBondButton").prop("disabled", true)
 	if (isNaN(amount) || isNaN(term)) {
-		$("#bondOfferPreview").text("Enter an amount and select a term to preview the market yield.")
+		showQuote("#bondAction", [], "Enter an amount and select a term to preview the market yield.")
 		return
 	}
 	$.ajax({
 		type: 'GET',
-		url: url,
+		url: "airlines/" + activeAirline.id + "/bond-offer",
 		data: { requestedAmount: amount, requestedTerm: term },
 		dataType: 'json',
 		success: function(offer) {
-			$("#bondOfferPreview").text(
-				"Estimated yield " + (offer.annualYield * 100).toFixed(2) + "% (SOFR " +
-				(offer.sofr * 100).toFixed(2) + "%); investment-bank fee $" +
-				commaSeparateNumber(offer.underwritingFee) + "; net proceeds $" +
-				commaSeparateNumber(offer.netProceeds) + " next cycle; weekly coupon $" +
-				commaSeparateNumber(offer.weeklyCoupon) + "."
-			)
-			$("#bondMarketCapacity").text('$' + commaSeparateNumber(offer.maxIssueAmount))
-			$("#issueBondButton").prop("disabled", false)
+			if (!isLatestQuote("#bondAction", quoteId)) return
+			showQuote("#bondAction", [
+				["Estimated yield", percent(offer.annualYield, 2) + " (SOFR " + percent(offer.sofr, 2) + ")"],
+				["Underwriting fee", dollars(offer.underwritingFee)],
+				["Net proceeds next cycle", dollars(offer.netProceeds)],
+				["Weekly coupon", dollars(offer.weeklyCoupon)]
+			])
+			$("#bondMarketCapacity").text(dollars(offer.maxIssueAmount))
+			$("#issueBondButton").removeClass("disabled")
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			var rejection = jqXHR.responseJSON && jqXHR.responseJSON.rejection
-			$("#bondOfferPreview").text("No market quote is currently available.")
-			$("#bondOfferRejection").text(rejection || jqXHR.responseText || errorThrown)
+			if (!isLatestQuote("#bondAction", quoteId)) return
+			showQuote("#bondAction", [], errorMessage(jqXHR, errorThrown))
 			if (jqXHR.responseJSON && jqXHR.responseJSON.maxIssueAmount !== undefined) {
-				$("#bondMarketCapacity").text('$' + commaSeparateNumber(jqXHR.responseJSON.maxIssueAmount))
+				$("#bondMarketCapacity").text(dollars(jqXHR.responseJSON.maxIssueAmount))
 			}
 		}
 	})
 }
 
 function issueCorporateBond() {
+	promptConfirm(
+		"Confirm issuing a " + $("#newBondTerm option:selected").text() + " bond of " + dollars(parseInt($("#newBondAmount").val())) + "?",
+		submitCorporateBond
+	)
+}
+
+function submitCorporateBond() {
 	var url = "airlines/" + activeAirline.id + "/bonds"
 	$.ajax({
 		type: 'POST',
@@ -400,8 +446,8 @@ function issueCorporateBond() {
 			loadOutstandingBonds()
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			$("#bondOfferRejection").text(jqXHR.responseText || errorThrown)
-			$("#issueBondButton").prop("disabled", true)
+			showQuote("#bondAction", [], errorMessage(jqXHR, errorThrown))
+			$("#issueBondButton").addClass("disabled")
 		},
 		beforeSend: function() {
 			$('body .loadingSpinner').show()
@@ -423,21 +469,19 @@ function loadOutstandingBonds() {
 			table.children(".table-row").remove()
 			$.each(bonds, function(index, bond) {
 				var row = $("<div class='table-row'></div>")
-				row.append($("<div class='cell'></div>").text('$' + commaSeparateNumber(bond.principal)))
-				row.append($("<div class='cell'></div>").text((bond.annualYield * 100).toFixed(2) + '%'))
-				row.append($("<div class='cell'></div>").text('$' + commaSeparateNumber(bond.weeklyCoupon)))
-				row.append($("<div class='cell'></div>").text('$' + commaSeparateNumber(bond.underwritingFee)))
+				row.append($("<div class='cell' align='right'></div>").text(dollars(bond.principal)))
+				row.append($("<div class='cell' align='right'></div>").text(percent(bond.annualYield, 2)))
+				row.append($("<div class='cell' align='right'></div>").text(dollars(bond.weeklyCoupon)))
+				row.append($("<div class='cell' align='right'></div>").text(dollars(bond.underwritingFee)))
 				row.append($("<div class='cell'></div>").text(bond.status))
-				row.append($("<div class='cell'></div>").text(bond.remainingTerm))
-				var renewButton = $("<button type='button'></button>")
-					.text(bond.autoRenew ? "Turn off" : "Turn on")
-					.attr("title", bond.autoRenew
-						? "Disable automatic refinancing at maturity"
-						: "Refinance automatically at maturity if the market approves")
-					.on("click", function() {
-						setBondAutoRenew(bond.id, !bond.autoRenew)
+				row.append($("<div class='cell' align='right'></div>").text(bond.remainingTerm))
+				var $autoRenew = $("<input type='checkbox'>")
+					.prop('checked', bond.autoRenew)
+					.attr('title', "Refinance automatically at maturity if the market approves")
+					.on('click', function() {
+						setBondAutoRenew(bond.id, $(this).is(':checked'))
 					})
-				row.append($("<div class='cell'></div>").append(renewButton))
+				row.append($("<div class='cell' align='center'></div>").append($autoRenew))
 				table.append(row)
 			})
 			if (bonds.length === 0) {
@@ -445,7 +489,7 @@ function loadOutstandingBonds() {
 			}
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			$("#bondOfferRejection").text(jqXHR.responseText || errorThrown)
+			$("#bondIssueStatus").text(errorMessage(jqXHR, errorThrown))
 		}
 	})
 }
@@ -466,7 +510,7 @@ function setBondAutoRenew(bondId, enabled) {
 			loadOutstandingBonds()
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			$("#bondOfferRejection").text(jqXHR.responseText || errorThrown)
+			$("#bondIssueStatus").text(errorMessage(jqXHR, errorThrown))
 		}
 	})
 }

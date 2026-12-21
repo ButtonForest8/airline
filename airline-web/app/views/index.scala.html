@@ -2662,42 +2662,58 @@
 								<div class="table-row"><div class="label"><h5>Expected distress premium:</h5></div><div class="value" id="equityDistressAssumption">-</div></div>
 							</div>
 							<p>DCF uses your headquarters country's corporate tax rate for tax shields; valuation FCF deducts unlevered taxes at that rate, separately from the actual tax your airline pays. Debt excludes aircraft lease obligations, which are not modeled yet.</p>
-							<div id="equityOfferStatus" role="status"></div>
 							<div id="privateEquityActions">
-								<h5>Initial public offering</h5>
-								<div class="table-row">
-									<div class="label">Choose a 1-5 letter ticker:</div>
-									<div class="value"><input type="text" id="ipoTicker" maxlength="5" autocomplete="off" oninput="this.value=this.value.toUpperCase(); previewIpoOffer()"></div>
+								<div id="ipoAction" class="financeAction">
+									<h5>Initial public offering</h5>
+									<div class="table" style="width: 100%; margin-top: 5px;">
+										<div class="table-row">
+											<div class="label"><h5>Ticker (1-5 letters):</h5></div>
+											<div class="value"><input type="text" id="ipoTicker" maxlength="5" autocomplete="off" oninput="this.value=this.value.toUpperCase(); previewIpoOffer()"></div>
+										</div>
+									</div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="issueIpoButton" onclick="if (!$(this).hasClass('disabled')) issueIpo()">Go Public</div>
 								</div>
-								<p id="ipoOfferPreview">Estimating IPO terms...</p>
-								<button type="button" id="issueIpoButton" onclick="issueIpo()" disabled>Go Public</button>
 							</div>
 							<div id="publicEquityActions" style="display: none;">
-								<h5>Seasoned equity offering</h5>
-								<p>Issue new shares to raise cash. Existing shareholders are diluted; larger offers receive a larger discount to the current share price.</p>
-								<div class="table-row">
-									<div class="label">Raise amount:</div>
-									<div class="value"><input type="number" id="seasonedEquityAmount" min="1" step="100000" oninput="previewSeasonedOffer()"></div>
+								<div id="seasonedAction" class="financeAction">
+									<h5>Issue shares</h5>
+									<div class="remarks">Raise cash with new shares. Existing shareholders are diluted; larger offers receive a larger discount to the current share price.</div>
+									<div class="table" style="width: 100%; margin-top: 5px;">
+										<div class="table-row">
+											<div class="label"><h5>Raise amount ($):</h5></div>
+											<div class="value"><input type="number" id="seasonedEquityAmount" min="1" step="100000" oninput="previewSeasonedOffer()"></div>
+										</div>
+									</div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="issueSeasonedButton" onclick="if (!$(this).hasClass('disabled')) issueSeasonedEquity()">Issue Shares</div>
 								</div>
-								<p id="seasonedOfferPreview" role="status">Enter an amount to preview the offer.</p>
-								<button type="button" id="issueSeasonedButton" onclick="issueSeasonedEquity()" disabled>Issue Shares</button>
-								<h5>Dividend</h5>
-								<p>Pay a dividend per outstanding share from company cash, subject to earnings and liquidity limits.</p>
-								<div class="table-row">
-									<div class="label">Per share:</div>
-									<div class="value"><input type="number" id="dividendPerShare" min="0.01" step="0.01" oninput="previewDividend()"></div>
+								<div id="dividendAction" class="financeAction">
+									<h5>Dividend</h5>
+									<div class="remarks">Pay a dividend per outstanding share from company cash, subject to earnings and liquidity limits.</div>
+									<div class="table" style="width: 100%; margin-top: 5px;">
+										<div class="table-row">
+											<div class="label"><h5>Per share ($):</h5></div>
+											<div class="value"><input type="number" id="dividendPerShare" min="0.01" step="0.01" oninput="previewDividend()"></div>
+										</div>
+									</div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="declareDividendButton" onclick="if (!$(this).hasClass('disabled')) declareEquityDividend()">Declare Dividend</div>
 								</div>
-								<p id="dividendPreview" role="status">Enter a dividend per share to preview the cash payout.</p>
-								<button type="button" id="declareDividendButton" onclick="declareEquityDividend()" disabled>Declare Dividend</button>
-								<h5>Share buyback</h5>
-								<p>Repurchase and cancel public shares at a 5% premium, limited to 10% of the public float per cycle.</p>
-								<div class="table-row">
-									<div class="label">Spend up to:</div>
-									<div class="value"><input type="number" id="buybackAmount" min="1" step="100000" oninput="previewBuyback()"></div>
+								<div id="buybackAction" class="financeAction">
+									<h5>Share buyback</h5>
+									<div class="remarks">Repurchase and cancel public shares at a 5% premium, limited to 10% of the public float per cycle.</div>
+									<div class="table" style="width: 100%; margin-top: 5px;">
+										<div class="table-row">
+											<div class="label"><h5>Spend up to ($):</h5></div>
+											<div class="value"><input type="number" id="buybackAmount" min="1" step="100000" oninput="previewBuyback()"></div>
+										</div>
+									</div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="buybackButton" onclick="if (!$(this).hasClass('disabled')) repurchaseEquity()">Buy Back Shares</div>
 								</div>
-								<p id="buybackPreview" role="status">Enter a budget to preview a repurchase.</p>
-								<button type="button" id="buybackButton" onclick="repurchaseEquity()" disabled>Repurchase Shares</button>
 							</div>
+							<div id="equityOfferStatus" role="status"></div>
 							<h5>Recent corporate actions</h5>
 							<div class="table data" id="equityActionsTable" style="width: 100%;">
 								<div class="table-header">
@@ -2759,39 +2775,47 @@
 						</div>
 						<div style="width : 95%; float: left;" class="section">
 							<h5>Corporate Bond Issuance</h5>
-							<p>Simulated SOFR: <span id="simulatedSofr">-</span> | Market capacity: <span id="bondMarketCapacity">-</span></p>
-							<p>Fixed-rate bonds pay weekly coupons. Net proceeds, less underwriting fees, arrive next cycle; principal is due at maturity.</p>
-							<div class="table" style="width: 100%; margin-bottom: 15px; min-width: 400px;">
-								<div class="table-row">
-									<div class="label"><h5>Issue Amount:</h5></div>
-									<div class="value"><input type="number" id="newBondAmount" min="1000000" step="100000" oninput="$('#bondIssueStatus').text(''); previewBondOffer()"/></div>
-								</div>
-								<div class="table-row">
-									<div class="label"><h5>Term:</h5></div>
-									<div class="value">
-										<select id="newBondTerm" onchange="$('#bondIssueStatus').text(''); previewBondOffer()">
-											<option value="104">2 years</option>
-											<option value="156">3 years</option>
-											<option value="260" selected>5 years</option>
-											<option value="364">7 years</option>
-										</select>
+							<div class="remarks">Fixed-rate bonds pay weekly coupons. Net proceeds, less underwriting fees, arrive next cycle; principal is due at maturity.</div>
+							<div id="bondAction" class="financeAction">
+								<div class="table" style="width: 100%; margin-top: 5px; min-width: 400px;">
+									<div class="table-row">
+										<div class="label"><h5>Simulated SOFR:</h5></div>
+										<div class="value" id="simulatedSofr">-</div>
+									</div>
+									<div class="table-row">
+										<div class="label"><h5>Market capacity:</h5></div>
+										<div class="value" id="bondMarketCapacity">-</div>
+									</div>
+									<div class="table-row">
+										<div class="label"><h5>Issue amount ($):</h5></div>
+										<div class="value"><input type="number" id="newBondAmount" min="1000000" step="100000" oninput="$('#bondIssueStatus').text(''); previewBondOffer()"/></div>
+									</div>
+									<div class="table-row">
+										<div class="label"><h5>Term:</h5></div>
+										<div class="value">
+											<select id="newBondTerm" class="select-css" onchange="$('#bondIssueStatus').text(''); previewBondOffer()">
+												<option value="104">2 years</option>
+												<option value="156">3 years</option>
+												<option value="260" selected>5 years</option>
+												<option value="364">7 years</option>
+											</select>
+										</div>
 									</div>
 								</div>
+								<div class="warning" role="status"></div>
+								<div class="button add disabled" id="issueBondButton" onclick="if (!$(this).hasClass('disabled')) issueCorporateBond()">Issue Bond</div>
 							</div>
-							<div id="bondOfferPreview" role="status">Enter an amount to preview the market yield.</div>
-							<div id="bondOfferRejection" class="warning"></div>
-							<button type="button" id="issueBondButton" onclick="issueCorporateBond()" disabled>Issue Bond</button>
 							<div id="bondIssueStatus" role="status"></div>
 							<h5>Outstanding Bonds</h5>
 							<div class="table data" id="outstandingBondsTable" style="height: 100%; width: 100%; min-width: 400px;">
 								<div class="table-header">
-									<div class="cell">Face Value</div>
-									<div class="cell">Yield</div>
-									<div class="cell">Weekly Coupon</div>
-									<div class="cell">Underwriting Fee</div>
+									<div class="cell" align="right">Face Value</div>
+									<div class="cell" align="right">Yield</div>
+									<div class="cell" align="right">Weekly Coupon</div>
+									<div class="cell" align="right">Underwriting Fee</div>
 									<div class="cell">Status</div>
-									<div class="cell">Weeks to Maturity</div>
-									<div class="cell">Auto-renew</div>
+									<div class="cell" align="right">Weeks to Maturity</div>
+									<div class="cell" align="center">Auto renew</div>
 								</div>
 							</div>
 						</div>

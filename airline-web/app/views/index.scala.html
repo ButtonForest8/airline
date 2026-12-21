@@ -2007,7 +2007,11 @@
 											<div id="totalExpense" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell">Operating Profit:</div>
+											<div class="cell">EBITDA:</div>
+											<div id="ebitda" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row">
+											<div class="cell">Operating Profit (EBIT):</div>
 											<div id="operatingProfit" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
@@ -2019,8 +2023,27 @@
 											<div id="interestExpense" class="cell" style="text-align: right;"></div>
 										</div>
 										<div class="table-row">
-											<div class="cell">Profit Before Tax:</div>
+											<div class="cell">Profit Before Tax (EBT):</div>
 											<div id="totalProfit" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row">
+											<div class="cell">Est. Income Tax (21%):</div>
+											<div id="estimatedIncomeTax" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row">
+											<div class="cell"><strong>Est. Net Income:</strong></div>
+											<div id="estimatedNetIncome" class="cell" style="text-align: right; font-weight: bold;"></div>
+										</div>
+										<div class="table-row">
+											<div class="cell">Effective Tax Rate:</div>
+											<div id="effectiveTaxRate" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="table-row">
+											<div class="cell">Interest Tax Shield:</div>
+											<div id="interestTaxShield" class="cell" style="text-align: right;"></div>
+										</div>
+										<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">
+											Pro-forma corporate taxes use the 21% DCF rate and are <strong>not yet deducted from cash</strong>. Loss carryforwards (NOLs) are not modeled.
 										</div>
 									</div>
 									<div class="table data section" style="width: 100%;">
@@ -2199,8 +2222,16 @@
 										<div class="table data section" id="cashFlowBridge" style="width: 100%;">
 											<h4>EBIT to Free Cash Flow</h4>
 											<div class="table-row">
-												<div class="cell">EBIT:</div>
+												<div class="cell">EBIT (Operating Profit):</div>
 												<div class="ebit cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Less: Est. Taxes on EBIT (21%):</div>
+												<div class="ebitTaxes cell" style="text-align: right;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell"><strong>NOPAT:</strong></div>
+												<div class="nopat cell" style="text-align: right; font-weight: bold;"></div>
 											</div>
 											<div class="table-row">
 												<div class="cell">Add: Depreciation &amp; Amortization:</div>
@@ -2211,19 +2242,27 @@
 												<div class="otherOperatingAdjustments cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
-												<div class="cell">Operating Cash Flow:</div>
+												<div class="cell">Operating Cash Flow (pre-tax):</div>
 												<div class="bridgeOperatingCashFlow cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
-												<div class="cell">Investing Cash Flow:</div>
+												<div class="cell">Investing Cash Flow (net CapEx):</div>
 												<div class="bridgeInvestingCashFlow cell" style="text-align: right;"></div>
 											</div>
 											<div class="table-row">
-												<div class="cell">Free Cash Flow:</div>
+												<div class="cell"><strong>Est. Unlevered FCF (FCFF):</strong></div>
+												<div class="unleveredFreeCashFlow cell" style="text-align: right; font-weight: bold;"></div>
+											</div>
+											<div class="table-row">
+												<div class="cell">Cash FCF (ex-tax, pre-financing):</div>
 												<div class="freeCashFlow cell" style="text-align: right;"></div>
 											</div>
+											<div class="table-row">
+												<div class="cell">Interest Tax Shield (in WACC):</div>
+												<div class="bridgeTaxShield cell" style="text-align: right;"></div>
+											</div>
 											<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">
-												Taxes and working-capital movements are not modeled. Free cash flow follows the game's operating plus investing cash-flow definition.
+												FCFF deducts estimated taxes on EBIT (matching the DCF valuation model); the interest tax shield is captured in WACC so it is not double-counted. Taxes and working-capital accruals are not yet booked to cash.
 											</div>
 										</div>
 									</div>

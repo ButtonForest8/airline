@@ -14,7 +14,7 @@ and (max-device-width : 640px) {
         height: 50%;
         width: 100%;
     }
-    .mainPanel>div.section, .sidePanel>div.section, .bankCanvasRightGroup>div.section {
+    .mainPanel>div.section, .sidePanel>div.section {
         width: auto !important;
     }
 

@@ -2629,222 +2629,143 @@
 	<!--   			end office canvas -->
 
 				<div id="bankCanvas" class="canvas" style="height: 100%; display: none; min-width: 600px;">
-					<div style="float: left;" class="verticalGroup bankCanvasLeftGroup">
-						<div style="width : 95%; float: left;" class="section">
-							<h4>Simulated SOFR History</h4>
-							<div id="loanInterestRateChart"></div>
+					<div class="financeTabs" role="tablist">
+						<button type="button" class="financeTab" role="tab" data-tab="overview" onclick="showFinanceTab('overview')">Overview<span class="financeTabFigure"><span id="financeCash">-</span> cash</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="loans" onclick="showFinanceTab('loans')">Bank Loans<span class="financeTabFigure" id="financeLoans">-</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="bonds" onclick="showFinanceTab('bonds')">Bonds<span class="financeTabFigure" id="financeBonds">-</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="shares" onclick="showFinanceTab('shares')">Shares<span class="financeTabFigure" id="financeShares">-</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="credit" onclick="showFinanceTab('credit')">Credit Rating<span class="financeTabFigure" id="financeCredit">-</span></button>
+					</div>
+
+					<div class="financePanel" role="tabpanel" data-tab="overview">
+						<div class="section" id="financeAlerts" style="display: none;">
+							<h4>Needs Attention</h4>
+							<div id="financeAlertList"></div>
+							<div class="button" onclick="showFinanceTab('credit')">View Covenants</div>
 						</div>
-						<div style="width : 95%; float: left;" class="section">
-							<h4>Share Price History</h4>
-							<div id="equityPriceChart" style="width: 100%; height: 210px;"></div>
+						<div class="section">
+							<h4>Raise Money</h4>
+							<div class="financeOptions">
+								<div class="financeOption">
+									<h5>Bank loan</h5>
+									<p>Cash right away. You repay it in equal weekly payments.</p>
+									<div class="financeOptionFigure" id="overviewLoan">-</div>
+									<div class="button" onclick="showFinanceTab('loans')">Take Out a Loan</div>
+								</div>
+								<div class="financeOption">
+									<h5>Bond</h5>
+									<p>Cash next cycle. You pay only interest each week, then the full amount at the end.</p>
+									<div class="financeOptionFigure" id="overviewBond">-</div>
+									<div class="button" onclick="showFinanceTab('bonds')">Issue a Bond</div>
+								</div>
+								<div class="financeOption">
+									<h5>Shares</h5>
+									<p>Nothing to repay, but investors get a part of your airline.</p>
+									<div class="financeOptionFigure" id="overviewShares">-</div>
+									<div class="button" id="overviewSharesButton" onclick="showFinanceTab('shares', 'issue')">Sell Shares</div>
+								</div>
+							</div>
 						</div>
-						<div style="width : 95%; float: left;" class="section">
-							<h4>Capital Structure at Market Value</h4>
-							<div id="capitalStructureChart" style="width: 100%; height: 210px;"></div>
+						<div class="section" id="overviewPayouts" style="display: none;">
+							<h4>Reward Shareholders</h4>
+							<div class="financeOptions">
+								<div class="financeOption">
+									<h5>Dividend</h5>
+									<p>Pay cash to shareholders for each share they hold.</p>
+									<div class="financeOptionFigure" id="overviewDividend">-</div>
+									<div class="button" onclick="showFinanceTab('shares', 'dividend')">Pay a Dividend</div>
+								</div>
+								<div class="financeOption">
+									<h5>Share buyback</h5>
+									<p>Buy back and cancel public shares, so each remaining share owns more of the airline.</p>
+									<div class="financeOptionFigure" id="overviewBuyback">-</div>
+									<div class="button" onclick="showFinanceTab('shares', 'buyback')">Buy Back Shares</div>
+								</div>
+							</div>
+						</div>
+						<div class="financeColumns">
+							<div class="section">
+								<h4>Capital Structure at Market Value</h4>
+								<div id="capitalStructureChart" style="width: 100%; height: 210px;"></div>
+							</div>
+							<div class="section">
+								<h4>Simulated SOFR History
+									<span class="tooltip">
+										<img src='@routes.Assets.versioned("images/icons/information.png")'>
+										<span class="tooltiptext below" style="width: 300px;">SOFR is the base interest rate. New loans and bonds cost SOFR plus a margin that depends on your credit rating.</span>
+									</span>
+								</h4>
+								<div id="loanInterestRateChart" style="width: 100%; height: 210px;"></div>
+							</div>
 						</div>
 					</div>
-					<div style="float: left;" class="verticalGroup bankCanvasRightGroup">
-						<div style="width : 95%; float: left;" class="section">
-							<h4>Equity</h4>
-							<p id="equityMarketStatus" role="status">Loading equity market...</p>
-							<div class="table" style="width: 100%; margin-bottom: 10px;">
-								<div class="table-row"><div class="label"><h5>Ticker:</h5></div><div class="value" id="equityTicker">-</div></div>
-								<div class="table-row"><div class="label"><h5>Share price:</h5></div><div class="value" id="equitySharePrice">-</div></div>
-								<div class="table-row"><div class="label"><h5>Market capitalization / estimated equity:</h5></div><div class="value" id="equityMarketCap">-</div></div>
-								<div class="table-row"><div class="label"><h5>Enterprise value (DCF):</h5></div><div class="value" id="equityEnterpriseValue">-</div></div>
-								<div class="table-row"><div class="label"><h5>Shares outstanding:</h5></div><div class="value" id="equityShares">-</div></div>
-								<div class="table-row"><div class="label"><h5>Public float:</h5></div><div class="value" id="equityPublicFloat">-</div></div>
-								<div class="table-row"><div class="label"><h5>Book equity:</h5></div><div class="value" id="equityBookEquity">-</div></div>
-								<div class="table-row"><div class="label"><h5>Interest-bearing debt:</h5></div><div class="value" id="equityDebt">-</div></div>
-								<div class="table-row"><div class="label"><h5>Annualized TTM free cash flow:</h5></div><div class="value" id="equityFreeCashFlow">-</div></div>
-								<div class="table-row"><div class="label"><h5>Simulated SOFR / WACC:</h5></div><div class="value" id="equityRateAssumptions">-</div></div>
-								<div class="table-row"><div class="label"><h5>Cost of equity / debt:</h5></div><div class="value" id="equityCostOfCapital">-</div></div>
-								<div class="table-row"><div class="label"><h5>Current / target debt mix:</h5></div><div class="value" id="equityLeverageAssumptions">-</div></div>
-								<div class="table-row"><div class="label"><h5>Expected distress premium:</h5></div><div class="value" id="equityDistressAssumption">-</div></div>
-							</div>
-							<p>DCF uses your headquarters country's corporate tax rate for tax shields; valuation FCF deducts unlevered taxes at that rate, separately from the actual tax your airline pays. Debt excludes aircraft lease obligations, which are not modeled yet.</p>
-							<div id="privateEquityActions">
-								<div id="ipoAction" class="financeAction">
-									<h5>Initial public offering</h5>
-									<div class="table" style="width: 100%; margin-top: 5px;">
-										<div class="table-row">
-											<div class="label"><h5>Ticker (1-5 letters):</h5></div>
-											<div class="value"><input type="text" id="ipoTicker" maxlength="5" autocomplete="off" oninput="this.value=this.value.toUpperCase(); previewIpoOffer()"></div>
+
+					<div class="financePanel" role="tabpanel" data-tab="loans">
+						<div class="section">
+							<h4>New Loan</h4>
+							<div class="financeColumns">
+								<div class="table">
+									<div class="table-row">
+										<div class="label"><h5>Available loan:</h5></div>
+										<div class="value">
+											<span id="newLoanMaxAmount"></span>
+											<span id="newLoanRejectionSpan">
+												<img src='@routes.Assets.versioned("images/icons/prohibition.png")'>
+												<span id="newLoanRejection" class="warning"></span>
+											</span>
 										</div>
 									</div>
-									<div class="warning" role="status"></div>
-									<div class="button add disabled" id="issueIpoButton" onclick="if (!$(this).hasClass('disabled')) issueIpo()">Go Public</div>
+									<div class="table-row" id="newLoanAmountRow">
+										<div class="label"><h5>Borrow amount ($):</h5></div>
+										<div class="value"><input type="text" id="newLoanAmount" oninput="loadLoanOptions($(this).val())"/></div>
+									</div>
+									<div class="table-row" id="newLoanCovenantsRow">
+										<div class="label"><h5>Covenants for a lower rate:</h5></div>
+										<div class="value">
+											<label class="covenantChoice"><input type="checkbox" id="loanLeverageCovenant" onchange="loadLoanOptions($('#newLoanAmount').val())"> <span>Leverage cap</span></label>
+											<label class="covenantChoice"><input type="checkbox" id="loanCashCovenant" onchange="loadLoanOptions($('#newLoanAmount').val())"> <span>Minimum cash</span></label>
+										</div>
+									</div>
+								</div>
+								<div id="newLoanOptions">
+									<h5>Choose a term</h5>
+									<div class="table data" id="newLoanOptionsTable" style="width: 100%;">
+										<div class="table-header">
+											<div class="cell" style="width: 16%" align="right">Term</div>
+											<div class="cell" style="width: 12%" align="right">Rate</div>
+											<div class="cell" style="width: 18%" align="right">Weekly Payment</div>
+											<div class="cell" style="width: 17%" align="right">Interest</div>
+											<div class="cell" style="width: 19%" align="right">Total to Repay</div>
+											<div class="cell" style="width: 18%">&nbsp;</div>
+										</div>
+									</div>
+									<div id="newLoanRatingRow">Rating by the numbers after borrowing: <span id="newLoanRatingAfter">-</span></div>
 								</div>
 							</div>
-							<div id="publicEquityActions" style="display: none;">
-								<div id="seasonedAction" class="financeAction">
-									<h5>Issue shares</h5>
-									<div class="remarks">Raise cash with new shares. Existing shareholders are diluted; larger offers receive a larger discount to the current share price.</div>
-									<div class="table" style="width: 100%; margin-top: 5px;">
-										<div class="table-row">
-											<div class="label"><h5>Raise amount ($):</h5></div>
-											<div class="value"><input type="number" id="seasonedEquityAmount" min="1" step="100000" oninput="previewSeasonedOffer()"></div>
-										</div>
-									</div>
-									<div class="warning" role="status"></div>
-									<div class="button add disabled" id="issueSeasonedButton" onclick="if (!$(this).hasClass('disabled')) issueSeasonedEquity()">Issue Shares</div>
-								</div>
-								<div id="dividendAction" class="financeAction">
-									<h5>Dividend</h5>
-									<div class="remarks">Pay a dividend per outstanding share from company cash, subject to earnings and liquidity limits.</div>
-									<div class="table" style="width: 100%; margin-top: 5px;">
-										<div class="table-row">
-											<div class="label"><h5>Per share ($):</h5></div>
-											<div class="value"><input type="number" id="dividendPerShare" min="0.01" step="0.01" oninput="previewDividend()"></div>
-										</div>
-									</div>
-									<div class="warning" role="status"></div>
-									<div class="button add disabled" id="declareDividendButton" onclick="if (!$(this).hasClass('disabled')) declareEquityDividend()">Declare Dividend</div>
-								</div>
-								<div id="buybackAction" class="financeAction">
-									<h5>Share buyback</h5>
-									<div class="remarks">Repurchase and cancel public shares at a 5% premium, limited to 10% of the public float per cycle.</div>
-									<div class="table" style="width: 100%; margin-top: 5px;">
-										<div class="table-row">
-											<div class="label"><h5>Spend up to ($):</h5></div>
-											<div class="value"><input type="number" id="buybackAmount" min="1" step="100000" oninput="previewBuyback()"></div>
-										</div>
-									</div>
-									<div class="warning" role="status"></div>
-									<div class="button add disabled" id="buybackButton" onclick="if (!$(this).hasClass('disabled')) repurchaseEquity()">Buy Back Shares</div>
-								</div>
-							</div>
-							<div id="equityOfferStatus" role="status"></div>
-							<h5>Recent corporate actions</h5>
-							<div class="table data" id="equityActionsTable" style="width: 100%;">
+							<div id="loanStatus" class="warning" role="status"></div>
+						</div>
+						<div class="section">
+							<h4>Outstanding Loans</h4>
+							<div class="table data" id="outstandingLoansTable" style="width: 100%;">
 								<div class="table-header">
-									<div class="cell">Cycle</div>
-									<div class="cell">Action</div>
-									<div class="cell">Shares</div>
-									<div class="cell">Cash impact</div>
+									<div class="cell" style="width: 14%" align="right">Principal</div>
+									<div class="cell" style="width: 9%" align="right">Rate</div>
+									<div class="cell" style="width: 13%" align="right">Weekly Payment</div>
+									<div class="cell" style="width: 10%" align="right">Weeks Left</div>
+									<div class="cell" style="width: 14%" align="right">Left to Pay</div>
+									<div class="cell" style="width: 22%">Covenants</div>
+									<div class="cell" style="width: 18%" align="right">Repay Early</div>
 								</div>
 							</div>
 						</div>
-						<div style="width : 95%; float: left;" class="section" id="creditSection">
-							<h4>Credit Rating
+					</div>
+
+					<div class="financePanel" role="tabpanel" data-tab="bonds">
+						<div class="section">
+							<h4>New Bond
 								<span class="tooltip">
 									<img src='@routes.Assets.versioned("images/icons/information.png")'>
-									<span class="tooltiptext below" style="width: 400px;">
-										The rating sets the interest rate on new loans and bonds, and how much lenders will advance.<br/>
-										<br/>
-										Agencies review it every 4 weeks and move one step at a time, two if the numbers are far off. The outlook shows which way it is heading.<br/>
-										<br/>
-										BBB- and better is investment grade: rates drop, and debt and payout limits on your bonds are suspended.
-									</span>
-								</span>
-							</h4>
-							<div class="creditHeadline">
-								<span id="creditRating" class="creditBadge">-</span>
-								<span id="creditSummary" role="status"></span>
-							</div>
-							<div class="table data" id="creditFactorsTable" style="width: 100%; min-width: 400px; margin-bottom: 15px;">
-								<div class="table-header">
-									<div class="cell">Factor</div>
-									<div class="cell" align="right">Now</div>
-									<div class="cell" align="right">Weight</div>
-									<div class="cell" style="width: 35%">Score</div>
-								</div>
-							</div>
-							<h5>Covenants in Force
-								<span class="tooltip">
-									<img src='@routes.Assets.versioned("images/icons/information.png")'>
-									<span class="tooltiptext below" style="width: 400px;">
-										<b>Loan covenants</b> are tested every 13 weeks. Each failed test costs 0.5% of the loan and raises its rate by 1%, up to 3%, and stops new debt (except junior bonds) and payouts. You are warned 4 weeks ahead, and all is forgiven as soon as you meet the limit again. After 3 failed tests the loan is in default and the bank takes its money back if you have the cash.<br/>
-										<br/>
-										<b>Bond covenants</b> only restrict what you may do. A bad quarter never breaches them.<br/>
-										<br/>
-										Repaying the loan or bond ends its covenants. Aircraft leases are always allowed, but count towards leverage.
-									</span>
-								</span>
-							</h5>
-							<div class="table data" id="covenantsTable" style="width: 100%; min-width: 400px; margin-bottom: 15px;">
-								<div class="table-header">
-									<div class="cell">Debt</div>
-									<div class="cell">Covenant</div>
-									<div class="cell" align="right">Limit</div>
-									<div class="cell" align="right">Now</div>
-									<div class="cell">Status</div>
-								</div>
-							</div>
-							<h5>Rating History</h5>
-							<div class="table data" id="ratingHistoryTable" style="width: 100%; min-width: 400px;">
-								<div class="table-header">
-									<div class="cell">Cycle</div>
-									<div class="cell">Action</div>
-									<div class="cell">Rating</div>
-								</div>
-							</div>
-						</div>
-					<!--  new loan -->
-						<div style="width : 95%; float: left;" class="section">
-							<h4>Debt</h4>
-							<h5>New Loan</h5>
-							<div class="table" style="width: 100%; margin-bottom: 15px; min-width: 400px;">
-								<div class="table-row">
-									<div class="label"><h5>Available Loan:</h5></div>
-									<div class="value">
-										<span  id="newLoanMaxAmount"></span>
-										<span id="newLoanRejectionSpan">
-											<img src='@routes.Assets.versioned("images/icons/prohibition.png")'>
-											<span id="newLoanRejection" class="warning"></span>
-										</span>
-									</div>
-								</div>
-								<div class="table-row" id="newLoanAmountRow">
-									<div class="label"><h5>Borrow Amount:</h5></div>
-									<div class="value"><input type="text" id="newLoanAmount" oninput="loadLoanOptions($(this).val())"/></div>
-								</div>
-								<div class="table-row" id="newLoanCovenantsRow">
-									<div class="label"><h5>Covenants for a lower rate:</h5></div>
-									<div class="value">
-										<label class="covenantChoice"><input type="checkbox" id="loanLeverageCovenant" onchange="loadLoanOptions($('#newLoanAmount').val())"> <span>Leverage cap</span></label>
-										<label class="covenantChoice"><input type="checkbox" id="loanCashCovenant" onchange="loadLoanOptions($('#newLoanAmount').val())"> <span>Minimum cash</span></label>
-									</div>
-								</div>
-								<div class="table-row" id="newLoanRatingRow">
-									<div class="label"><h5>Rating by the numbers after borrowing:</h5></div>
-									<div class="value" id="newLoanRatingAfter">-</div>
-								</div>
-							</div>
-							<div id="newLoanOptions">
-								<h5>Loan Options</h5>
-								<div class="table data" id="newLoanOptionsTable" style="height: 100%; width: 100%;">
-									<div class="table-header">
-										<div class="cell" style="width: 20%" align="right">Principal Amount</div>
-										<div class="cell" style="width: 10%" align="right">Interest Rate</div>
-										<div class="cell" style="width: 20%" align="right">Interest</div>
-										<div class="cell" style="width: 20%" align="right">Total Payment</div>
-										<div class="cell" style="width: 20%" align="right">Weekly Payment</div>
-										<div class="cell" style="width: 10%; min-width: 22px;">&nbsp;</div>
-									</div>
-								</div>
-							</div>
-						</div>
-						<div style="width : 95%; float: left;" class="section">
-							<h5>Outstanding Loans</h5>
-							<div class="table data" id="outstandingLoansTable" style="height: 100%; width: 100%; min-width: 400px;">
-								<div class="table-header">
-									<div class="cell" style="width: 16%" align="right">Principal</div>
-									<div class="cell" style="width: 20%">Covenants</div>
-									<div class="cell" style="width: 12%" align="right">Interest</div>
-									<div class="cell" style="width: 10%" align="right">Rate</div>
-									<div class="cell" style="width: 13%" align="right">Left to Pay</div>
-									<div class="cell" style="width: 14%" align="right">Weekly Payment</div>
-									<div class="cell" style="width: 12%" align="right">Repay Early</div>
-									<div class="cell" style="width: 5%;  min-width: 22px;">&nbsp;</div>
-								</div>
-							</div>
-						</div>
-						<div style="width : 95%; float: left;" class="section">
-							<h5>Corporate Bond Issuance
-								<span class="tooltip">
-									<img src='@routes.Assets.versioned("images/icons/information.png")'>
-									<span class="tooltiptext below" style="width: 400px;">
+									<span class="tooltiptext below alignLeft" style="width: 400px;">
 										<b>Callable</b> means you may repay the bond early for a small premium, once two fifths of its term have passed. Investors want a higher yield for that. It pays off if you expect your rating to rise or SOFR to fall, as you can then replace the bond with a cheaper one.<br/>
 										<br/>
 										You can still repay any other bond early, but then you owe investors most of the interest they miss out on (a make-whole payment).<br/>
@@ -2854,14 +2775,10 @@
 										<b>Junior</b> bonds rank last, so their yield is higher. In return only half counts as debt in your rating and leverage limits, and you may issue them while a loan covenant is in breach. They run for 5 or 7 years, carry no covenants and cannot exceed 15% of your assets.
 									</span>
 								</span>
-							</h5>
+							</h4>
 							<div class="remarks">Fixed-rate bonds pay weekly coupons. Net proceeds, less underwriting fees, arrive next cycle; principal is due at maturity.</div>
-							<div id="bondAction" class="financeAction">
-								<div class="table" style="width: 100%; margin-top: 5px; min-width: 400px;">
-									<div class="table-row">
-										<div class="label"><h5>Simulated SOFR:</h5></div>
-										<div class="value" id="simulatedSofr">-</div>
-									</div>
+							<div id="bondAction" class="financeColumns">
+								<div class="table">
 									<div class="table-row">
 										<div class="label"><h5>Market capacity:</h5></div>
 										<div class="value" id="bondMarketCapacity">-</div>
@@ -2905,12 +2822,18 @@
 										</div>
 									</div>
 								</div>
-								<div class="warning" role="status"></div>
-								<div class="button add disabled" id="issueBondButton" onclick="if (!$(this).hasClass('disabled')) issueCorporateBond()">Issue Bond</div>
+								<div class="financeQuote">
+									<h5>Your offer</h5>
+									<div class="table quoteTable"></div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="issueBondButton" onclick="if (!$(this).hasClass('disabled')) issueCorporateBond()">Issue Bond</div>
+								</div>
 							</div>
 							<div id="bondIssueStatus" role="status"></div>
-							<h5>Outstanding Bonds</h5>
-							<div class="table data" id="outstandingBondsTable" style="height: 100%; width: 100%; min-width: 400px;">
+						</div>
+						<div class="section">
+							<h4>Outstanding Bonds</h4>
+							<div class="table data" id="outstandingBondsTable" style="width: 100%;">
 								<div class="table-header">
 									<div class="cell" style="width: 13%" align="right">Face Value</div>
 									<div class="cell" style="width: 9%" align="right">Yield</div>
@@ -2924,7 +2847,195 @@
 							</div>
 						</div>
 					</div>
-		<!--          end loan list -->
+
+					<div class="financePanel" role="tabpanel" data-tab="shares">
+						<div class="section" id="privateEquityActions">
+							<h4>Go Public</h4>
+							<div id="ipoAction" class="financeColumns">
+								<div>
+									<div class="remarks">Sell an initial 20% of your airline to public investors and get a stock market listing.</div>
+									<div class="table">
+										<div class="table-row">
+											<div class="label"><h5>Ticker (1-5 letters):</h5></div>
+											<div class="value"><input type="text" id="ipoTicker" maxlength="5" autocomplete="off" oninput="this.value=this.value.toUpperCase(); previewIpoOffer()"></div>
+										</div>
+									</div>
+								</div>
+								<div class="financeQuote">
+									<h5>Your offer</h5>
+									<div class="table quoteTable"></div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="issueIpoButton" onclick="if (!$(this).hasClass('disabled')) issueIpo()">Go Public</div>
+								</div>
+							</div>
+						</div>
+						<div class="section" id="publicEquityActions" style="display: none;">
+							<div class="financeSubtabs" role="tablist">
+								<button type="button" class="financeTab" role="tab" data-action="issue" onclick="showShareAction('issue')">Issue Shares</button>
+								<button type="button" class="financeTab" role="tab" data-action="dividend" onclick="showShareAction('dividend')">Dividend</button>
+								<button type="button" class="financeTab" role="tab" data-action="buyback" onclick="showShareAction('buyback')">Buyback</button>
+							</div>
+							<div id="seasonedAction" class="financeColumns shareAction" data-action="issue">
+								<div>
+									<div class="remarks">Raise cash with new shares. Existing shareholders are diluted; larger offers receive a larger discount to the current share price.</div>
+									<div class="table">
+										<div class="table-row">
+											<div class="label"><h5>Raise amount ($):</h5></div>
+											<div class="value"><input type="number" id="seasonedEquityAmount" min="1" step="100000" oninput="previewSeasonedOffer()"></div>
+										</div>
+									</div>
+								</div>
+								<div class="financeQuote">
+									<h5>Your offer</h5>
+									<div class="table quoteTable"></div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="issueSeasonedButton" onclick="if (!$(this).hasClass('disabled')) issueSeasonedEquity()">Issue Shares</div>
+								</div>
+							</div>
+							<div id="dividendAction" class="financeColumns shareAction" data-action="dividend">
+								<div>
+									<div class="remarks">Pay a dividend per outstanding share from company cash, subject to earnings and liquidity limits.</div>
+									<div class="table">
+										<div class="table-row">
+											<div class="label"><h5>Per share ($):</h5></div>
+											<div class="value"><input type="number" id="dividendPerShare" min="0.01" step="0.01" oninput="previewDividend()"></div>
+										</div>
+									</div>
+								</div>
+								<div class="financeQuote">
+									<h5>Your payout</h5>
+									<div class="table quoteTable"></div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="declareDividendButton" onclick="if (!$(this).hasClass('disabled')) declareEquityDividend()">Declare Dividend</div>
+								</div>
+							</div>
+							<div id="buybackAction" class="financeColumns shareAction" data-action="buyback">
+								<div>
+									<div class="remarks">Repurchase and cancel public shares at a 5% premium, limited to 10% of the public float per cycle.</div>
+									<div class="table">
+										<div class="table-row">
+											<div class="label"><h5>Spend up to ($):</h5></div>
+											<div class="value"><input type="number" id="buybackAmount" min="1" step="100000" oninput="previewBuyback()"></div>
+										</div>
+									</div>
+								</div>
+								<div class="financeQuote">
+									<h5>Your buyback</h5>
+									<div class="table quoteTable"></div>
+									<div class="warning" role="status"></div>
+									<div class="button add disabled" id="buybackButton" onclick="if (!$(this).hasClass('disabled')) repurchaseEquity()">Buy Back Shares</div>
+								</div>
+							</div>
+						</div>
+						<div id="equityOfferStatus" role="status"></div>
+						<div class="financeColumns">
+							<div class="section">
+								<h4>Your Shares</h4>
+								<p id="equityMarketStatus" role="status">Loading equity market...</p>
+								<div class="table" style="width: 100%;">
+									<div class="table-row"><div class="label"><h5>Ticker:</h5></div><div class="value" id="equityTicker">-</div></div>
+									<div class="table-row"><div class="label"><h5>Share price:</h5></div><div class="value" id="equitySharePrice">-</div></div>
+									<div class="table-row"><div class="label"><h5 id="equityMarketCapLabel">Market capitalization:</h5></div><div class="value" id="equityMarketCap">-</div></div>
+									<div class="table-row"><div class="label"><h5>Shares outstanding:</h5></div><div class="value" id="equityShares">-</div></div>
+									<div class="table-row"><div class="label"><h5>Public float:</h5></div><div class="value" id="equityPublicFloat">-</div></div>
+								</div>
+								<details class="financeDetails">
+									<summary>How your airline is valued</summary>
+									<div class="table" style="width: 100%;">
+										<div class="table-row"><div class="label"><h5>Enterprise value (DCF):</h5></div><div class="value" id="equityEnterpriseValue">-</div></div>
+										<div class="table-row"><div class="label"><h5>Book equity:</h5></div><div class="value" id="equityBookEquity">-</div></div>
+										<div class="table-row"><div class="label"><h5>Interest-bearing debt:</h5></div><div class="value" id="equityDebt">-</div></div>
+										<div class="table-row"><div class="label"><h5>Annualized TTM free cash flow:</h5></div><div class="value" id="equityFreeCashFlow">-</div></div>
+										<div class="table-row"><div class="label"><h5>Simulated SOFR / WACC:</h5></div><div class="value" id="equityRateAssumptions">-</div></div>
+										<div class="table-row"><div class="label"><h5>Cost of equity / debt:</h5></div><div class="value" id="equityCostOfCapital">-</div></div>
+										<div class="table-row"><div class="label"><h5>Current / target debt mix:</h5></div><div class="value" id="equityLeverageAssumptions">-</div></div>
+										<div class="table-row"><div class="label"><h5>Expected distress premium:</h5></div><div class="value" id="equityDistressAssumption">-</div></div>
+									</div>
+									<p>DCF uses your headquarters country's corporate tax rate for tax shields; valuation FCF deducts unlevered taxes at that rate, separately from the actual tax your airline pays. Debt excludes aircraft lease obligations.</p>
+								</details>
+							</div>
+							<div class="section">
+								<h4>Share Price History</h4>
+								<div id="equityPriceChart" style="width: 100%; height: 210px;"></div>
+							</div>
+						</div>
+						<div class="section">
+							<h4>Recent Corporate Actions</h4>
+							<div class="table data" id="equityActionsTable" style="width: 100%;">
+								<div class="table-header">
+									<div class="cell">Cycle</div>
+									<div class="cell">Action</div>
+									<div class="cell">Shares</div>
+									<div class="cell">Cash impact</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<div class="financePanel" role="tabpanel" data-tab="credit">
+						<div class="financeColumns">
+							<div class="section">
+								<h4>Credit Rating
+									<span class="tooltip">
+										<img src='@routes.Assets.versioned("images/icons/information.png")'>
+										<span class="tooltiptext below alignLeft" style="width: 400px;">
+											The rating sets the interest rate on new loans and bonds, and how much lenders will advance.<br/>
+											<br/>
+											Agencies review it every 4 weeks and move one step at a time, two if the numbers are far off. The outlook shows which way it is heading.<br/>
+											<br/>
+											BBB- and better is investment grade: rates drop, and debt and payout limits on your bonds are suspended.
+										</span>
+									</span>
+								</h4>
+								<div class="creditHeadline">
+									<span id="creditRating" class="creditBadge">-</span>
+									<span id="creditSummary" role="status"></span>
+								</div>
+								<h5>Rating History</h5>
+								<div class="table data" id="ratingHistoryTable" style="width: 100%;">
+									<div class="table-header">
+										<div class="cell">Cycle</div>
+										<div class="cell">Action</div>
+										<div class="cell">Rating</div>
+									</div>
+								</div>
+							</div>
+							<div class="section">
+								<h4>What It Is Based On</h4>
+								<div class="table data" id="creditFactorsTable" style="width: 100%;">
+									<div class="table-header">
+										<div class="cell">Factor</div>
+										<div class="cell" align="right">Now</div>
+										<div class="cell" align="right">Weight</div>
+										<div class="cell" style="width: 35%">Score</div>
+									</div>
+								</div>
+							</div>
+						</div>
+						<div class="section">
+							<h4>Covenants in Force
+								<span class="tooltip">
+									<img src='@routes.Assets.versioned("images/icons/information.png")'>
+									<span class="tooltiptext alignLeft" style="width: 400px;">
+										<b>Loan covenants</b> are tested every 13 weeks. Each failed test costs 0.5% of the loan and raises its rate by 1%, up to 3%, and stops new debt (except junior bonds) and payouts. You are warned 4 weeks ahead, and all is forgiven as soon as you meet the limit again. After 3 failed tests the loan is in default and the bank takes its money back if you have the cash.<br/>
+										<br/>
+										<b>Bond covenants</b> only restrict what you may do. A bad quarter never breaches them.<br/>
+										<br/>
+										Repaying the loan or bond ends its covenants. Aircraft leases are always allowed, but count towards leverage.
+									</span>
+								</span>
+							</h4>
+							<div class="table data" id="covenantsTable" style="width: 100%;">
+								<div class="table-header">
+									<div class="cell">Debt</div>
+									<div class="cell">Covenant</div>
+									<div class="cell" align="right">Limit</div>
+									<div class="cell" align="right">Now</div>
+									<div class="cell" style="width: 35%">Status</div>
+								</div>
+							</div>
+						</div>
+					</div>
 				</div>
 	<!--   			end bank canvas -->
 

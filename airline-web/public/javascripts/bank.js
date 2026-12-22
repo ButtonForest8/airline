@@ -1,9 +1,13 @@
 var loadedLoans = {}
 var loanOptionsRequestId = 0
+var activeFinanceTab = "overview"
+var activeShareAction = "issue"
+var financeCharts = {} //by tab, the charts to draw once that tab is visible
 
 function showBankCanvas() {
 	setActiveDiv($("#bankCanvas"))
 	highlightTab($('.bankCanvasTab'))
+	showFinanceTab(activeFinanceTab)
 	loadInterestRateChart()
 	loadCredit()
 	loadNewLoanDetails() 
@@ -11,6 +15,40 @@ function showBankCanvas() {
 	loadBondMarket()
 	loadOutstandingBonds()
 	loadEquityMarket()
+}
+
+function showFinanceTab(tab, shareAction) {
+	activeFinanceTab = tab
+	selectTab($("#bankCanvas > .financeTabs > .financeTab"), "tab", tab)
+	$("#bankCanvas > .financePanel").hide().filter("[data-tab='" + tab + "']").show()
+	showShareAction(shareAction || activeShareAction)
+	drawFinanceCharts()
+}
+
+function showShareAction(action) {
+	activeShareAction = action
+	selectTab($("#publicEquityActions .financeTab"), "action", action)
+	$("#publicEquityActions .shareAction").hide().filter("[data-action='" + action + "']").show()
+}
+
+function selectTab($tabs, key, value) {
+	$tabs.each(function() {
+		var isSelected = $(this).data(key) === value
+		$(this).toggleClass("selected", isSelected).attr("aria-selected", isSelected)
+	})
+}
+
+//charts take their size from the page, so one in a hidden tab has to wait until that tab is opened
+function setFinanceChart(tab, name, draw) {
+	financeCharts[tab] = financeCharts[tab] || {}
+	financeCharts[tab][name] = draw
+	if (tab === activeFinanceTab) drawFinanceCharts()
+}
+
+function drawFinanceCharts() {
+	var charts = financeCharts[activeFinanceTab] || {}
+	delete financeCharts[activeFinanceTab]
+	$.each(charts, function(name, draw) { draw() })
 }
 
 function loadEquityMarket() {
@@ -24,10 +62,12 @@ function loadEquityMarket() {
 				? (market.ticker
 					? "Publicly listed as " + market.ticker + ". Market price and valuation update each simulation cycle."
 					: "Legacy listing without a ticker. Market price and valuation update each simulation cycle.")
-				: "Privately held. Preview the IPO below to sell an initial 20% public float.")
+				: "Privately held. The figures below are estimates.")
+			$("#equityMarketCapLabel").text(market.listed ? "Market capitalization:" : "Estimated equity value:")
+			updateShareOverview(market)
 			$("#equityTicker").text(market.ticker || (market.listed ? "Legacy listing" : "Not listed"))
 			$("#equitySharePrice").text('$' + Number(market.sharePrice || (market.ipoOffer && market.ipoOffer.pricePerShare) || 0).toFixed(2))
-			$("#equityMarketCap").text('$' + commaSeparateNumber(market.marketCapitalization || market.estimatedEquityValue || 0))
+			$("#equityMarketCap").text(dollars(Math.round(market.marketCapitalization || market.estimatedEquityValue || 0)))
 			$("#equityEnterpriseValue").text('$' + commaSeparateNumber(market.enterpriseValue || market.estimatedEnterpriseValue || 0))
 			$("#equityShares").text(commaSeparateNumber(market.issuedShares || market.founderShares || 0))
 			$("#equityPublicFloat").text(
@@ -58,12 +98,16 @@ function loadEquityMarket() {
 			)
 			$("#privateEquityActions").toggle(!market.listed)
 			$("#publicEquityActions").toggle(!!market.listed)
-			plotEquityPriceChart(market.history || [], $("#equityPriceChart"))
-			plotCapitalStructureChart(
-				market.listed ? market.marketCapitalization : market.estimatedEquityValue,
-				market.debt,
-				$("#capitalStructureChart")
-			)
+			setFinanceChart("shares", "price", function() {
+				plotEquityPriceChart(market.history || [], $("#equityPriceChart"))
+			})
+			setFinanceChart("overview", "capitalStructure", function() {
+				plotCapitalStructureChart(
+					market.listed ? market.marketCapitalization : market.estimatedEquityValue,
+					market.debt,
+					$("#capitalStructureChart")
+				)
+			})
 			updateEquityActionsTable(market.actions || [])
 			if (market.listed) {
 				if (!$("#seasonedEquityAmount").val()) $("#seasonedEquityAmount").val(1000000)
@@ -77,12 +121,24 @@ function loadEquityMarket() {
 			}
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			$("#equityMarketStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || errorThrown)
+			$("#equityMarketStatus").text(errorMessage(jqXHR, "Share information is unavailable right now."))
 		}
 	})
 }
 
-//a finance action is a form (.table), a warning line and a button. The quote is shown as extra rows of the form
+function updateShareOverview(market) {
+	$("#financeCash").text(dollars(market.cash))
+	$("#financeShares").text(market.listed ? '$' + Number(market.sharePrice).toFixed(2) + " a share" : "Privately held")
+	$("#overviewShares").text(market.listed
+		? "$" + Number(market.sharePrice).toFixed(2) + " a share now"
+		: "About " + dollars(market.ipoOffer.netProceeds) + " from an IPO")
+	$("#overviewSharesButton").text(market.listed ? "Issue Shares" : "Go Public")
+	$("#overviewPayouts").toggle(!!market.listed)
+	$("#overviewDividend").text("Up to " + dollars(market.maximumDividendPayout))
+	$("#overviewBuyback").text(commaSeparateNumber(market.publicShares || 0) + " public shares")
+}
+
+//a finance action is a form, a quote (.quoteTable), a warning line and a button
 function startQuote(action) {
 	var $action = $(action)
 	var id = ($action.data('quoteId') || 0) + 1
@@ -98,10 +154,9 @@ function isLatestQuote(action, id) {
 
 function showQuote(action, rows, warning) {
 	var $action = $(action)
-	var $table = $action.find('.table')
-	$table.children('.quoteRow').remove()
+	var $table = $action.find('.quoteTable').empty()
 	$.each(rows, function(index, entry) {
-		var $row = $("<div class='table-row quoteRow'></div>")
+		var $row = $("<div class='table-row'></div>")
 		$row.append($("<div class='label'></div>").append($("<h5></h5>").text(entry[0] + ":")))
 		$row.append($("<div class='value'></div>").text(entry[1]))
 		$table.append($row)
@@ -118,7 +173,10 @@ function percent(rate, decimals) {
 }
 
 function errorMessage(jqXHR, fallback) {
-	return jqXHR.responseJSON && (jqXHR.responseJSON.error || jqXHR.responseJSON.rejection) || jqXHR.responseText || fallback
+	if (jqXHR.responseJSON) return jqXHR.responseJSON.error || jqXHR.responseJSON.rejection || fallback
+	//our own messages are plain text; anything else is the error page of a crash
+	var isPlainText = (jqXHR.getResponseHeader("Content-Type") || "").indexOf("text/plain") === 0
+	return isPlainText && jqXHR.responseText || fallback
 }
 
 function previewIpoOffer() {
@@ -170,7 +228,7 @@ function submitIpo() {
 			showBankCanvas()
 		},
 		error: function(jqXHR) {
-			$("#equityOfferStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "IPO rejected.")
+			$("#equityOfferStatus").text(errorMessage(jqXHR, "IPO rejected."))
 		}
 	})
 }
@@ -222,7 +280,7 @@ function submitSeasonedEquity() {
 			showBankCanvas()
 		},
 		error: function(jqXHR) {
-			$("#equityOfferStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Share issue rejected.")
+			$("#equityOfferStatus").text(errorMessage(jqXHR, "Share issue rejected."))
 		}
 	})
 }
@@ -271,7 +329,7 @@ function submitEquityDividend() {
 			showBankCanvas()
 		},
 		error: function(jqXHR) {
-			$("#equityOfferStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Dividend rejected.")
+			$("#equityOfferStatus").text(errorMessage(jqXHR, "Dividend rejected."))
 		}
 	})
 }
@@ -322,7 +380,7 @@ function submitEquityBuyback() {
 			showBankCanvas()
 		},
 		error: function(jqXHR) {
-			$("#equityOfferStatus").text(jqXHR.responseJSON && jqXHR.responseJSON.error || jqXHR.responseText || "Buyback rejected.")
+			$("#equityOfferStatus").text(errorMessage(jqXHR, "Buyback rejected."))
 		}
 	})
 }
@@ -350,6 +408,7 @@ function loadCredit() {
 		.done(function(credit) {
 			$("#creditRating").text(credit.rating || "NR")
 				.toggleClass("investmentGrade", credit.investmentGrade)
+			$("#financeCredit").text(credit.rating || "Not rated")
 			var weeks = credit.weeksToReview + (credit.weeksToReview === 1 ? " week" : " weeks")
 			var summary = credit.rating
 				? (credit.investmentGrade ? "Investment grade" : "Speculative grade") + ", outlook " + credit.outlook.toLowerCase() + ". Next review in " + weeks + "."
@@ -366,10 +425,10 @@ function loadCredit() {
 					$("<div class='cell'></div>").attr("title", Math.round(factor.score) + " of 100").append($bar)]
 			})
 			fillTable("#covenantsTable", credit.covenants, "None", function(covenant) {
-				var isProblem = ["OK", "Active", "Suspended"].indexOf(covenant.status) < 0
 				return [tableCell(covenant.debt), tableCell(covenant.promise), tableCell(covenant.limit, "right"), tableCell(covenant.current, "right"),
-					tableCell(covenant.status + ". " + covenant.detail).toggleClass("warning", isProblem)]
+					tableCell(covenant.status + ". " + covenant.detail).toggleClass("warning", isCovenantProblem(covenant))]
 			})
+			showFinanceAlerts(credit.covenants.filter(isCovenantProblem))
 			fillTable("#ratingHistoryTable", credit.history, "No rating actions yet", function(action) {
 				return [tableCell(action.cycle), tableCell(action.change || "First rating"),
 					tableCell(action.previous ? action.previous + " to " + action.rating : action.rating)]
@@ -378,6 +437,18 @@ function loadCredit() {
 		.fail(function(jqXHR) {
 			$("#creditSummary").text(errorMessage(jqXHR, "Credit rating unavailable."))
 		})
+}
+
+function isCovenantProblem(covenant) {
+	return ["OK", "Active", "Suspended"].indexOf(covenant.status) < 0
+}
+
+function showFinanceAlerts(covenants) {
+	$("#financeAlerts").toggle(covenants.length > 0)
+	$("#financeAlertList").empty().append($.map(covenants, function(covenant) {
+		return $("<p class='warning'></p>").text(covenant.debt + ", " + covenant.promise.toLowerCase() + ": " + covenant.status + ". " + covenant.detail)[0]
+	}))
+	$("#financeCredit").toggleClass("warning", covenants.length > 0)
 }
 
 function tableCell(text, align) {
@@ -426,7 +497,9 @@ function loadInterestRateChart() {
 	    contentType: 'application/json; charset=utf-8',
 	    dataType: 'json',
 	    success: function(oilPrices) {
-	    	plotLoanInterestRatesChart(oilPrices, $("#bankCanvas #loanInterestRateChart"))
+	    	setFinanceChart("overview", "interestRates", function() {
+	    		plotLoanInterestRatesChart(oilPrices, $("#loanInterestRateChart"))
+	    	})
 	    },
         error: function(jqXHR, textStatus, errorThrown) {
 	            console.log(JSON.stringify(jqXHR));
@@ -444,8 +517,8 @@ function loadBondMarket() {
 		url: url,
 		dataType: 'json',
 		success: function(market) {
-			$("#simulatedSofr").text((market.sofr * 100).toFixed(2) + '%')
 			showBondCapacity(market.maxIssueAmount)
+			$("#overviewBond").text("Up to " + dollars(market.maxIssueAmount))
 			var amountInput = $("#newBondAmount")
 			if (!amountInput.val() || parseInt(amountInput.val()) <= 0) {
 				amountInput.val(Math.min(market.maxIssueAmount, 10000000))
@@ -453,7 +526,8 @@ function loadBondMarket() {
 			previewBondOffer()
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			showQuote("#bondAction", [], errorMessage(jqXHR, errorThrown))
+			showQuote("#bondAction", [], errorMessage(jqXHR, "The bond market is unavailable right now."))
+			$("#overviewBond").text("Unavailable right now")
 			$("#issueBondButton").addClass("disabled")
 		}
 	})
@@ -495,7 +569,7 @@ function previewBondOffer() {
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
 			if (!isLatestQuote("#bondAction", quoteId)) return
-			showQuote("#bondAction", [], errorMessage(jqXHR, errorThrown))
+			showQuote("#bondAction", [], errorMessage(jqXHR, "The bond quote is unavailable right now."))
 			if (jqXHR.responseJSON && jqXHR.responseJSON.maxIssueAmount !== undefined) {
 				showBondCapacity(jqXHR.responseJSON.maxIssueAmount)
 			}
@@ -533,7 +607,7 @@ function submitCorporateBond() {
 			loadOutstandingBonds()
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			showQuote("#bondAction", [], errorMessage(jqXHR, errorThrown))
+			showQuote("#bondAction", [], errorMessage(jqXHR, "The bond could not be issued."))
 			$("#issueBondButton").addClass("disabled")
 		},
 		beforeSend: function() {
@@ -554,6 +628,7 @@ function loadOutstandingBonds() {
 		success: function(bonds) {
 			var table = $("#outstandingBondsTable")
 			table.children(".table-row").remove()
+			$("#financeBonds").text(outstandingText(bonds, "principal"))
 			$.each(bonds, function(index, bond) {
 				var row = $("<div class='table-row'></div>")
 				row.append($("<div class='cell' align='right'></div>").text(dollars(bond.principal)))
@@ -586,9 +661,14 @@ function loadOutstandingBonds() {
 			}
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			$("#bondIssueStatus").text(errorMessage(jqXHR, errorThrown))
+			$("#bondIssueStatus").text(errorMessage(jqXHR, "Your bonds could not be loaded."))
 		}
 	})
+}
+
+function outstandingText(debts, amountField) {
+	var total = debts.reduce(function(sum, debt) { return sum + debt[amountField] }, 0)
+	return debts.length ? dollars(total) + " outstanding" : "None"
 }
 
 function redemptionCost(bond) {
@@ -606,7 +686,7 @@ function redeemBond(bond) {
 				$("#bondIssueStatus").text("Bond redeemed for " + dollars(bond.redemptionAmount) + ".")
 			},
 			error: function(jqXHR, textStatus, errorThrown) {
-				$("#bondIssueStatus").text(errorMessage(jqXHR, errorThrown))
+				$("#bondIssueStatus").text(errorMessage(jqXHR, "The bond could not be redeemed."))
 			}
 		})
 	})
@@ -628,7 +708,7 @@ function setBondAutoRenew(bondId, enabled) {
 			loadOutstandingBonds()
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
-			$("#bondIssueStatus").text(errorMessage(jqXHR, errorThrown))
+			$("#bondIssueStatus").text(errorMessage(jqXHR, "Auto-renewal could not be changed."))
 		}
 	})
 }
@@ -646,6 +726,7 @@ function loadNewLoanDetails() {
 	    	
 	    	if (result.rejection) {
 		    	$('#newLoanMaxAmount').text('$0')
+		    	$("#overviewLoan").text("Unavailable: " + result.rejection)
 		    	$("#newLoanAmountRow, #newLoanCovenantsRow, #newLoanRatingRow").hide()
 		    	$('#newLoanAmount').val(0)
 		    	$("#newLoanRejection").text(result.rejection)
@@ -653,6 +734,7 @@ function loadNewLoanDetails() {
 		    	$("#newLoanOptions").hide()
 	    	} else {
 	    		$('#newLoanMaxAmount').text('$' + commaSeparateNumber(result.maxAmount))
+	    		$("#overviewLoan").text("Up to " + dollars(result.maxAmount))
 	    		$("#newLoanAmountRow, #newLoanCovenantsRow, #newLoanRatingRow").show()
 		    	$('#newLoanAmount').val(result.maxAmount)
 		    	$("#newLoanRejection").text("")
@@ -662,9 +744,8 @@ function loadNewLoanDetails() {
 	    	}
 	    	
 	    },
-        error: function(jqXHR, textStatus, errorThrown) {
-	            console.log(JSON.stringify(jqXHR));
-	            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
+        error: function(jqXHR) {
+	    	$("#loanStatus").text(errorMessage(jqXHR, "The bank is unavailable right now."))
 	    }
 	});
 }
@@ -680,14 +761,18 @@ function loadLoanOptions(amount) {
 	    data: { loanAmount: amount, leverageCovenant: $("#loanLeverageCovenant").is(":checked"), cashCovenant: $("#loanCashCovenant").is(":checked") },
 	    success: function(quote) {
 	    	if (requestId !== loanOptionsRequestId) return
+	    	$("#loanStatus").text("")
 	    	updateLoanCovenantChoice("#loanLeverageCovenant", "Leverage cap", quote.leverageCovenant)
 	    	updateLoanCovenantChoice("#loanCashCovenant", "Minimum cash", quote.cashCovenant)
 	    	$("#newLoanRatingAfter").text(quote.ratingAfter + " (leverage " + quote.leverageAfter + ")")
 	    	updateNewLoanOptionsTable(quote.options)
 	    },
-        error: function(jqXHR, textStatus, errorThrown) {
-	            console.log(JSON.stringify(jqXHR));
-	            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
+        error: function(jqXHR) {
+	    	if (requestId !== loanOptionsRequestId) return
+	    	updateNewLoanOptionsTable([])
+	    	$("#newLoanRatingAfter").text("-")
+	    	var fallback = "Enter an amount up to the available loan."
+	    	$("#loanStatus").text(jqXHR.status === 400 ? fallback : errorMessage(jqXHR, fallback))
 	    }
 	});
 }
@@ -708,11 +793,11 @@ function updateNewLoanOptionsTable(loanOptions) {
 		var weeklyPayment = Math.ceil((loanOption.borrowedAmount + loanOption.interest) / loanOption.loanTerm)
 		var interestRate = loanOption.interestRate * 100
 		var row = $("<div class='table-row'></div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loanOption.borrowedAmount) + "</div>")
+		row.append(tableCell(loanOption.loanTerm + " weeks", "right"))
 		row.append("<div class='cell' align='right'>" + interestRate.toFixed(2)  + "%</div>")
+		row.append(tableCell(dollars(weeklyPayment), "right"))
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loanOption.interest) + "</div>")
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loanOption.remainingAmount) + "</div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(weeklyPayment) + " for " + loanOption.loanTerm + " weeks</div>")
 
 		var loanFunction = function() {
 		    var action = function() {
@@ -722,7 +807,7 @@ function updateNewLoanOptionsTable(loanOptions) {
 		    promptConfirm("Confirm taking out this loan with term " + loanOption.loanTerm + " weeks?", action)
 
 		}
-		var cell = $("<div class='cell'><img src='assets/images/icons/money--plus.png' title='Borrow with this Term' class='button'></div>").appendTo(row)
+		var cell = $("<div class='cell' align='right'><div class='button'>Borrow</div></div>").appendTo(row)
 		cell.find('.button').click(loanFunction)
 		optionsTable.append(row)
 	});
@@ -744,9 +829,8 @@ function takeoutLoan(amount, term) {
 	    	refreshPanels(activeAirline.id)
 	    	showBankCanvas()
 	    },
-        error: function(jqXHR, textStatus, errorThrown) {
-            console.log(JSON.stringify(jqXHR));
-            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
+        error: function(jqXHR) {
+	    	$("#loanStatus").text(errorMessage(jqXHR, "The loan could not be taken out."))
 	    },
         beforeSend: function() {
             $('body .loadingSpinner').show()
@@ -775,9 +859,8 @@ function loadOutstandingLoansTable() {
 	    	updatedLoadedLoans(loans)
 	    	updateOutstandingLoansTable()
 	    },
-        error: function(jqXHR, textStatus, errorThrown) {
-	            console.log(JSON.stringify(jqXHR));
-	            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
+        error: function(jqXHR) {
+	    	$("#loanStatus").text(errorMessage(jqXHR, "Your loans could not be loaded."))
 	    }
 	});
 }
@@ -790,43 +873,23 @@ function updatedLoadedLoans(loans) {
 
 
 function updateOutstandingLoansTable() {
-	var loansTable = $("#outstandingLoansTable")
-	loansTable.children("div.table-row").remove()
-	
-	$.each(loadedLoans, function(index, loan) {
-	    var interestRate = loan.interestRate * 100
-		var row = $("<div class='table-row'></div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.borrowedAmount) + "</div>")
-		row.append(tableCell(loan.covenants.join(", ") || "None"))
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.interest) + "</div>")
-		row.append("<div class='cell' align='right'>" + interestRate.toFixed(2) + "%" + (loan.failedTests ? " +" + Math.min(loan.failedTests, 3) + "%" : "") + "</div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.remainingAmount) + "</div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.weeklyPayment) + " remaining " + loan.remainingTerm + " week(s)</div>")
-		row.append(tableCell(dollars(loan.earlyRepayment), "right").attr("title", "Including a fee of " + dollars(loan.earlyRepaymentFee)))
+	var loans = Object.values(loadedLoans)
+	$("#financeLoans").text(outstandingText(loans, "borrowedAmount"))
+	fillTable("#outstandingLoansTable", loans, "No loans outstanding", function(loan) {
+		var $repay = tableCell(dollars(loan.earlyRepayment) + " ", "right").attr("title", "Including a fee of " + dollars(loan.earlyRepaymentFee))
 		if (loan.earlyRepayment <= activeAirline.balance) {
-			row.append("<div class='cell'><img src='assets/images/icons/money--minus.png' title='Pay off early' class='button' onclick='repayLoan(" + loan.id + ")'/></div>")
-		} else {
-			row.append("<div class='cell'></div>")
+			$repay.append($("<img src='assets/images/icons/money--minus.png' title='Pay off early' class='button'>")
+				.on("click", function() { repayLoan(loan.id) }))
 		}
-		
-		loansTable.append(row)
-	});
-	
-	if (jQuery.isEmptyObject(loadedLoans)) {
-		var row = $("<div class='table-row'></div>")
-		row.append("<div class='cell'>-</div>")
-		row.append("<div class='cell' align='right'>-</div>")
-		row.append("<div class='cell' align='right'>-</div>")
-		row.append("<div class='cell' align='right'>-</div>")
-		row.append("<div class='cell' align='right'>-</div>")
-		row.append("<div class='cell' align='right'>-</div>")
-		row.append("<div class='cell' align='right'>-</div>")
-		row.append("<div class='cell'></div>")
-		loansTable.append(row)
-	}
+		return [tableCell(dollars(loan.borrowedAmount), "right"),
+			tableCell(percent(loan.interestRate, 2) + (loan.failedTests ? " +" + Math.min(loan.failedTests, 3) + "%" : ""), "right"),
+			tableCell(dollars(loan.weeklyPayment), "right"),
+			tableCell(loan.remainingTerm, "right"),
+			tableCell(dollars(loan.remainingAmount), "right"),
+			tableCell(loan.covenants.join(", ") || "None"),
+			$repay]
+	})
 }
-
-
 
 function repayLoan(loanId) {
 	var url = "airlines/" + activeAirline.id + "/loans/" + loanId
@@ -838,9 +901,8 @@ function repayLoan(loanId) {
 	    	refreshPanels(activeAirline.id)
 	    	showBankCanvas()
 	    },
-        error: function(jqXHR, textStatus, errorThrown) {
-	            console.log(JSON.stringify(jqXHR));
-	            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
+        error: function(jqXHR) {
+	    	$("#loanStatus").text(errorMessage(jqXHR, "The loan could not be repaid."))
 	    }
 	});
 }

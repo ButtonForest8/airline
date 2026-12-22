@@ -233,11 +233,11 @@ a {
    height: 95%
 }
 
-.bankCanvasLeftGroup, .oilCanvasLeftGroup {
+.oilCanvasLeftGroup {
    width: 40%;
 }
 
-.bankCanvasRightGroup, .oilCanvasRightGroup {
+.oilCanvasRightGroup {
    width: 60%;
 }
 
@@ -1195,8 +1195,143 @@ iframe.clip {
     vertical-align: middle;
 }
 
-.financeAction {
-    margin-bottom: 20px;
+.financeTabs, .financeSubtabs {
+    display: flex;
+    gap: 6px;
+    max-width: 1300px;
+}
+
+.financeTabs {
+    margin: 10px 10px 0;
+}
+
+.financeSubtabs {
+    margin-bottom: 15px;
+}
+
+.financeTab {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 5px;
+    background: var(--table-header-background);
+    box-shadow: var(--table-header-shadow);
+    color: var(--text-color);
+    font-family: "Open Sans", Verdana, Arial, sans-serif;
+    font-size: 13px;
+    font-weight: bold;
+    text-align: left;
+    cursor: pointer;
+}
+
+.financeTabs > .financeTab {
+    flex: 1;
+}
+
+.financeTab.selected {
+    background: var(--table-header-selected-background);
+    box-shadow: var(--table-header-selected-shadow);
+    color: var(--table-header-selected-color);
+}
+
+.financeTab:focus-visible {
+    outline: 2px solid #6093e7;
+}
+
+.financeTabFigure {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+.financePanel {
+    max-width: 1320px;
+}
+
+.financeColumns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.section > .financeColumns {
+    gap: 30px;
+    margin-top: 10px;
+    align-items: start;
+}
+
+.financeColumns .remarks {
+    margin-bottom: 10px;
+}
+
+#newLoanOptionsTable .button {
+    margin: 0;
+    padding: 1px 10px;
+}
+
+.financeColumns .table {
+    width: 100%;
+}
+
+.financeQuote .warning {
+    margin: 8px 0;
+}
+
+.financeOptions {
+    display: flex;
+    gap: 30px;
+    margin-top: 10px;
+}
+
+.financeOption {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.financeOption p {
+    flex: 1;
+    margin: 4px 0 8px;
+}
+
+.financeOption .button {
+    margin-left: 0;
+}
+
+.financeOptionFigure {
+    color: var(--text-color);
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.financeDetails {
+    margin-top: 10px;
+}
+
+.financeDetails summary {
+    margin-bottom: 8px;
+    color: var(--text-color);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#newLoanRatingRow, #loanStatus, #bondIssueStatus, #equityOfferStatus {
+    margin-top: 8px;
+    font-size: 12px;
+}
+
+#newLoanRatingRow, #bondIssueStatus, #equityOfferStatus {
+    color: var(--text-color);
+}
+
+#equityOfferStatus {
+    margin-left: 20px;
+}
+
+@media (max-width: 900px) {
+    .financeColumns {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .creditHeadline {

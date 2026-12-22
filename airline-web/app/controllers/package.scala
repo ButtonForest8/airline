@@ -970,6 +970,11 @@ package object controllers {
       "weeklyPayment" -> JsNumber(loan.weeklyPayment),
       "creationCycle" -> JsNumber(loan.creationCycle),
       "loanTerm" ->  JsNumber(loan.term),
+      "failedTests" -> JsNumber(loan.failedTests),
+      "covenants" -> Json.toJson(List(
+        loan.covenants.maxLeverage.map(limit => s"Leverage cap ${limit}x"),
+        loan.covenants.minCash.map(minimum => s"Minimum cash ${com.patson.model.bank.Money.short(minimum)}")
+      ).flatten),
       "id" -> JsNumber(loan.id)))
   }
 

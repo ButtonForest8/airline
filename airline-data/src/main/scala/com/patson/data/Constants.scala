@@ -122,6 +122,7 @@ object Constants {
   val PASSENGER_HISTORY_INDEX_3 = "passenger_history_index_3"
   val LOAN_TABLE = "loan"
   val CORPORATE_BOND_TABLE = "corporate_bond"
+  val CREDIT_RATING_ACTION_TABLE = "credit_rating_action"
   val AIRLINE_EQUITY_TABLE = "airline_equity"
   val AIRLINE_EQUITY_HISTORY_TABLE = "airline_equity_history"
   val AIRLINE_EQUITY_ACTION_TABLE = "airline_equity_action"

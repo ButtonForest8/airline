@@ -13,7 +13,7 @@ import com.patson.model.oil.OilPrice
 import com.patson.model.oil.OilInventoryPolicy
 import com.patson.model.oil.OilConsumptionHistory
 import com.patson.model.oil.OilConsumptionType
-import com.patson.model.bank.BondMarket
+import com.patson.model.bank.{BondCovenantChoice, BondMarket}
 import com.patson.util.{AirportChampionInfo, ChampionUtil, CountryChampionInfo}
 
 object AirlineSimulation {
@@ -623,8 +623,9 @@ object AirlineSimulation {
       if (loan.lastPaymentCycle >= paymentCycle) { //something wrong with sim, avoid duplicated payment
         println(s"Skipping double payment on $loan")
       } else {
-        val weeklyPayment = loan.weeklyPayment
-        val weeklyInterest = loan.weeklyInterest(paymentCycle)
+        val stepUp = loan.weeklyStepUp(paymentCycle)
+        val weeklyPayment = loan.weeklyPayment + stepUp
+        val weeklyInterest = loan.weeklyInterest(paymentCycle) + stepUp
         totalLoanPayment = totalLoanPayment + weeklyPayment
         totalLoanInterest = totalLoanInterest + weeklyInterest
       }
@@ -648,12 +649,12 @@ object AirlineSimulation {
       interestExpense += bond.effectiveInterestExpense(bond.lastPaymentCycle, paymentCycle)
       val renewalOffer =
         if (bond.autoRenew && paymentCycle >= bond.maturityCycle) {
-          Bank.getBondMarket(airline.id, paymentCycle) match {
+          Bank.getBondMarket(airline.id, paymentCycle, refinancing = true, junior = bond.junior) match {
             case Left(reason) =>
               println(s"Auto-renewal unavailable for bond ${bond.id}: $reason; principal will be repaid")
               None
             case Right(market) =>
-              BondMarket.estimateOffer(bond.principal, bond.maturityCycle - bond.settlementCycle, market) match {
+              BondMarket.estimateOffer(bond.principal, bond.maturityCycle - bond.settlementCycle, market, BondCovenantChoice.of(bond.covenants), callable = bond.firstCallCycle.isDefined) match {
                 case Left(reason) =>
                   println(s"Auto-renewal rejected for bond ${bond.id}: $reason; principal will be repaid")
                   None

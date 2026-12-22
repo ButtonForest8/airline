@@ -1,9 +1,11 @@
 var loadedLoans = {}
+var loanOptionsRequestId = 0
 
 function showBankCanvas() {
 	setActiveDiv($("#bankCanvas"))
 	highlightTab($('.bankCanvasTab'))
 	loadInterestRateChart()
+	loadCredit()
 	loadNewLoanDetails() 
     loadOutstandingLoans()
 	loadBondMarket()
@@ -343,6 +345,79 @@ function updateEquityActionsTable(actions) {
 	}
 }
 
+function loadCredit() {
+	$.getJSON("airlines/" + activeAirline.id + "/credit")
+		.done(function(credit) {
+			$("#creditRating").text(credit.rating || "NR")
+				.toggleClass("investmentGrade", credit.investmentGrade)
+			var weeks = credit.weeksToReview + (credit.weeksToReview === 1 ? " week" : " weeks")
+			var summary = credit.rating
+				? (credit.investmentGrade ? "Investment grade" : "Speculative grade") + ", outlook " + credit.outlook.toLowerCase() + ". Next review in " + weeks + "."
+				: "Not rated yet. Lenders treat you as " + credit.indicatedRating + " until your first review in " + weeks + "."
+			if (credit.rating && credit.indicatedRating !== credit.rating) {
+				summary += " The numbers point to " + credit.indicatedRating + "."
+			}
+			if (credit.cap) summary += " " + credit.cap + "."
+			$("#creditSummary").text(summary)
+
+			fillTable("#creditFactorsTable", credit.factors, "No figures yet", function(factor) {
+				var $bar = $("<div class='creditScore'></div>").append($("<div></div>").css("width", Math.round(factor.score) + "%"))
+				return [tableCell(factor.name).attr("title", factor.description), tableCell(factor.value, "right"), tableCell(factor.weight + "%", "right"),
+					$("<div class='cell'></div>").attr("title", Math.round(factor.score) + " of 100").append($bar)]
+			})
+			fillTable("#covenantsTable", credit.covenants, "None", function(covenant) {
+				var isProblem = ["OK", "Active", "Suspended"].indexOf(covenant.status) < 0
+				return [tableCell(covenant.debt), tableCell(covenant.promise), tableCell(covenant.limit, "right"), tableCell(covenant.current, "right"),
+					tableCell(covenant.status + ". " + covenant.detail).toggleClass("warning", isProblem)]
+			})
+			fillTable("#ratingHistoryTable", credit.history, "No rating actions yet", function(action) {
+				return [tableCell(action.cycle), tableCell(action.change || "First rating"),
+					tableCell(action.previous ? action.previous + " to " + action.rating : action.rating)]
+			})
+		})
+		.fail(function(jqXHR) {
+			$("#creditSummary").text(errorMessage(jqXHR, "Credit rating unavailable."))
+		})
+}
+
+function tableCell(text, align) {
+	var $cell = $("<div class='cell'></div>").text(text)
+	return align ? $cell.attr("align", align) : $cell
+}
+
+function fillTable(table, entries, emptyText, toCells) {
+	var $table = $(table)
+	$table.children(".table-row").remove()
+	$.each(entries, function(index, entry) {
+		$table.append($("<div class='table-row'></div>").append(toCells(entry)))
+	})
+	if (entries.length === 0) {
+		$table.append($("<div class='table-row'></div>").append(tableCell(emptyText)))
+	}
+}
+
+function bondChoice() {
+	var isJunior = $("#newBondRanking").val() === "junior"
+	return {
+		debtLimit: !isJunior && $("#bondDebtLimit").is(":checked"),
+		payoutLimit: !isJunior && $("#bondPayoutLimit").is(":checked"),
+		noNewLoans: !isJunior && $("#bondNoNewLoans").is(":checked"),
+		callable: $("#bondCallable").is(":checked"),
+		junior: isJunior
+	}
+}
+
+// junior bonds carry no covenants and only come with long terms
+function updateBondRanking() {
+	var isJunior = $("#newBondRanking").val() === "junior"
+	$("#bondCovenantsRow").toggle(!isJunior)
+	$("#newBondTerm option").each(function() {
+		$(this).prop("disabled", isJunior && parseInt($(this).val()) < 260)
+	})
+	if ($("#newBondTerm option:selected").prop("disabled")) $("#newBondTerm").val("260")
+	previewBondOffer()
+}
+
 function loadInterestRateChart() {
 	var url = "loan-interest-rates"
 	$.ajax({
@@ -370,7 +445,7 @@ function loadBondMarket() {
 		dataType: 'json',
 		success: function(market) {
 			$("#simulatedSofr").text((market.sofr * 100).toFixed(2) + '%')
-			$("#bondMarketCapacity").text('$' + commaSeparateNumber(market.maxIssueAmount))
+			showBondCapacity(market.maxIssueAmount)
 			var amountInput = $("#newBondAmount")
 			if (!amountInput.val() || parseInt(amountInput.val()) <= 0) {
 				amountInput.val(Math.min(market.maxIssueAmount, 10000000))
@@ -384,6 +459,10 @@ function loadBondMarket() {
 	})
 }
 
+function showBondCapacity(amount) {
+	$("#bondMarketCapacity").text(dollars(amount)).toggleClass("warning", amount === 0)
+}
+
 function previewBondOffer() {
 	var quoteId = startQuote("#bondAction")
 	var amount = parseInt($("#newBondAmount").val())
@@ -395,24 +474,30 @@ function previewBondOffer() {
 	$.ajax({
 		type: 'GET',
 		url: "airlines/" + activeAirline.id + "/bond-offer",
-		data: { requestedAmount: amount, requestedTerm: term },
+		data: $.extend({ requestedAmount: amount, requestedTerm: term }, bondChoice()),
 		dataType: 'json',
 		success: function(offer) {
 			if (!isLatestQuote("#bondAction", quoteId)) return
+			var extras = []
+			if (offer.junior) extras.push(["Included for ranking last", percent(offer.juniorExtraYield, 2)])
+			if (offer.firstCallAfter) extras.push(["Included for the right to call", percent(offer.callExtraYield, 2) + ", callable after " + offer.firstCallAfter + " weeks"])
 			showQuote("#bondAction", [
-				["Estimated yield", percent(offer.annualYield, 2) + " (SOFR " + percent(offer.sofr, 2) + ")"],
+				["Estimated yield", percent(offer.annualYield, 2) + " (SOFR " + percent(offer.sofr, 2) + ")"]
+			].concat(extras, [
 				["Underwriting fee", dollars(offer.underwritingFee)],
 				["Net proceeds next cycle", dollars(offer.netProceeds)],
-				["Weekly coupon", dollars(offer.weeklyCoupon)]
-			])
-			$("#bondMarketCapacity").text(dollars(offer.maxIssueAmount))
+				["Weekly coupon", dollars(offer.weeklyCoupon)],
+				["Covenants", offer.covenants.length ? offer.covenants.join(", ") + " (saves " + percent(offer.covenantDiscount, 2) + ")" : "None"],
+				["Rating by the numbers after issue", offer.ratingAfter + " (leverage " + offer.leverageAfter + ")"]
+			]))
+			showBondCapacity(offer.maxIssueAmount)
 			$("#issueBondButton").removeClass("disabled")
 		},
 		error: function(jqXHR, textStatus, errorThrown) {
 			if (!isLatestQuote("#bondAction", quoteId)) return
 			showQuote("#bondAction", [], errorMessage(jqXHR, errorThrown))
 			if (jqXHR.responseJSON && jqXHR.responseJSON.maxIssueAmount !== undefined) {
-				$("#bondMarketCapacity").text(dollars(jqXHR.responseJSON.maxIssueAmount))
+				showBondCapacity(jqXHR.responseJSON.maxIssueAmount)
 			}
 		}
 	})
@@ -420,7 +505,7 @@ function previewBondOffer() {
 
 function issueCorporateBond() {
 	promptConfirm(
-		"Confirm issuing a " + $("#newBondTerm option:selected").text() + " bond of " + dollars(parseInt($("#newBondAmount").val())) + "?",
+		"Confirm issuing a " + $("#newBondTerm option:selected").text() + ($("#newBondRanking").val() === "junior" ? " junior" : " senior") + " bond of " + dollars(parseInt($("#newBondAmount").val())) + "?",
 		submitCorporateBond
 	)
 }
@@ -430,10 +515,10 @@ function submitCorporateBond() {
 	$.ajax({
 		type: 'POST',
 		url: url,
-		data: {
+		data: $.extend({
 			requestedAmount: parseInt($("#newBondAmount").val()),
 			requestedTerm: parseInt($("#newBondTerm").val())
-		},
+		}, bondChoice()),
 		dataType: 'json',
 		success: function(bond) {
 			$("#bondIssueStatus").text(
@@ -442,6 +527,8 @@ function submitCorporateBond() {
 				commaSeparateNumber(bond.netProceeds) + " arrive at the start of cycle " + bond.settlementCycle + "."
 			)
 			refreshPanels(activeAirline.id)
+			loadCredit()
+			loadNewLoanDetails()
 			loadBondMarket()
 			loadOutstandingBonds()
 		},
@@ -472,7 +559,6 @@ function loadOutstandingBonds() {
 				row.append($("<div class='cell' align='right'></div>").text(dollars(bond.principal)))
 				row.append($("<div class='cell' align='right'></div>").text(percent(bond.annualYield, 2)))
 				row.append($("<div class='cell' align='right'></div>").text(dollars(bond.weeklyCoupon)))
-				row.append($("<div class='cell' align='right'></div>").text(dollars(bond.underwritingFee)))
 				row.append($("<div class='cell'></div>").text(bond.status))
 				row.append($("<div class='cell' align='right'></div>").text(bond.remainingTerm))
 				var $autoRenew = $("<input type='checkbox'>")
@@ -481,7 +567,18 @@ function loadOutstandingBonds() {
 					.on('click', function() {
 						setBondAutoRenew(bond.id, $(this).is(':checked'))
 					})
+				row.append(tableCell(bond.terms.join(", ")))
 				row.append($("<div class='cell' align='center'></div>").append($autoRenew))
+				var $redeem = $("<div class='cell' align='right'></div>")
+				if (bond.status === "Outstanding" && bond.redemptionAmount !== null) {
+					$redeem.text(dollars(bond.redemptionAmount) + " ")
+					if (bond.redemptionAmount <= activeAirline.balance) {
+						$redeem.append($("<img src='assets/images/icons/money--minus.png' class='button'>")
+							.attr("title", "Redeem now, including a " + redemptionCost(bond))
+							.on("click", function() { redeemBond(bond) }))
+					}
+				}
+				row.append($redeem)
 				table.append(row)
 			})
 			if (bonds.length === 0) {
@@ -491,6 +588,27 @@ function loadOutstandingBonds() {
 		error: function(jqXHR, textStatus, errorThrown) {
 			$("#bondIssueStatus").text(errorMessage(jqXHR, errorThrown))
 		}
+	})
+}
+
+function redemptionCost(bond) {
+	return (bond.isMakeWhole ? "make-whole payment" : "call premium") + " of " + dollars(bond.redemptionPremium)
+}
+
+function redeemBond(bond) {
+	promptConfirm("Redeem this " + dollars(bond.principal) + " bond now for " + dollars(bond.redemptionAmount) + ", including a " + redemptionCost(bond) + "?", function() {
+		$.ajax({
+			type: 'DELETE',
+			url: "airlines/" + activeAirline.id + "/bonds/" + bond.id,
+			success: function() {
+				refreshPanels(activeAirline.id)
+				showBankCanvas()
+				$("#bondIssueStatus").text("Bond redeemed for " + dollars(bond.redemptionAmount) + ".")
+			},
+			error: function(jqXHR, textStatus, errorThrown) {
+				$("#bondIssueStatus").text(errorMessage(jqXHR, errorThrown))
+			}
+		})
 	})
 }
 
@@ -528,14 +646,14 @@ function loadNewLoanDetails() {
 	    	
 	    	if (result.rejection) {
 		    	$('#newLoanMaxAmount').text('$0')
-		    	$("#newLoanAmountRow").hide()
+		    	$("#newLoanAmountRow, #newLoanCovenantsRow, #newLoanRatingRow").hide()
 		    	$('#newLoanAmount').val(0)
 		    	$("#newLoanRejection").text(result.rejection)
 		    	$("#newLoanRejectionSpan").show()
 		    	$("#newLoanOptions").hide()
 	    	} else {
 	    		$('#newLoanMaxAmount').text('$' + commaSeparateNumber(result.maxAmount))
-	    		$("#newLoanAmountRow").show()
+	    		$("#newLoanAmountRow, #newLoanCovenantsRow, #newLoanRatingRow").show()
 		    	$('#newLoanAmount').val(result.maxAmount)
 		    	$("#newLoanRejection").text("")
 		    	$("#newLoanRejectionSpan").hide()
@@ -552,20 +670,35 @@ function loadNewLoanDetails() {
 }
 
 function loadLoanOptions(amount) {
-	var url = "airlines/" + activeAirline.id + "/loan-options?loanAmount=" + amount
+	var url = "airlines/" + activeAirline.id + "/loan-options"
+	var requestId = ++loanOptionsRequestId
 	$.ajax({
 		type: 'GET',
 		url: url,
 	    contentType: 'application/json; charset=utf-8',
 	    dataType: 'json',
-	    success: function(loanOptions) {
-	    	updateNewLoanOptionsTable(loanOptions)
+	    data: { loanAmount: amount, leverageCovenant: $("#loanLeverageCovenant").is(":checked"), cashCovenant: $("#loanCashCovenant").is(":checked") },
+	    success: function(quote) {
+	    	if (requestId !== loanOptionsRequestId) return
+	    	updateLoanCovenantChoice("#loanLeverageCovenant", "Leverage cap", quote.leverageCovenant)
+	    	updateLoanCovenantChoice("#loanCashCovenant", "Minimum cash", quote.cashCovenant)
+	    	$("#newLoanRatingAfter").text(quote.ratingAfter + " (leverage " + quote.leverageAfter + ")")
+	    	updateNewLoanOptionsTable(quote.options)
 	    },
         error: function(jqXHR, textStatus, errorThrown) {
 	            console.log(JSON.stringify(jqXHR));
 	            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
 	    }
 	});
+}
+
+function updateLoanCovenantChoice(checkbox, name, covenant) {
+	var $checkbox = $(checkbox)
+	$checkbox.prop("disabled", !covenant.terms)
+	if (!covenant.terms) $checkbox.prop("checked", false)
+	$checkbox.next("span").text(covenant.terms
+		? name + " " + covenant.terms + " (saves " + percent(covenant.discount, 2) + ")"
+		: name + ": " + covenant.unavailable)
 }
 
 function updateNewLoanOptionsTable(loanOptions) {
@@ -576,7 +709,7 @@ function updateNewLoanOptionsTable(loanOptions) {
 		var interestRate = loanOption.interestRate * 100
 		var row = $("<div class='table-row'></div>")
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loanOption.borrowedAmount) + "</div>")
-		row.append("<div class='cell' align='right'>" + interestRate.toFixed(1)  + "%</div>")
+		row.append("<div class='cell' align='right'>" + interestRate.toFixed(2)  + "%</div>")
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loanOption.interest) + "</div>")
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loanOption.remainingAmount) + "</div>")
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(weeklyPayment) + " for " + loanOption.loanTerm + " weeks</div>")
@@ -600,7 +733,12 @@ function takeoutLoan(amount, term) {
 	$.ajax({
 		type: 'POST',
 		url: url,
-		data: { 'requestedAmount' : parseInt(amount), 'requestedTerm': parseInt(term)} ,
+		data: {
+			'requestedAmount' : parseInt(amount),
+			'requestedTerm': parseInt(term),
+			'leverageCovenant': $("#loanLeverageCovenant").is(":checked"),
+			'cashCovenant': $("#loanCashCovenant").is(":checked")
+		},
 	    dataType: 'json',
 	    success: function(loan) {
 	    	refreshPanels(activeAirline.id)
@@ -659,12 +797,12 @@ function updateOutstandingLoansTable() {
 	    var interestRate = loan.interestRate * 100
 		var row = $("<div class='table-row'></div>")
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.borrowedAmount) + "</div>")
+		row.append(tableCell(loan.covenants.join(", ") || "None"))
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.interest) + "</div>")
-		row.append("<div class='cell' align='right'>" + interestRate.toFixed(1) + "%</div>")
+		row.append("<div class='cell' align='right'>" + interestRate.toFixed(2) + "%" + (loan.failedTests ? " +" + Math.min(loan.failedTests, 3) + "%" : "") + "</div>")
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.remainingAmount) + "</div>")
 		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.weeklyPayment) + " remaining " + loan.remainingTerm + " week(s)</div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.earlyRepaymentFee) + "</div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(loan.earlyRepayment) + "</div>")
+		row.append(tableCell(dollars(loan.earlyRepayment), "right").attr("title", "Including a fee of " + dollars(loan.earlyRepaymentFee)))
 		if (loan.earlyRepayment <= activeAirline.balance) {
 			row.append("<div class='cell'><img src='assets/images/icons/money--minus.png' title='Pay off early' class='button' onclick='repayLoan(" + loan.id + ")'/></div>")
 		} else {

@@ -291,6 +291,7 @@ object Meta {
     createAirportImage(connection)
     createLoan(connection)
     createCorporateBond(connection, resetExisting = true)
+    createCreditSchema(connection, resetExisting = true)
     createEquityMarketTables(connection)
     createAirlineTaxTable(connection, resetExisting = true)
     createBalanceSheetTable(connection, resetExisting = true)
@@ -985,6 +986,48 @@ object Meta {
       ")")
     statement.execute()
     statement.close()
+  }
+
+  /** Creates what ratings and covenants need; safe to run repeatedly, so that existing games pick it up on start */
+  lazy val creditSchema: Unit = {
+    val connection = getConnection()
+    try {
+      createCreditSchema(connection)
+    } finally {
+      connection.close()
+    }
+  }
+
+  def createCreditSchema(connection: Connection, resetExisting: Boolean = false): Unit = {
+    if (resetExisting) {
+      val dropStatement = connection.prepareStatement("DROP TABLE IF EXISTS " + CREDIT_RATING_ACTION_TABLE)
+      dropStatement.execute()
+      dropStatement.close()
+    }
+    val statement = connection.prepareStatement("CREATE TABLE IF NOT EXISTS " + CREDIT_RATING_ACTION_TABLE + "(" +
+      "airline INTEGER NOT NULL, " +
+      "cycle INTEGER NOT NULL, " +
+      "rating VARCHAR(4) NOT NULL, " +
+      "previous_rating VARCHAR(4) NULL, " +
+      "score DOUBLE NOT NULL, " +
+      "PRIMARY KEY (airline, cycle), " +
+      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
+      ")")
+    statement.execute()
+    statement.close()
+    addColumnIfMissing(connection, LOAN_TABLE, "max_leverage", "DECIMAL(4,1) NULL")
+    addColumnIfMissing(connection, LOAN_TABLE, "min_cash", "BIGINT NULL")
+    addColumnIfMissing(connection, LOAN_TABLE, "failed_tests", "INTEGER NOT NULL DEFAULT 0")
+    addColumnIfMissing(connection, CORPORATE_BOND_TABLE, "debt_limit", "DECIMAL(4,1) NULL")
+    addColumnIfMissing(connection, CORPORATE_BOND_TABLE, "payout_limit", "DECIMAL(4,1) NULL")
+    addColumnIfMissing(connection, CORPORATE_BOND_TABLE, "no_new_loans", "BOOLEAN NOT NULL DEFAULT FALSE")
+    addColumnIfMissing(connection, CORPORATE_BOND_TABLE, "junior", "BOOLEAN NOT NULL DEFAULT FALSE")
+    if (addColumnIfMissing(connection, CORPORATE_BOND_TABLE, "first_call_cycle", "INTEGER NULL")) {
+      //bonds issued before there was a choice could be called at any time, and keep that right
+      val updateStatement = connection.prepareStatement("UPDATE " + CORPORATE_BOND_TABLE + " SET first_call_cycle = settlement_cycle")
+      updateStatement.executeUpdate()
+      updateStatement.close()
+    }
   }
 
   def createEquityMarketTables(connection: Connection): Unit = {
@@ -1797,12 +1840,13 @@ object Meta {
     addColumnIfMissing(connection, AIRLINE_EQUITY_HISTORY_TABLE, "risk_free_rate", "DECIMAL(8,6) NOT NULL DEFAULT 0")
   }
 
+  /** @return whether the column had to be added */
   private def addColumnIfMissing(
     connection: Connection,
     tableName: String,
     columnName: String,
     columnDefinition: String
-  ): Unit = {
+  ): Boolean = {
     val columns = connection.getMetaData.getColumns(connection.getCatalog, null, tableName, columnName)
     val exists = try columns.next() finally columns.close()
     if (!exists) {
@@ -1812,6 +1856,7 @@ object Meta {
       statement.execute()
       statement.close()
     }
+    !exists
   }
 
   def addCorporateBondAutoRenewColumn(connection: Connection): Unit = {

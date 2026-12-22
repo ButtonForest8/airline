@@ -2725,6 +2725,61 @@
 								</div>
 							</div>
 						</div>
+						<div style="width : 95%; float: left;" class="section" id="creditSection">
+							<h4>Credit Rating
+								<span class="tooltip">
+									<img src='@routes.Assets.versioned("images/icons/information.png")'>
+									<span class="tooltiptext below" style="width: 400px;">
+										The rating sets the interest rate on new loans and bonds, and how much lenders will advance.<br/>
+										<br/>
+										Agencies review it every 4 weeks and move one step at a time, two if the numbers are far off. The outlook shows which way it is heading.<br/>
+										<br/>
+										BBB- and better is investment grade: rates drop, and debt and payout limits on your bonds are suspended.
+									</span>
+								</span>
+							</h4>
+							<div class="creditHeadline">
+								<span id="creditRating" class="creditBadge">-</span>
+								<span id="creditSummary" role="status"></span>
+							</div>
+							<div class="table data" id="creditFactorsTable" style="width: 100%; min-width: 400px; margin-bottom: 15px;">
+								<div class="table-header">
+									<div class="cell">Factor</div>
+									<div class="cell" align="right">Now</div>
+									<div class="cell" align="right">Weight</div>
+									<div class="cell" style="width: 35%">Score</div>
+								</div>
+							</div>
+							<h5>Covenants in Force
+								<span class="tooltip">
+									<img src='@routes.Assets.versioned("images/icons/information.png")'>
+									<span class="tooltiptext below" style="width: 400px;">
+										<b>Loan covenants</b> are tested every 13 weeks. Each failed test costs 0.5% of the loan and raises its rate by 1%, up to 3%, and stops new debt (except junior bonds) and payouts. You are warned 4 weeks ahead, and all is forgiven as soon as you meet the limit again. After 3 failed tests the loan is in default and the bank takes its money back if you have the cash.<br/>
+										<br/>
+										<b>Bond covenants</b> only restrict what you may do. A bad quarter never breaches them.<br/>
+										<br/>
+										Repaying the loan or bond ends its covenants. Aircraft leases are always allowed, but count towards leverage.
+									</span>
+								</span>
+							</h5>
+							<div class="table data" id="covenantsTable" style="width: 100%; min-width: 400px; margin-bottom: 15px;">
+								<div class="table-header">
+									<div class="cell">Debt</div>
+									<div class="cell">Covenant</div>
+									<div class="cell" align="right">Limit</div>
+									<div class="cell" align="right">Now</div>
+									<div class="cell">Status</div>
+								</div>
+							</div>
+							<h5>Rating History</h5>
+							<div class="table data" id="ratingHistoryTable" style="width: 100%; min-width: 400px;">
+								<div class="table-header">
+									<div class="cell">Cycle</div>
+									<div class="cell">Action</div>
+									<div class="cell">Rating</div>
+								</div>
+							</div>
+						</div>
 					<!--  new loan -->
 						<div style="width : 95%; float: left;" class="section">
 							<h4>Debt</h4>
@@ -2743,6 +2798,17 @@
 								<div class="table-row" id="newLoanAmountRow">
 									<div class="label"><h5>Borrow Amount:</h5></div>
 									<div class="value"><input type="text" id="newLoanAmount" oninput="loadLoanOptions($(this).val())"/></div>
+								</div>
+								<div class="table-row" id="newLoanCovenantsRow">
+									<div class="label"><h5>Covenants for a lower rate:</h5></div>
+									<div class="value">
+										<label class="covenantChoice"><input type="checkbox" id="loanLeverageCovenant" onchange="loadLoanOptions($('#newLoanAmount').val())"> <span>Leverage cap</span></label>
+										<label class="covenantChoice"><input type="checkbox" id="loanCashCovenant" onchange="loadLoanOptions($('#newLoanAmount').val())"> <span>Minimum cash</span></label>
+									</div>
+								</div>
+								<div class="table-row" id="newLoanRatingRow">
+									<div class="label"><h5>Rating by the numbers after borrowing:</h5></div>
+									<div class="value" id="newLoanRatingAfter">-</div>
 								</div>
 							</div>
 							<div id="newLoanOptions">
@@ -2763,19 +2829,32 @@
 							<h5>Outstanding Loans</h5>
 							<div class="table data" id="outstandingLoansTable" style="height: 100%; width: 100%; min-width: 400px;">
 								<div class="table-header">
-									<div class="cell" style="width: 15%" align="right">Principal Amount</div>
+									<div class="cell" style="width: 16%" align="right">Principal</div>
+									<div class="cell" style="width: 20%">Covenants</div>
 									<div class="cell" style="width: 12%" align="right">Interest</div>
-									<div class="cell" style="width: 8%" align="right">Interest Rate</div>
-									<div class="cell" style="width: 15%" align="right">Remaining Payment</div>
-									<div class="cell" style="width: 15%" align="right">Weekly Payment</div>
-									<div class="cell" style="width: 15%" align="right">Early Repayment Fee</div>
-									<div class="cell" style="width: 15%" align="right">Early Repayment Amount</div>
+									<div class="cell" style="width: 10%" align="right">Rate</div>
+									<div class="cell" style="width: 13%" align="right">Left to Pay</div>
+									<div class="cell" style="width: 14%" align="right">Weekly Payment</div>
+									<div class="cell" style="width: 12%" align="right">Repay Early</div>
 									<div class="cell" style="width: 5%;  min-width: 22px;">&nbsp;</div>
 								</div>
 							</div>
 						</div>
 						<div style="width : 95%; float: left;" class="section">
-							<h5>Corporate Bond Issuance</h5>
+							<h5>Corporate Bond Issuance
+								<span class="tooltip">
+									<img src='@routes.Assets.versioned("images/icons/information.png")'>
+									<span class="tooltiptext below" style="width: 400px;">
+										<b>Callable</b> means you may repay the bond early for a small premium, once two fifths of its term have passed. Investors want a higher yield for that. It pays off if you expect your rating to rise or SOFR to fall, as you can then replace the bond with a cheaper one.<br/>
+										<br/>
+										You can still repay any other bond early, but then you owe investors most of the interest they miss out on (a make-whole payment).<br/>
+										<br/>
+										<b>Senior</b> bonds rank behind bank loans and ahead of junior bonds.<br/>
+										<br/>
+										<b>Junior</b> bonds rank last, so their yield is higher. In return only half counts as debt in your rating and leverage limits, and you may issue them while a loan covenant is in breach. They run for 5 or 7 years, carry no covenants and cannot exceed 15% of your assets.
+									</span>
+								</span>
+							</h5>
 							<div class="remarks">Fixed-rate bonds pay weekly coupons. Net proceeds, less underwriting fees, arrive next cycle; principal is due at maturity.</div>
 							<div id="bondAction" class="financeAction">
 								<div class="table" style="width: 100%; margin-top: 5px; min-width: 400px;">
@@ -2802,6 +2881,29 @@
 											</select>
 										</div>
 									</div>
+									<div class="table-row">
+										<div class="label"><h5>Ranking:</h5></div>
+										<div class="value">
+											<select id="newBondRanking" class="select-css" onchange="$('#bondIssueStatus').text(''); updateBondRanking()">
+												<option value="senior" selected>Senior</option>
+												<option value="junior">Junior (higher yield, half counts as debt)</option>
+											</select>
+										</div>
+									</div>
+									<div class="table-row">
+										<div class="label"><h5>Early repayment:</h5></div>
+										<div class="value">
+											<label class="covenantChoice" title="Repay early for at most half a year's coupon, once two fifths of the term have passed. Costs a higher yield."><input type="checkbox" id="bondCallable" onchange="previewBondOffer()"> Callable</label>
+										</div>
+									</div>
+									<div class="table-row" id="bondCovenantsRow">
+										<div class="label"><h5>Covenants for a lower yield:</h5></div>
+										<div class="value">
+											<label class="covenantChoice" title="No new loans or bonds that push leverage above the limit. Suspended at investment grade."><input type="checkbox" id="bondDebtLimit" onchange="previewBondOffer()"> Debt limit</label>
+											<label class="covenantChoice" title="No dividends or buybacks while leverage is above 2.5x. Suspended at investment grade."><input type="checkbox" id="bondPayoutLimit" onchange="previewBondOffer()"> Payout limit</label>
+											<label class="covenantChoice" title="No new bank loans until this bond is repaid, whatever your rating."><input type="checkbox" id="bondNoNewLoans" onchange="previewBondOffer()"> No new bank loans</label>
+										</div>
+									</div>
 								</div>
 								<div class="warning" role="status"></div>
 								<div class="button add disabled" id="issueBondButton" onclick="if (!$(this).hasClass('disabled')) issueCorporateBond()">Issue Bond</div>
@@ -2810,13 +2912,14 @@
 							<h5>Outstanding Bonds</h5>
 							<div class="table data" id="outstandingBondsTable" style="height: 100%; width: 100%; min-width: 400px;">
 								<div class="table-header">
-									<div class="cell" align="right">Face Value</div>
-									<div class="cell" align="right">Yield</div>
-									<div class="cell" align="right">Weekly Coupon</div>
-									<div class="cell" align="right">Underwriting Fee</div>
-									<div class="cell">Status</div>
-									<div class="cell" align="right">Weeks to Maturity</div>
-									<div class="cell" align="center">Auto renew</div>
+									<div class="cell" style="width: 13%" align="right">Face Value</div>
+									<div class="cell" style="width: 9%" align="right">Yield</div>
+									<div class="cell" style="width: 11%" align="right">Coupon</div>
+									<div class="cell" style="width: 14%">Status</div>
+									<div class="cell" style="width: 10%" align="right">Weeks Left</div>
+									<div class="cell" style="width: 17%">Terms</div>
+									<div class="cell" style="width: 11%" align="center">Auto Renew</div>
+									<div class="cell" style="width: 15%" align="right">Redeem Early</div>
 								</div>
 							</div>
 						</div>

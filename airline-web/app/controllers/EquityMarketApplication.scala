@@ -191,7 +191,7 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
       case Some(amount) =>
         EquityMarketSource.loadListing(request.user.id) match {
           case None => BadRequest(Json.obj("error" -> "An IPO must be completed before declaring a dividend"))
-          case Some(listing) =>
+          case Some(listing) => unlessRestricted(request.user.id) {
             EquityMarket.estimateDividend(amount, listing, valuation(request.user.id, CycleSource.loadCycle())) match {
               case Right(quote) => Ok(Json.obj(
                 "perShare" -> quote.perShare,
@@ -201,6 +201,7 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
               ))
               case Left(reason) => BadRequest(Json.obj("error" -> reason))
             }
+          }
         }
     }
   }
@@ -210,12 +211,12 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
       formWithErrors => BadRequest(Json.obj("error" -> formWithErrors.errors.map(_.message).mkString("; "))),
       form => {
         val currentCycle = CycleSource.loadCycle()
-        actionResult(EquityMarketSource.declareDividend(
+        unlessRestricted(request.user.id)(actionResult(EquityMarketSource.declareDividend(
           request.user.id,
           currentCycle,
           form.perShare,
           valuation(request.user.id, currentCycle)
-        ))
+        )))
       }
     )
   }
@@ -223,7 +224,7 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
   def getBuybackOffer(airlineId: Int, requestedAmount: Long) = AuthenticatedAirline(airlineId) { request =>
     EquityMarketSource.loadListing(request.user.id) match {
       case None => BadRequest(Json.obj("error" -> "An IPO must be completed before repurchasing shares"))
-      case Some(listing) =>
+      case Some(listing) => unlessRestricted(request.user.id) {
         EquityMarket.estimateBuyback(requestedAmount, listing, valuation(request.user.id, CycleSource.loadCycle())) match {
           case Right(quote) => Ok(Json.obj(
             "shares" -> quote.shares,
@@ -234,6 +235,7 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
           ))
           case Left(reason) => BadRequest(Json.obj("error" -> reason))
         }
+      }
     }
   }
 
@@ -242,15 +244,22 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
       formWithErrors => BadRequest(Json.obj("error" -> formWithErrors.errors.map(_.message).mkString("; "))),
       form => {
         val currentCycle = CycleSource.loadCycle()
-        actionResult(EquityMarketSource.repurchaseShares(
+        unlessRestricted(request.user.id)(actionResult(EquityMarketSource.repurchaseShares(
           request.user.id,
           currentCycle,
           form.requestedAmount,
           valuation(request.user.id, currentCycle)
-        ))
+        )))
       }
     )
   }
+
+  /** bond and loan covenants can forbid handing cash to shareholders */
+  private def unlessRestricted(airlineId: Int)(action: => Result): Result =
+    CreditSource.loadStanding(airlineId, CycleSource.loadCycle()).payoutRestriction match {
+      case Some(reason) => BadRequest(Json.obj("error" -> reason))
+      case None => action
+    }
 
   private def parseAmount(value: String): Option[BigDecimal] =
     Try(BigDecimal(value)).toOption.filter(_ > 0)

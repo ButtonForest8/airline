@@ -8,7 +8,7 @@ object Log {
 
 object LogCategory extends Enumeration {
     type LogCategory = Value
-    val LINK, NEGOTIATION, AIRPORT_RANK_CHANGE, SELF_NOTE, LOUNGE = Value
+    val LINK, NEGOTIATION, AIRPORT_RANK_CHANGE, SELF_NOTE, LOUNGE, FINANCE = Value
 
     val getDescription : LogCategory.Value => String = {
       case LINK => "Flight Route"
@@ -16,6 +16,7 @@ object LogCategory extends Enumeration {
       case AIRPORT_RANK_CHANGE => "Airport Rank Change"
       case SELF_NOTE => "Self Note"
       case LOUNGE => "Lounge"
+      case FINANCE => "Finance"
     }
 }
 

@@ -212,6 +212,12 @@ case class AirlineIncome(airlineId : Int, profit : Long = 0, revenue: Long = 0, 
 
   def profitBeforeTax: Long = operatingProfit + transactions.capitalGain - interestExpense
 
+  /** without the one-off cost of opening routes, as lenders look at it: growing should not read as making losses */
+  def recurringOperatingProfit: Long = operatingProfit + Math.max(0L, -transactions.createLink)
+
+  /** recurring earnings before interest, tax, depreciation and rent; the usual yardstick for airlines, as it treats owned and leased aircraft alike */
+  def ebitdar: Long = recurringOperatingProfit - links.depreciation - others.depreciation + others.leaseDepreciation //only lease depreciation is stored as a positive amount
+
   /** operating profit with the rent charged as an operating expense, as it was before IFRS 16 */
   def operatingProfitBeforeIfrs16: Long = operatingProfit + others.leaseDepreciation - others.leaseRent
 
@@ -373,6 +379,7 @@ object Airline {
         EquityMarketSource.deleteByAirline(airlineId)
         TaxSource.deleteByAirline(airlineId) //a restarted airline does not keep its tax losses
         BalanceSheetSource.deleteByAirline(airlineId)
+        CreditSource.deleteByAirline(airlineId)
 
         //remove all oil contract
         OilSource.deleteOilContractByCriteria(List(("airline", airlineId)))

@@ -1,16 +1,18 @@
 package com.patson.data
 
 import com.patson.data.Constants.CORPORATE_BOND_TABLE
-import com.patson.model.bank.CorporateBond
+import com.patson.model.bank.{BondCovenants, CorporateBond}
 
 import scala.collection.mutable.ListBuffer
 
 object CorporateBondSource {
+  Meta.creditSchema
+
   private def insert(connection: java.sql.Connection, bond: CorporateBond): CorporateBond = {
     val statement = connection.prepareStatement(
       "INSERT INTO " + CORPORATE_BOND_TABLE +
-        "(airline, principal, annual_yield, issue_cycle, settlement_cycle, maturity_cycle, last_payment_cycle, underwriting_fee, auto_renew) " +
-        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "(airline, principal, annual_yield, issue_cycle, settlement_cycle, maturity_cycle, last_payment_cycle, underwriting_fee, auto_renew, debt_limit, payout_limit, no_new_loans, first_call_cycle, junior) " +
+        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       java.sql.Statement.RETURN_GENERATED_KEYS
     )
     try {
@@ -23,6 +25,11 @@ object CorporateBondSource {
       statement.setInt(7, bond.lastPaymentCycle)
       statement.setLong(8, bond.underwritingFee)
       statement.setBoolean(9, bond.autoRenew)
+      statement.setBigDecimal(10, bond.covenants.debtLimit.map(_.bigDecimal).orNull)
+      statement.setBigDecimal(11, bond.covenants.payoutLimit.map(_.bigDecimal).orNull)
+      statement.setBoolean(12, bond.covenants.noNewLoans)
+      statement.setObject(13, bond.firstCallCycle.map(Int.box).orNull)
+      statement.setBoolean(14, bond.junior)
       statement.executeUpdate()
       val keys = statement.getGeneratedKeys
       try {
@@ -98,7 +105,13 @@ object CorporateBondSource {
           lastPaymentCycle = resultSet.getInt("last_payment_cycle"),
           underwritingFee = resultSet.getLong("underwriting_fee"),
           autoRenew = resultSet.getBoolean("auto_renew"),
-          id = resultSet.getInt("id")
+          id = resultSet.getInt("id"),
+          covenants = BondCovenants(
+            debtLimit = Option(resultSet.getBigDecimal("debt_limit")).map(BigDecimal(_)),
+            payoutLimit = Option(resultSet.getBigDecimal("payout_limit")).map(BigDecimal(_)),
+            noNewLoans = resultSet.getBoolean("no_new_loans")),
+          firstCallCycle = Option(resultSet.getBigDecimal("first_call_cycle")).map(_.intValue),
+          junior = resultSet.getBoolean("junior")
         )
       }
       resultSet.close()

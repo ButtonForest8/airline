@@ -1,6 +1,9 @@
 package com.patson.model
 
-case class Loan(airlineId : Int, principal : Long, annualRate : BigDecimal, creationCycle : Int, lastPaymentCycle : Int, term : Int, var id : Int = 0) extends IdObject {
+import com.patson.model.bank.{Covenants, LoanCovenants}
+
+case class Loan(airlineId : Int, principal : Long, annualRate : BigDecimal, creationCycle : Int, lastPaymentCycle : Int, term : Int, var id : Int = 0,
+                covenants : LoanCovenants = LoanCovenants(), failedTests : Int = 0) extends IdObject {
   val WEEKS_PER_YEAR = 52
   val EARLY_PAYMENT_FEE_RATE = 0.01
   //Payment = P x (r / n) x (1 + r / n)^n(t)] / ((1 + r / n)^n(t) - 1)
@@ -34,11 +37,17 @@ case class Loan(airlineId : Int, principal : Long, annualRate : BigDecimal, crea
   }
 
 
-  val earlyRepaymentFee : (Int => Long) = (currentCycle : Int) => ((remainingPayment(currentCycle) - remainingPrincipal(currentCycle)) * 0.5).toLong //half of the remaining interest
+  //1% of what is repaid, as is usual for a term loan, or half of the remaining interest if that is less
+  val earlyRepaymentFee : (Int => Long) = (currentCycle : Int) => {
+    val halfOfInterest = (remainingPayment(currentCycle) - remainingPrincipal(currentCycle)) * 0.5
+    Math.max(0, Math.min(remainingPrincipal(currentCycle) * EARLY_PAYMENT_FEE_RATE, halfOfInterest)).toLong
+  }
   val earlyRepayment : (Int => Long) = (currentCycle : Int) => remainingPrincipal(currentCycle) + earlyRepaymentFee(currentCycle)
 
-
-
+  /** extra interest charged while a covenant is in breach, on top of the regular payment */
+  def weeklyStepUp(currentCycle : Int) : Long =
+    if (failedTests == 0 || currentCycle <= creationCycle) 0
+    else (BigDecimal(Math.max(0L, remainingPrincipal(currentCycle - 1))) * Covenants.stepUp(failedTests) / WEEKS_PER_YEAR).toLong
 }
 
 

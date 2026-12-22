@@ -6,11 +6,13 @@ import com.patson.model._
 import java.sql.Connection
 
 import com.patson.model.bank.LoanInterestRate
-import com.patson.model.bank.CorporateBond
+import com.patson.model.bank.{CorporateBond, LoanCovenants}
 
 
 
 object BankSource {
+  Meta.creditSchema
+
   def loadCorporateBondsByAirline(airlineId: Int): List[CorporateBond] = {
     CorporateBondSource.loadByAirline(airlineId)
   }
@@ -43,7 +45,7 @@ object BankSource {
   def saveLoan(loan: Loan) = {
      //open the hsqldb
     val connection = Meta.getConnection()
-    val preparedStatement = connection.prepareStatement("INSERT INTO " + LOAN_TABLE + "(airline, principal, annual_rate, creation_cycle, last_payment_cycle, term) VALUES(?,?,?,?,?,?)")
+    val preparedStatement = connection.prepareStatement("INSERT INTO " + LOAN_TABLE + "(airline, principal, annual_rate, creation_cycle, last_payment_cycle, term, max_leverage, min_cash, failed_tests) VALUES(?,?,?,?,?,?,?,?,?)")
     
     try {
       preparedStatement.setInt(1, loan.airlineId)
@@ -52,6 +54,9 @@ object BankSource {
       preparedStatement.setInt(4, loan.creationCycle)
       preparedStatement.setInt(5, loan.lastPaymentCycle)
       preparedStatement.setInt(6, loan.term)
+      preparedStatement.setBigDecimal(7, loan.covenants.maxLeverage.map(_.bigDecimal).orNull)
+      preparedStatement.setObject(8, loan.covenants.minCash.map(Long.box).orNull)
+      preparedStatement.setInt(9, loan.failedTests)
       preparedStatement.executeUpdate()
       preparedStatement.close()
     } finally {
@@ -73,6 +78,19 @@ object BankSource {
   
   
   
+  def updateLoanFailedTests(loanId : Int, failedTests : Int) : Unit = {
+    val connection = Meta.getConnection()
+    try {
+      val statement = connection.prepareStatement("UPDATE " + LOAN_TABLE + " SET failed_tests = ? WHERE id = ?")
+      statement.setInt(1, failedTests)
+      statement.setInt(2, loanId)
+      statement.executeUpdate()
+      statement.close()
+    } finally {
+      connection.close()
+    }
+  }
+
   def deleteLoan(loanId : Int) = {
     val connection = Meta.getConnection()
     try {
@@ -113,7 +131,11 @@ object BankSource {
             creationCycle = resultSet.getInt("creation_cycle"),
             lastPaymentCycle = resultSet.getInt("last_payment_cycle"),
             term = resultSet.getInt("term"),
-            id = resultSet.getInt("id"))
+            id = resultSet.getInt("id"),
+            covenants = LoanCovenants(
+              maxLeverage = Option(resultSet.getBigDecimal("max_leverage")).map(BigDecimal(_)),
+              minCash = Option(resultSet.getObject("min_cash")).map(_ => resultSet.getLong("min_cash"))),
+            failedTests = resultSet.getInt("failed_tests"))
       }
        
        loans.toList

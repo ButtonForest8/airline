@@ -1,12 +1,11 @@
 package com.patson.model
 
-import com.patson.data.{AirportAssetSource, BankSource}
-import com.patson.data.IncomeSource
+import com.patson.data.{AirportAssetSource, BankSource, CreditSource}
 import com.patson.data.CycleSource
 import com.patson.data.AirlineSource
 import com.patson.data.AirplaneSource
 import com.patson.data.LeaseSource
-import com.patson.model.bank.{BondMarket, BondMarketSnapshot, BondOffer}
+import com.patson.model.bank._
 
 object Bank {
   //val LOAN_TERMS = Map(52 -> 0.25 , 2 * 52 -> 0.28, 3 *52 -> 0.32, 5 * 52 -> 0.35)
@@ -16,69 +15,80 @@ object Bank {
   val MIN_LOAN_AMOUNT = 10000
   val MAX_LOAN_AMOUNT = 500000000 //500 million as max
   val LOAN_REAPPLY_MIN_INTERVAL = 13 //only every quarter
-  val LOAN_BASE_SPREAD = BigDecimal(0.04)
+  val LOAN_BASE_SPREAD = BigDecimal(0.04) //for lease accounting; loans are priced off the airline's credit rating
   val BOND_MARKET_RATE_UNAVAILABLE = "The simulated SOFR market rate is not available yet"
   def getMaxLoan(airlineId : Int) : LoanReply = {
-    val existingLoans = BankSource.loadLoansByAirline(airlineId)
-    
+    val currentCycle = CycleSource.loadCycle()
+    getMaxLoan(CreditSource.loadStanding(airlineId, currentCycle), currentCycle)
+  }
+
+  def getMaxLoan(standing : CreditStanding, currentCycle : Int) : LoanReply = {
+    val existingLoans = standing.loans
+
     if (existingLoans.size >= MAX_LOANS) {
       return LoanReply(0, Some("Only up to " + MAX_LOANS + " loans are allowed"))
     }
-    
-    val currentCycle = CycleSource.loadCycle()
-    
+    standing.loanRestriction(MIN_LOAN_AMOUNT).foreach { reason => return LoanReply(0, Some(reason)) }
+
     existingLoans.sortBy(_.creationCycle).lastOption.foreach { previousLoan =>//check the last loan if there's one
       val weeksFromLastLoan = currentCycle - previousLoan.creationCycle
       if (weeksFromLastLoan < LOAN_REAPPLY_MIN_INTERVAL) {
         return LoanReply(0, Some("Can only apply next loan in " + (LOAN_REAPPLY_MIN_INTERVAL - weeksFromLastLoan) + " weeks"))
       }
     }
-    
-    //base on previous month
-    val previousMonthCycle = currentCycle - currentCycle % 4 - 1
-    
-    val creditFromProfit : Option[Long] = IncomeSource.loadIncomeByAirline(airlineId, previousMonthCycle, Period.MONTHLY).map(_.operatingProfit * 13 * 2)
-    
-    val totalAssets = getAssets(airlineId)
-    
-    //offer 20% of the assets as credit
-    val creditFromAssets = (totalAssets * 0.2).toLong
-    
-    val totalCredit = creditFromAssets + creditFromProfit.getOrElse(0L)
-    
+
+    //20% of the assets a bank can take as security plus two years of operating profit
+    val totalCredit = (standing.profile.collateral * 0.2).toLong + standing.profile.annualOperatingProfit * 2
+
     //lessors' claims count against the airline's credit like any other debt
-    val liability = existingLoans.map(_.remainingPayment(currentCycle)).sum + getLeaseLiability(airlineId, currentCycle)
-    
-    var availableLoanAmount = totalCredit - liability
-    
-    if (availableLoanAmount >= MAX_LOAN_AMOUNT) {
-      availableLoanAmount = MAX_LOAN_AMOUNT
-    }
-    
+    val liability = existingLoans.map(_.remainingPayment(currentCycle)).sum + standing.profile.leases
+
+    val availableLoanAmount = List(
+      totalCredit - liability,
+      DebtPricing.debtCapacity(standing, refinancing = false),
+      standing.debtHeadroom.getOrElse(Long.MaxValue),
+      MAX_LOAN_AMOUNT.toLong
+    ).min
+
     if (availableLoanAmount >= MIN_LOAN_AMOUNT) {
-      return LoanReply(availableLoanAmount, None)
+      LoanReply(availableLoanAmount, None)
     } else {
-      return LoanReply(0, Some("The bank does not want to provide you any loan at this moment. Try to improve your profit."))
-    }
-  }
- 
-  def getLoanOptions(principal : Long) : List[Loan] = {
-    val currentCycle = CycleSource.loadCycle()
-    BankSource.loadLoanInterestRateByCycle(currentCycle) match {
-      case Some(currentRate) =>
-        getLoanOptions(principal, currentRate.annualRate + LOAN_BASE_SPREAD, currentCycle)
-      case None =>
-        List.empty[Loan]
+      LoanReply(0, Some("The bank does not want to provide you any loan at this moment. Try to improve your profit."))
     }
   }
 
+  /** a loan of the given size in every term, priced off the airline's credit, together with the covenants on offer */
+  def getLoanQuote(standing : CreditStanding, principal : Long, choice : LoanCovenantChoice, currentCycle : Int) : Either[String, LoanQuote] =
+    BankSource.loadLoanInterestRateByCycle(currentCycle).toRight(BOND_MARKET_RATE_UNAVAILABLE)
+      .map(sofr => quoteLoan(standing, principal, choice, sofr.annualRate, currentCycle))
+
+  def quoteLoan(standing : CreditStanding, principal : Long, choice : LoanCovenantChoice, sofr : BigDecimal, currentCycle : Int) : LoanQuote = {
+    val afterBorrowing = standing.profile.withLoan(principal, sofr + standing.rating.spread)
+    val spread = standing.pricingRating(afterBorrowing).spread * DebtPricing.LOAN_SPREAD_FACTOR
+    val leverageLimit = Covenants.leverageLimit(afterBorrowing)
+    val minimumCash = Covenants.minimumCash(afterBorrowing, principal)
+    val covenants = LoanCovenants(
+      maxLeverage = if (choice.leverage) leverageLimit.toOption else None,
+      minCash = if (choice.cash) minimumCash.toOption else None)
+    val discount = spread * (covenants.maxLeverage.fold(BigDecimal(0))(_ => Covenants.LEVERAGE_DISCOUNT) +
+      covenants.minCash.fold(BigDecimal(0))(_ => Covenants.CASH_DISCOUNT))
+
+    LoanQuote(
+      options = getLoanOptions(principal, DebtPricing.round(sofr + spread - discount), currentCycle).map(_.copy(covenants = covenants)),
+      leverageLimit = leverageLimit,
+      minimumCash = minimumCash,
+      leverageDiscount = DebtPricing.round(spread * Covenants.LEVERAGE_DISCOUNT),
+      cashDiscount = DebtPricing.round(spread * Covenants.CASH_DISCOUNT),
+      ratingAfterBorrowing = CreditScorecard.assess(afterBorrowing).rating,
+      leverageAfterBorrowing = afterBorrowing.leverage)
+  }
+
   def getLoanOptions(principal : Long, annualRate : BigDecimal, currentCycle : Int) = {
-      val rateIncrementPerYear = 0.005 //0.5% more every extra year
       LOAN_TERMS.map { term =>
         //Payment = P x (r / n) x (1 + r / n)^n(t)] / ((1 + r / n)^n(t) - 1)
         val years = term / WEEKS_PER_YEAR
         val baseAnnualRate = annualRate
-        val annualRateByTerm = baseAnnualRate + (years - 1) * rateIncrementPerYear
+        val annualRateByTerm = baseAnnualRate + (years - 1) * DebtPricing.LOAN_TERM_PREMIUM_PER_YEAR
         Loan(airlineId = 0, principal = principal, annualRate = annualRateByTerm, creationCycle = currentCycle, lastPaymentCycle = currentCycle, term = term)
       }
   }
@@ -132,39 +142,23 @@ object Bank {
     else Some(debt.map { case (principal, rate) => principal * rate }.sum / totalPrincipal)
   }
 
-  def getBondMarket(airlineId: Int, currentCycle: Int): Either[String, BondMarketSnapshot] = {
-    BankSource.loadLoanInterestRateByCycle(currentCycle) match {
-      case None => Left(BOND_MARKET_RATE_UNAVAILABLE)
-      case Some(marketRate) =>
-        val bonds = BankSource.loadCorporateBondsByAirline(airlineId)
-        val activeBonds = bonds.filter(_.maturityCycle > currentCycle)
-        val outstandingDebt = getOutstandingDebt(airlineId, currentCycle) + getLeaseLiability(airlineId, currentCycle)
-        val balance = AirlineSource.loadAirlineById(airlineId, false).map(_.getBalance()).getOrElse(0L)
-        val assetBase = Math.max(0L, getAssets(airlineId) + Math.max(0L, balance))
-        val previousMonthCycle = currentCycle - currentCycle % 4 - 1
-        val annualOperatingProfit = IncomeSource
-          .loadIncomeByAirline(airlineId, previousMonthCycle, Period.MONTHLY)
-          .map(_.operatingProfit * 13)
-          .getOrElse(0L)
-        val maxIssueAmount =
-          if (activeBonds.size >= BondMarket.MAX_OUTSTANDING_BONDS) 0L
-          else BondMarket.maxIssueAmount(assetBase, outstandingDebt, annualOperatingProfit)
+  /** @param refinancing the issue replaces a bond that matures at this moment */
+  def getBondMarket(airlineId: Int, currentCycle: Int, refinancing: Boolean = false, junior: Boolean = false): Either[String, BondMarketSnapshot] =
+    BankSource.loadLoanInterestRateByCycle(currentCycle)
+      .orElse(if (refinancing) BankSource.loadLoanInterestRateByCycle(currentCycle - 1) else None) //bonds mature before the new week has a rate
+      .toRight(BOND_MARKET_RATE_UNAVAILABLE)
+      .map(rate => BondMarketSnapshot(currentCycle, rate.annualRate, CreditSource.loadStanding(airlineId, currentCycle), refinancing, junior))
 
-        Right(BondMarketSnapshot(
-          cycle = currentCycle,
-          sofr = marketRate.annualRate,
-          maxIssueAmount = maxIssueAmount,
-          outstandingDebt = outstandingDebt,
-          assetBase = assetBase,
-          annualOperatingProfit = annualOperatingProfit,
-          outstandingBondCount = activeBonds.size
-        ))
-    }
-  }
-
-  def getBondOffer(airlineId: Int, principal: Long, term: Int, currentCycle: Int): Either[String, BondOffer] = {
-    getBondMarket(airlineId, currentCycle).flatMap(BondMarket.estimateOffer(principal, term, _))
-  }
-  
   case class LoanReply(maxLoan : Long, rejectionOption : Option[String])
+
+  /** a covenant that is not on offer comes with the reason */
+  case class LoanQuote(
+    options : List[Loan],
+    leverageLimit : Either[String, BigDecimal],
+    minimumCash : Either[String, Long],
+    leverageDiscount : BigDecimal,
+    cashDiscount : BigDecimal,
+    ratingAfterBorrowing : CreditRating,
+    leverageAfterBorrowing : Option[Double]
+  )
 }

@@ -71,6 +71,33 @@ java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.Corpora
 
 Bond auto-renewal can be enabled per bond from the financing screen. At maturity, the game attempts to refinance the face value at the then-current market yield and deducts the new underwriting fee; if the market will not underwrite the issue, the bond matures normally and principal is repaid.
 
+## Credit ratings and covenants
+
+Every airline has a credit rating from AAA to CCC, shown on the financing screen. It sets the interest rate on new loans and bonds and how much lenders will advance. Interest is SOFR plus a spread for the rating, from 0.6 points at AAA to 9.5 at CCC (banks ask 15% less than bondholders), plus smaller premiums for term and issue size.
+
+- **Scorecard:** leverage (debt including leases / EBITDAR) 30%, profitability 20%, size 20%, interest cover 15% and liquidity 15%, on annualized results of the latest half year. The one-off cost of opening routes is left out.
+- **Ceilings:** B without positive earnings, B+ with less than 13 weeks of results, BB+ below $100M and BBB+ below $1B of yearly revenue, CCC when out of cash or in default.
+- **Reviews:** every 4 weeks, one notch at a time, or two when the numbers are far off. New debt is priced at the weaker of the published rating and what the numbers would say after borrowing.
+
+Covenants are optional promises that take a share off the credit spread, so they save the most for weak airlines.
+
+| Covenant | Saves | Effect |
+| --- | --- | --- |
+| Loan: leverage cap | 15% of spread | Tested every 13 weeks, with 35% headroom at signing |
+| Loan: minimum cash | 10% | Tested every 13 weeks |
+| Bond: debt limit | 12% | No new loans or bonds that take leverage above the limit |
+| Bond: payout limit | 8% | No dividends or buybacks above 2.5x leverage |
+| Bond: no new bank loans | 10% | Until the bond is repaid |
+
+Two more choices are made when issuing a bond:
+
+- **Callable:** adds 0.1 points plus 8% of the spread to the yield. Once two fifths of the term have passed, the bond can be redeemed for half a year's coupon, falling to nothing at maturity. Before that, and at any time for a bond that is not callable, redeeming costs a make-whole payment: the remaining interest and principal discounted at SOFR + 0.5%, less the principal.
+- **Junior:** ranks behind all other debt and adds 0.5 points plus half the spread. Only half of it (and of its coupon) counts as debt in the rating, leverage covenants and debt limits, and it may be issued while a loan covenant is in breach. Terms are 5 or 7 years, without covenants, up to 15% of the airline's assets.
+
+A failed loan test costs 0.5% of the outstanding loan, raises its rate by 1% (up to 3%) and stops new debt (except junior bonds) and payouts until the airline meets the limit again. From the third failed test the loan is in default, and the bank takes its money back if the airline can afford it. A warning is logged 4 weeks ahead of a test. The debt and payout limits on bonds are suspended while the airline is investment grade (BBB- or better).
+
+Loans can be repaid early for at most 1%. Bonds issued before call terms were a choice stay callable at any time. Existing databases are updated on start.
+
 ## Aircraft leasing
 
 Popular Airbus and Boeing types (the A320 and A330-300 / A330-900neo / A350 families, and the 737, 787 and 777-300ER) can be leased as well as bought.

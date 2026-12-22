@@ -1199,6 +1199,45 @@ iframe.clip {
     margin-bottom: 20px;
 }
 
+.creditHeadline {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin: 10px 0 15px;
+}
+
+.creditBadge {
+    min-width: 70px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background-color: #b5651d;
+    color: white;
+    font-size: 24px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.creditBadge.investmentGrade {
+    background-color: #3a7d44;
+}
+
+.creditScore {
+    height: 10px;
+    border-radius: 5px;
+    background-color: rgba(128, 128, 128, 0.3);
+    overflow: hidden;
+}
+
+.creditScore > div {
+    height: 100%;
+    background-color: #4f8fc0;
+}
+
+.covenantChoice {
+    display: block;
+    cursor: pointer;
+}
+
 /* Rotatable airplane model: the canvas covers the poster image once it has been drawn */
 .modelIllustration .airplane3d {
 	position: absolute;

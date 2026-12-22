@@ -281,6 +281,7 @@ function promptBuyAirplane(modelId, condition, price, deliveryTime, explicitHome
     showModelIllustration($('#buyAirplaneModal .modelIllustration'), model)
 
     $('#buyAirplaneModal .modelName').text(model.name)
+    updateFleetVarietyNote($('#buyAirplaneModal .fleetVarietyNote'), model)
     if (deliveryTime == 0) {
 		$('#buyAirplaneModal .delivery').text("immediate")
 		$('#buyAirplaneModal .delivery').removeClass('warning')
@@ -562,6 +563,7 @@ function updateModelInfo(modelId) {
 	} else {
 		enableButton($('#airplaneModelDetails .add'))
 	}
+	updateFleetVarietyNote($('#airplaneModelDetails .fleetVarietyNote'), model)
 	updateLeaseButton($('#airplaneModelDetails .leaseButton'), model)
 	$('#airplaneModelDetails .raiseMoneyButton').toggle(isTooExpensive(model))
 }
@@ -625,6 +627,7 @@ function selectAirplaneModel(model) {
 	} else {
 		enableButton($('#airplaneCanvas .add'))
 	}
+	updateFleetVarietyNote($('#airplaneCanvas .fleetVarietyNote'), model)
 	updateLeaseButton($('#airplaneCanvas .leaseButton'), model)
 	$('#airplaneCanvas .raiseMoneyButton').toggle(isTooExpensive(model))
 	loadAirplaneModelStats(model)
@@ -1404,6 +1407,57 @@ function populateHangerModels() {
     toggleCondition($container, $("#airplaneCanvas div.hangar .toggleConditionBox"))
 }
 
+//one model of one family is the cheapest fleet to maintain
+function getOptimalMaintenanceFactor(info) {
+    return info.baseFactor + info.familyFactor + info.modelFactor
+}
+
+//tells what adding this model does to the maintenance cost of the whole fleet
+function updateFleetVarietyNote($note, model) {
+    $note.hide().empty().data('modelId', model.id)
+    $.ajax({
+        type: 'GET',
+        url: "airlines/" + activeAirline.id + "/maintenance-factor",
+        dataType: 'json',
+        success: function(info) {
+            if ($note.data('modelId') != model.id) { //another model was selected in the meantime
+                return
+            }
+            if (info.families.length == 0 || info.models.includes(model.name)) { //no extra variety
+                return
+            }
+            var isNewFamily = !info.families.includes(model.family)
+            var addedFactor = info.modelFactor + (isNewFamily ? info.familyFactor : 0)
+            var text = (isNewFamily ? "New airplane family" : "New model in a family you already operate")
+                + ": maintenance of your whole fleet goes up " + (addedFactor / info.factor * 100).toFixed(0) + "%"
+            var addedCost = Math.round(info.baseWeeklyCost * addedFactor)
+            if (addedCost > 0) {
+                text += ", $" + commaSeparateNumber(addedCost) + " more per week for the airplanes you fly today"
+            }
+            $note.toggleClass('warning', isNewFamily).text(text + ".").show()
+        },
+        error: function(jqXHR, textStatus, errorThrown) {
+            console.log(JSON.stringify(jqXHR));
+            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
+        }
+    });
+}
+
+function updateFleetVarietySummary(info) {
+    var $summary = $('div.maintenanceFactorSection .fleetVarietySummary')
+    var excessFactor = info.factor - getOptimalMaintenanceFactor(info)
+    if (info.models.length <= 1) {
+        $summary.removeClass('warning').text("Optimal: a fleet of a single model has the lowest maintenance cost. Every other family or model you add makes the whole fleet more expensive to maintain.")
+        return
+    }
+    var text = "Your fleet variety makes maintenance " + (excessFactor / getOptimalMaintenanceFactor(info) * 100).toFixed(0) + "% more expensive than a fleet of a single model"
+    var excessCost = Math.round(info.baseWeeklyCost * excessFactor)
+    if (excessCost > 0) {
+        text += ", $" + commaSeparateNumber(excessCost) + " extra per week"
+    }
+    $summary.addClass('warning').text(text + ". There is no limit on airplane families, but every one you add raises the cost of all your airplanes.")
+}
+
 function populateMaintenanceFactor() {
     $.ajax({
           type: 'GET',
@@ -1411,6 +1465,7 @@ function populateMaintenanceFactor() {
           contentType: 'application/json; charset=utf-8',
           dataType: 'json',
           success: function(result) {
+            updateFleetVarietySummary(result)
             $('div.maintenanceFactorSection .factor').text(Number(result.factor).toFixed(2))
             $('div.maintenanceFactorSection .baseFactor').text(result.baseFactor)
             $('div.maintenanceFactorSection .familyFactor').text(result.familyFactor)

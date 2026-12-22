@@ -447,10 +447,6 @@ case class AirlineGrade(value : Int, reputationCeiling : Int, description: Strin
     }
 
   }
-
-  val getModelFamilyLimit =  {
-    Math.max(2, Math.min(10, value))
-  }
 }
 
 object AirlineGrade {

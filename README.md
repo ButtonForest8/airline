@@ -104,6 +104,10 @@ A failed loan test costs 0.5% of the outstanding loan, raises its rate by 1% (up
 
 Loans can be repaid early for at most 1%. Bonds issued before call terms were a choice stay callable at any time. Existing databases are updated on start.
 
+## Fleet variety
+
+There is no limit on how many airplane families an airline operates. Variety costs money instead: the maintenance cost of every airplane is multiplied by 0.4 + 0.1 per family + 0.02 per model, counting everything in the fleet, leased airplanes included. A single model gives the lowest factor, 0.52. The hangar shows the weekly cost of the current variety, and the purchase and lease screens show what a new family or model would add. The factors are in `AirplaneMaintenanceUtil.scala`.
+
 ## Aircraft leasing
 
 Popular Airbus and Boeing types (the A320 and A330-300 / A330-900neo / A350 families, and the 737, 787 and 777-300ER) can be leased as well as bought.

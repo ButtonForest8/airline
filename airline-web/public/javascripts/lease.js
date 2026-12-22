@@ -39,6 +39,7 @@ function promptLeaseAirplane(modelId, fromPlanLink, explicitHomeAirportId) {
             leaseQuote = quote
             $modal.data({ modelId : modelId, fromPlanLink : fromPlanLink })
             $modal.find('.modelName').text(model.name)
+            updateFleetVarietyNote($modal.find('.fleetVarietyNote'), model)
             $modal.find('.delivery').text(quote.deliveryTime == 0 ? "immediate" : quote.deliveryTime + " weeks")
                 .toggleClass('warning', quote.deliveryTime != 0)
             $modal.find('.quantity').val(1)

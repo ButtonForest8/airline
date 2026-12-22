@@ -1034,6 +1034,7 @@
 										<div class="label"><h5>Delivery Time:</h5></div>
 										<div class="value delivery"></div>
 									</div>
+									<div class="fleetVarietyNote" style="display: none;"></div>
 									<div class="button add" onclick="promptBuyNewAirplane($('#airplaneModelDetails .selectedModel').val(), true, $('#planLinkFromAirportId').val())">Purchase</div>
 									<div class="button leaseButton" style="display: none;" onclick="if (!$(this).hasClass('disabled')) promptLeaseAirplane($('#airplaneModelDetails .selectedModel').val(), true, $('#planLinkFromAirportId').val())">Lease</div>
 									<div class="button raiseMoneyButton" style="display: none;" onclick="openFinancing()">Raise Money</div>
@@ -1656,6 +1657,7 @@
 													<ul class="modelList"></ul>
 												</span>
 											</span>
+											<div class="fleetVarietySummary"></div>
     										<div class="remarks" style="margin-top:10px;">Airplane maintenance cost is multiplied by this factor. Maintenance factor =&nbsp;<span class="baseFactor"></span>&nbsp;+&nbsp;<span class="familyFactor"></span>&nbsp;* Airplane Family # +&nbsp;<span class="modelFactor"></span>&nbsp;* Airplane Model #</div>
 										</div>
 										<h4 style="margin-top:10px;">Preferred Suppliers</h4>
@@ -1796,6 +1798,7 @@
 									</div>
 									<input type="hidden" class="selectedModel"/>
 								</div>
+								<div class="fleetVarietyNote" style="display: none;"></div>
 								<div class="button add" onclick="promptBuyNewAirplane($('#airplaneCanvas .selectedModel').val(), false)">Purchase</div>
 								<div class="button leaseButton" style="display: none;" onclick="if (!$(this).hasClass('disabled')) promptLeaseAirplane($('#airplaneCanvas .selectedModel').val(), false)">Lease</div>
 								<div class="button raiseMoneyButton" style="display: none;" onclick="openFinancing()">Raise Money</div>
@@ -5426,6 +5429,7 @@
 					</div>
 				</div>
 			</div>
+			<div class="fleetVarietyNote" style="display: none;"></div>
 			<div class="button add">Purchase</div>
 			<div class="button" onclick="closeModal($('#buyAirplaneModal'))")>Cancel</div>
 		</div>
@@ -5485,6 +5489,7 @@
 					<div class="cell buyPrice"></div>
 				</div>
 			</div>
+			<div class="fleetVarietyNote" style="display: none;"></div>
 			<div class="remarks" style="margin: 8px 0;">The lease cannot be cancelled for free: returning early costs 35% of the rent still to be paid (at least 4 weeks). You cannot sell or replace a leased airplane.</div>
 			<div class="button add confirm" onclick="if (!$(this).hasClass('disabled')) confirmLease()">Sign Lease</div>
 			<div class="button" onclick="closeModal($('#leaseAirplaneModal'))">Cancel</div>

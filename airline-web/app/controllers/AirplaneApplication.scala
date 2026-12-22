@@ -213,11 +213,8 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
       (countryCode, AirlineCountryRelationship.getAirlineCountryRelationship(countryCode, airline))
     }.toMap
 
-    val ownedModels = AirplaneOwnershipCache.getOwnership(airline.id).map(_.model).toSet
-
-
     models.map { model =>
-      (model, getRejection(model, 1, countryRelations(model.countryCode), ownedModels, airline))
+      (model, getRejection(model, 1, countryRelations(model.countryCode), airline))
     }.toMap
     
   }
@@ -225,32 +222,23 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
   def getRejection(model: Model, quantity : Int, airline : Airline) : Option[String] = {
     val relationship = AirlineCountryRelationship.getAirlineCountryRelationship(model.countryCode, airline)
 
-    val ownedModels = AirplaneOwnershipCache.getOwnership(airline.id).map(_.model).toSet
-    getRejection(model, quantity, relationship, ownedModels, airline)
+    getRejection(model, quantity, relationship, airline)
   }
   
-  def getRejection(model: Model, quantity : Int, relationship : AirlineCountryRelationship, ownedModels : Set[Model], airline : Airline) : Option[String]= {
-    getAcquisitionRejection(model, relationship, ownedModels, airline).orElse {
+  def getRejection(model: Model, quantity : Int, relationship : AirlineCountryRelationship, airline : Airline) : Option[String]= {
+    getAcquisitionRejection(model, relationship, airline).orElse {
       val cost: Long = model.price.toLong * quantity
       if (cost > airline.getBalance()) Some("Not enough cash to purchase this airplane model") else None
     }
   }
 
   /** what stands in the way of operating a model, however it is paid for */
-  private def getAcquisitionRejection(model: Model, relationship : AirlineCountryRelationship, ownedModels : Set[Model], airline : Airline) : Option[String]= {
+  private def getAcquisitionRejection(model: Model, relationship : AirlineCountryRelationship, airline : Airline) : Option[String]= {
     if (airline.getHeadQuarter().isEmpty) { //no HQ
       return Some("Must build HQs before purchasing any airplanes")
     }
     if (!model.purchasableWithRelationship(relationship.relationship)) {
       return Some(s"The manufacturer refuses to sell " + model.name + s" to your airline until your relationship with ${CountryCache.getCountry(model.countryCode).get.name} is improved to at least ${Model.BUY_RELATIONSHIP_THRESHOLD}")
-    }
-
-
-    val ownedModelFamilies = ownedModels.map(_.family)
-
-    if (!ownedModelFamilies.contains(model.family) && ownedModelFamilies.size >= airline.airlineGrade.getModelFamilyLimit) {
-      val familyToken = if (ownedModelFamilies.size <= 1) "family" else "families"
-      return Some("Can only own up to " + airline.airlineGrade.getModelFamilyLimit + " different airplane " + familyToken + " at current airline grade")
     }
 
     return None
@@ -269,14 +257,6 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
     val relationship = AirlineCountryRelationship.getAirlineCountryRelationship(model.countryCode, airline)
     if (!model.purchasableWithRelationship(relationship.relationship)) {
       val rejection = s"Cannot buy used airplane of " + model.name + s" until your relationship with ${CountryCache.getCountry(model.countryCode).get.name} is improved to at least ${Model.BUY_RELATIONSHIP_THRESHOLD}"
-      return usedAirplanes.map((_, rejection)).toMap
-    }
-    
-    val ownedModels = AirplaneOwnershipCache.getOwnership(airline.id).map(_.model).toSet
-    val ownedModelFamilies = ownedModels.map(_.family)
-    if (!ownedModelFamilies.contains(model.family) && ownedModelFamilies.size >= airline.airlineGrade.getModelFamilyLimit) {
-      val familyToken = if (ownedModelFamilies.size <= 1) "family" else "families"
-      val rejection = "Can only own up to " + airline.airlineGrade.getModelFamilyLimit + " different airplane " + familyToken + " at current airline grade"
       return usedAirplanes.map((_, rejection)).toMap
     }
     
@@ -732,8 +712,7 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
       Some(s"Lessors do not offer the ${model.name}")
     } else {
       val relationship = AirlineCountryRelationship.getAirlineCountryRelationship(model.countryCode, airline)
-      val ownedModels = AirplaneOwnershipCache.getOwnership(airline.id).map(_.model).toSet
-      getAcquisitionRejection(model, relationship, ownedModels, airline)
+      getAcquisitionRejection(model, relationship, airline)
     }
   }
 
@@ -878,10 +857,17 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
   def getMaintenanceFactor(airlineId : Int) = AuthenticatedAirline(airlineId) { request =>
     val info = AirplaneOwnershipCache.getOwnershipInfo(airlineId)
 
+    //weekly maintenance at a factor of 1. Only airplanes in service on a route are charged, same as LinkSimulation
+    val assignments = AirplaneSource.loadAirplaneLinkAssignmentsByOwner(airlineId)
+    val baseWeeklyCost = info.airplanes.filter { airplane =>
+      airplane.isReady && assignments.get(airplane.id).exists(!_.isEmpty)
+    }.map(_.model.baseMaintenanceCost.toLong).sum * request.user.getMaintenanceQuality() / Airline.MAX_MAINTENANCE_QUALITY
+
     Ok(Json.obj("factor" -> AirplaneMaintenanceUtil.getMaintenanceFactor(airlineId),
       "baseFactor" -> AirplaneMaintenanceUtil.BASE_MAINTENANCE_FACTOR,
       "familyFactor" -> AirplaneMaintenanceUtil.PER_FAMILY_MAINTENANCE_FACTOR,
       "modelFactor" -> AirplaneMaintenanceUtil.PER_MODEL_MAINTENANCE_FACTOR,
+      "baseWeeklyCost" -> baseWeeklyCost.toLong,
       "families" -> Json.toJson(info.families.toList.sorted),
       "models" -> Json.toJson(info.models.map(_.name).toList.sorted),
     ))

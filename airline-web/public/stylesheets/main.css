@@ -1272,6 +1272,10 @@ iframe.clip {
     width: 100%;
 }
 
+.fleetVarietyNote, .fleetVarietySummary {
+    margin: 8px 0;
+}
+
 .financeQuote .warning {
     margin: 8px 0;
 }

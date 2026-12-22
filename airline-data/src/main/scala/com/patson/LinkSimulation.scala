@@ -87,7 +87,7 @@ object LinkSimulation {
 
     simulateLinkError(flightLinks)
     
-    val PassengerConsumptionResult(consumptionResult: scala.collection.immutable.Map[(PassengerGroup, Airport, Route), Int], missedPassengerResult : immutable.Map[(PassengerGroup, Airport), Int])= PassengerSimulation.passengerConsume(demand, links)
+    val PassengerConsumptionResult(consumptionResult, missedDemandChunks) = PassengerSimulation.passengerConsume(demand, links)
     
     //generate statistic 
     println("Generating flight stats")
@@ -110,9 +110,9 @@ object LinkSimulation {
           val olympicsConsumptions = consumptionResult.filter {
             case ((passengerGroup, _, _), _) => passengerGroup.passengerType == PassengerType.OLYMPICS
           }
-          val missedOlympicsPassengers = missedPassengerResult.filter {
-            case ((passengerGroup, _), _) => passengerGroup.passengerType == PassengerType.OLYMPICS
-          }
+          val missedOlympicsPassengers : immutable.Map[(PassengerGroup, Airport), Int] = missedDemandChunks.view.filter {
+            case (passengerGroup, _, _) => passengerGroup.passengerType == PassengerType.OLYMPICS
+          }.toList.groupMapReduce { case (passengerGroup, toAirport, _) => (passengerGroup, toAirport) } (_._3) (_ + _)
           val olympicsCountryStats = generateOlympicsCountryStats(cycle, olympicsConsumptions, missedOlympicsPassengers)
           EventSource.saveOlympicsCountryStats(olympics.id, olympicsCountryStats)
           val olympicsAirlineStats = generateOlympicsAirlineStats(cycle, olympicsConsumptions)

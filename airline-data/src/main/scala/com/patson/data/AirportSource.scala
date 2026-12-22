@@ -292,17 +292,6 @@ object AirportSource {
           //load assets
           airport.initAssets(AirportAssetSource.loadAirportAssetsByAirport(airport.id, Some(airport))) //pass the airport loaded so far to avoid cyclic load
 
-          val loyaltyStatement = connection.prepareStatement("SELECT airline, loyalty FROM " + AIRLINE_APPEAL_TABLE + " WHERE airport = ?")
-          loyaltyStatement.setInt(1, airport.id)
-          val loyaltyResultSet = loyaltyStatement.executeQuery()
-          while (loyaltyResultSet.next()) {
-            val airlineId = loyaltyResultSet.getInt("airline")
-            //airlineAppeals.put(airlineId, AirlineAppeal(loyaltyResultSet.getDouble("loyalty"), loyaltyResultSet.getDouble("awareness")))
-          }
-
-          loyaltyResultSet.close()
-          loyaltyStatement.close()
-
           val airlineBaseStatement = connection.prepareStatement("SELECT * FROM " + AIRLINE_BASE_TABLE + " WHERE airport = ?")
           airlineBaseStatement.setInt(1, airport.id)
 

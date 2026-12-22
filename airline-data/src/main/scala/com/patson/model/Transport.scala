@@ -64,40 +64,32 @@ abstract class Transport extends IdObject{
 
   import FlightType._
   /**
-    * Find seats at or below the requestedLinkClass
+    * Find the class with seats available, at or below the requested link class
     *
-    * Returns the tuple of the matching class and seats available for that class
+    * Returns null if there is none. Not an Option as this is called for every link by every passenger group
     */
-  def availableSeatsAtOrBelowClass(targetLinkClass : LinkClass) : Option[(LinkClass, Int)] = {
-    if (targetLinkClass == ECONOMY) {
-      if (availableSeats(ECONOMY) > 0) {
-        return Some(ECONOMY, availableSeats(ECONOMY))
+  def availableClassAtOrBelow(targetLinkClass : LinkClass) : LinkClass = {
+    val seats = availableSeats
+    if (seats(targetLinkClass) > 0) {
+      return targetLinkClass
+    }
+    if (targetLinkClass.level > ECONOMY.level) {
+      val classDiff = flightType match {
+        case SHORT_HAUL_DOMESTIC | SHORT_HAUL_INTERCONTINENTAL | SHORT_HAUL_INTERNATIONAL => targetLinkClass.level - 1//accept all classes
+        case _ => 1
       }
-    } else {
-      if (availableSeats(targetLinkClass) > 0) {
-        return Some(targetLinkClass, availableSeats(targetLinkClass))
-      } else  {
-        if (targetLinkClass.level > ECONOMY.level) {
-          val classDiff = flightType match {
-            case SHORT_HAUL_DOMESTIC | SHORT_HAUL_INTERCONTINENTAL | SHORT_HAUL_INTERNATIONAL => targetLinkClass.level - 1//accept all classes
-            case _ => 1
-          }
-          val lowestAcceptableLevel = targetLinkClass.level - classDiff
-          var level = targetLinkClass.level - 1
+      val lowestAcceptableLevel = targetLinkClass.level - classDiff
+      var level = targetLinkClass.level - 1
 
-          while (level >= lowestAcceptableLevel) {
-            val lowerClass = LinkClass.fromLevel(level)
-            val seatsAvailable = availableSeats(lowerClass)
-            if (seatsAvailable > 0) {
-              return Some(lowerClass, seatsAvailable)
-            }
-            level -= 1
-          }
+      while (level >= lowestAcceptableLevel) {
+        val lowerClass = LinkClass.fromLevel(level)
+        if (seats(lowerClass) > 0) {
+          return lowerClass
         }
+        level -= 1
       }
     }
-
-    return None
+    null
   }
 }
 

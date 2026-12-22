@@ -421,9 +421,15 @@ class FlightPreferencePool(preferencesWithWeight : List[(FlightPreference, Int)]
 //      Range(0, entry._2, 1).foldRight(List[FlightPreference]())((_, childFoldList) => entry._1 :: childFoldList) ::: foldList
 //  }
   
+  /**
+    * The preferences to draw from. A preference with higher weight appears more than once
+    */
+  def getApplicablePreferences(linkClass: LinkClass, fromAirport : Airport, toAirport : Airport) : Vector[FlightPreference] = {
+    pool(linkClass).filter(_.isApplicable(fromAirport, toAirport)).toVector
+  }
+
   def draw(linkClass: LinkClass, fromAirport : Airport, toAirport : Airport) : FlightPreference = {
-    //Random.shuffle(pool).apply(0)
-    val poolForClass = pool(linkClass).filter(_.isApplicable(fromAirport, toAirport))
+    val poolForClass = getApplicablePreferences(linkClass, fromAirport, toAirport)
     poolForClass(ThreadLocalRandom.current().nextInt(poolForClass.length))
   }
 }

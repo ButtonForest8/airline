@@ -16,19 +16,10 @@ object AviationHubSimulation {
   }
 
   def simulate(allAirports : List[Airport], linkRidershipDetails : immutable.Map[(PassengerGroup, Airport, Route), Int], cycle : Int) : Map[Airport, Long] = {
-    val airportDirectDemand = mutable.HashMap[Airport, Long]()
+    val plainDemandByAirport = DemandGenerator.computePlainDemandByAirport(allAirports)
+    val airportDirectDemand : Map[Airport, Long] = allAirports.map(airport => (airport, plainDemandByAirport.getOrElse(airport, 0L))).toMap
 
-    allAirports.foreach { airport =>
-      airportDirectDemand.put(airport, 0)
-    }
-
-    DemandGenerator.computeDemand(cycle, allAirports, plainDemand = true).foreach {
-      case (group, toAirport, pax) =>
-        airportDirectDemand.put(group.fromAirport, airportDirectDemand(group.fromAirport) + pax)
-        airportDirectDemand.put(toAirport, airportDirectDemand(toAirport) + pax)
-    }
-
-    val updatingAirports = computeUpdatingAirports(airportDirectDemand.toMap, getPaxByAirport(linkRidershipDetails))
+    val updatingAirports = computeUpdatingAirports(airportDirectDemand, getPaxByAirport(linkRidershipDetails))
 
     updatingAirports.foreach {
       case (airport, strength) =>
@@ -39,7 +30,7 @@ object AviationHubSimulation {
         }
     }
 
-    airportDirectDemand.toMap
+    airportDirectDemand
   }
 
   def computeUpdatingAirports(airportDirectDemand : Map[Airport, Long], paxByAirport: Map[Airport, Long]) : Map[Airport, Int] = {

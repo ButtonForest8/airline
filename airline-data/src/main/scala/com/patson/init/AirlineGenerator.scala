@@ -29,7 +29,7 @@ object AirlineGenerator extends App {
   mainFlow
   
   def mainFlow() = {
-    generateAirlines(250)
+    generateAirlines(args.headOption.map(_.toInt).getOrElse(250)) //optional argument: number of airlines, handy for load tests
     
     println("DONE Creating airlines")
 
@@ -129,8 +129,8 @@ object AirlineGenerator extends App {
               var remainingFrequency = frequency
               for (i <- 0 until airplanesRequired) {
                 val newAirplane = Airplane(model = model, owner = airline, constructedCycle = 0 , purchasedCycle = 0, condition =  Airplane.MAX_CONDITION, depreciationRate = 0, value = model.price)
+                newAirplane.assignDefaultConfiguration() //before saving, otherwise the airplane is stored without seats
                 AirplaneSource.saveAirplanes(List(newAirplane))
-                newAirplane.assignDefaultConfiguration()
                 val frequencyForThis = if (remainingFrequency > maxFrequencyPerAirplane) maxFrequencyPerAirplane else remainingFrequency
                 val flightMinutesForThis = frequencyForThis * flightMinutesRequired
                 assignedAirplanes.put(newAirplane, LinkAssignment(frequencyForThis, flightMinutesForThis))

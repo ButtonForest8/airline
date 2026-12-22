@@ -1,10 +1,10 @@
 package com.patson
 
-import java.util.{ArrayList, Collections}
 import com.patson.data.{AirportSource, CountrySource, EventSource}
 import com.patson.model.event.{EventType, Olympics}
 import com.patson.model.{PassengerType, _}
 
+import java.util
 import java.util.concurrent.ThreadLocalRandom
 import scala.collection.immutable.Map
 import scala.collection.mutable
@@ -88,84 +88,97 @@ object DemandGenerator {
 //    
 //    actorSystem.shutdown()
 //  }
-  import scala.collection.JavaConverters._
+  def computeDemand(cycle: Int, airports : List[Airport]) : List[(PassengerGroup, Airport, Int)] = {
+    val allDemands = computeBaseDemand(airports) ++ generateEventDemand(cycle, airports)
 
-
-
-  def computeDemand(cycle: Int, sourceAirports : List[Airport], plainDemand : Boolean = false) : List[(PassengerGroup, Airport, Int)] = {
-    val airports =
-      if (plainDemand) {
-        sourceAirports.map(airport => {
-          val clone = airport.copy()
-          clone.initAssets(List.empty)
-          clone.initFeatures(airport.features.filter(_.featureType != AirportFeatureType.AVIATION_HUB))
-          clone.initAirlineBases(List.empty)
-          clone
-        })
-      } else {
-        sourceAirports
-      }
-
-    val allDemands = new ArrayList[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])]()
-	  
-	  val countryRelationships = CountrySource.getCountryMutualRelationships()
-	  airports.foreach {  fromAirport =>
-	    val demandList = Collections.synchronizedList(new ArrayList[(Airport, (PassengerType.Value, LinkClassValues))]())
-	    airports.par.foreach { toAirport =>
-//	      if (fromAirport != toAirport) {
-          val relationship = countryRelationships.getOrElse((fromAirport.countryCode, toAirport.countryCode), 0)
-          val businessDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.BUSINESS)
-          val touristDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.TOURIST)
-    	          
-          if (businessDemand.total > 0) {
-            demandList.add((toAirport, (PassengerType.BUSINESS, businessDemand)))
-          } 
-          if (touristDemand.total > 0) {
-            demandList.add((toAirport, (PassengerType.TOURIST, touristDemand)))
-          }
-//	      }
-	    }
-	    allDemands.add((fromAirport, demandList.asScala.toList))
+    //for each city generate different preferences. Not in parallel, as the ids of the preferences come from a shared counter
+    val allDemandsWithPreferences = allDemands.map {
+      case (fromAirport, toAirportsWithDemand) => (fromAirport, toAirportsWithDemand, getFlightPreferencePoolOnAirport(fromAirport))
     }
 
-    val allDemandsAsScala = allDemands.asScala
-
-    if (!plainDemand) {
-      allDemandsAsScala.appendAll(generateEventDemand(cycle, airports))
-    }
-
-	  val baseDemandChunkSize = 10
-	  
-	  val allDemandChunks = ListBuffer[(PassengerGroup, Airport, Int)]()
-    var oneCount = 0
-	  allDemandsAsScala.foreach {
-	    case (fromAirport, toAirportsWithDemand) =>
-        //for each city generate different preferences
-        val flightPreferencesPool = getFlightPreferencePoolOnAirport(fromAirport)
-
-        toAirportsWithDemand.foreach {
-          case (toAirport, (passengerType, demand)) =>
-            LinkClass.values.foreach { linkClass =>
-              if (demand(linkClass) > 0) {
-                var remainingDemand = demand(linkClass)
-                var demandChunkSize = baseDemandChunkSize + ThreadLocalRandom.current().nextInt(baseDemandChunkSize)
-                while (remainingDemand > demandChunkSize) {
-                  allDemandChunks.append((PassengerGroup(fromAirport, flightPreferencesPool.draw(linkClass, fromAirport, toAirport), passengerType), toAirport, demandChunkSize))
-                  remainingDemand -= demandChunkSize
-                  demandChunkSize = baseDemandChunkSize + ThreadLocalRandom.current().nextInt(baseDemandChunkSize)
-                }
-                allDemandChunks.append((PassengerGroup(fromAirport, flightPreferencesPool.draw(linkClass, fromAirport, toAirport), passengerType), toAirport, remainingDemand)) // don't forget the last chunk
-              }
-            }
-        }
-
-	  }
-
-
-    allDemandChunks.toList
+    allDemandsWithPreferences.par.map {
+      case (fromAirport, toAirportsWithDemand, flightPreferencesPool) => splitDemand(fromAirport, toAirportsWithDemand, flightPreferencesPool)
+    }.toList.flatten
   }
 
+  /**
+    * Total direct demand from and to each airport, ignoring anything that players built (assets, bases) and aviation hubs
+    */
+  def computePlainDemandByAirport(sourceAirports : List[Airport]) : Map[Airport, Long] = {
+    val airports = sourceAirports.map { airport =>
+      val clone = airport.copy()
+      clone.initAssets(List.empty)
+      clone.initFeatures(airport.features.filter(_.featureType != AirportFeatureType.AVIATION_HUB))
+      clone.initAirlineBases(List.empty)
+      clone
+    }
 
+    val result = mutable.HashMap[Airport, Long]()
+    computeBaseDemand(airports).foreach {
+      case (fromAirport, toAirportsWithDemand) => toAirportsWithDemand.foreach {
+        case (toAirport, (_, demand)) =>
+          val pax = LinkClass.values.map(demand(_)).filter(_ > 0).sum
+          result.put(fromAirport, result.getOrElse(fromAirport, 0L) + pax)
+          result.put(toAirport, result.getOrElse(toAirport, 0L) + pax)
+      }
+    }
+    result.toMap
+  }
+
+  private[this] def computeBaseDemand(airports : List[Airport]) : List[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])] = {
+    val countryRelationships = CountrySource.getCountryMutualRelationships()
+    airports.par.map { fromAirport =>
+      val demandList = ListBuffer[(Airport, (PassengerType.Value, LinkClassValues))]()
+      airports.foreach { toAirport =>
+        val relationship = countryRelationships.getOrElse((fromAirport.countryCode, toAirport.countryCode), 0)
+        val businessDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.BUSINESS)
+        val touristDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.TOURIST)
+
+        if (businessDemand.total > 0) {
+          demandList.append((toAirport, (PassengerType.BUSINESS, businessDemand)))
+        }
+        if (touristDemand.total > 0) {
+          demandList.append((toAirport, (PassengerType.TOURIST, touristDemand)))
+        }
+      }
+      (fromAirport, demandList.toList)
+    }.toList
+  }
+
+  private[this] val BASE_DEMAND_CHUNK_SIZE = 10
+
+  /**
+    * Split the demand from an airport into small chunks, each with a random preference
+    */
+  private[this] def splitDemand(fromAirport : Airport, toAirportsWithDemand : List[(Airport, (PassengerType.Value, LinkClassValues))], flightPreferencesPool : FlightPreferencePool) : List[(PassengerGroup, Airport, Int)] = {
+    val chunks = ListBuffer[(PassengerGroup, Airport, Int)]()
+    //there are millions of chunks but only a few groups, so share the instances
+    val passengerGroupsByType = PassengerType.values.toList.map(passengerType => (passengerType, new util.IdentityHashMap[FlightPreference, PassengerGroup]())).toMap
+
+    toAirportsWithDemand.foreach {
+      case (toAirport, (passengerType, demand)) =>
+        val passengerGroups = passengerGroupsByType(passengerType)
+        LinkClass.values.foreach { linkClass =>
+          if (demand(linkClass) > 0) {
+            val preferences = flightPreferencesPool.getApplicablePreferences(linkClass, fromAirport, toAirport)
+            val random = ThreadLocalRandom.current()
+            var remainingDemand = demand(linkClass)
+            while (remainingDemand > 0) {
+              val chunkSize = Math.min(remainingDemand, BASE_DEMAND_CHUNK_SIZE + random.nextInt(BASE_DEMAND_CHUNK_SIZE))
+              val preference = preferences(random.nextInt(preferences.length))
+              var passengerGroup = passengerGroups.get(preference)
+              if (passengerGroup == null) {
+                passengerGroup = PassengerGroup(fromAirport, preference, passengerType)
+                passengerGroups.put(preference, passengerGroup)
+              }
+              chunks.append((passengerGroup, toAirport, chunkSize))
+              remainingDemand -= chunkSize
+            }
+          }
+        }
+    }
+    chunks.toList
+  }
 
   def computeDemandBetweenAirports(fromAirport : Airport, toAirport : Airport, relationship : Int, passengerType : PassengerType.Value) : LinkClassValues = {
     val distance = Computation.calculateDistance(fromAirport, toAirport)

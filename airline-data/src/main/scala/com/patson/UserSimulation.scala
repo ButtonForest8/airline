@@ -30,7 +30,7 @@ object UserSimulation {
         println(s"Resetting user $user with airlines ${user.getAccessibleAirlines()}")
         user.getAccessibleAirlines.foreach { airline =>
           if (!airline.isGenerated) {
-            val resetBalance = Computation.getResetAmount(airline.id).overall
+            val resetBalance = Math.max(0L, Computation.getResetAmount(airline.id).overall) //what creditors cannot recover is lost
             Airline.resetAirline(airline.id, newBalance = resetBalance) match {
               case Some(airline) =>
                 println(s"Airline reset to $airline")

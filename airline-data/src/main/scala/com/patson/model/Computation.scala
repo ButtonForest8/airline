@@ -4,7 +4,7 @@ import com.patson.data.LeaseSource
 
 import com.patson.PassengerSimulation.LINK_COST_TOLERANCE_FACTOR
 import com.patson.model.airplane._
-import com.patson.data.{AirlineSource, AirplaneSource, AirportAssetSource, AirportSource, AllianceSource, BankSource, CountrySource, CycleSource, OilSource}
+import com.patson.data.{AirlineSource, AirplaneSource, AirportAssetSource, AirportSource, AllianceSource, BankSource, CountrySource, CycleSource, EquityMarketSource, OilSource}
 import com.patson.Util
 import com.patson.util.{AirlineCache, AllianceRankingUtil}
 
@@ -265,21 +265,25 @@ object Computation {
 //     }
 //  }
   
+  /** cash left after selling everything and paying off everyone with a claim on the airline. Negative if it cannot pay them all */
   def getResetAmount(airlineId : Int) : ResetAmountInfo = {
     val currentCycle = CycleSource.loadCycle()
     val amountFromAirplanes = AirplaneSource.loadAirplanesByOwner(airlineId, false).map(Computation.calculateAirplaneSellValue(_).toLong).sum
     val amountFromBases = AirlineSource.loadAirlineBasesByAirline(airlineId).map(_.getValue * 0.2).sum.toLong //only get 20% back
     val amountFromAssets = AirportAssetSource.loadAirportAssetsByAirline(airlineId).map(_.sellValue).sum
     val amountFromLoans = BankSource.loadLoansByAirline(airlineId).map(_.earlyRepayment(currentCycle) * -1).sum //repay all loans now
+    val sofr = BankSource.loadLoanInterestRateByCycle(currentCycle).orElse(BankSource.loadLoanInterestRateByCycle(currentCycle - 1)).fold(BigDecimal(0))(_.annualRate)
+    val amountFromBonds = BankSource.loadCorporateBondsByAirline(airlineId).map(_.earlyRepayment(currentCycle, sofr) * -1).sum
+    val amountFromShareholders = EquityMarketSource.loadListing(airlineId).fold(0L)(_.publicValue * -1)
     val amountFromOilContracts = OilSource.loadOilContractsByAirline(airlineId).map(_.contractTerminationPenalty(currentCycle) * -1).sum //termination penalty
     val existingBalance = AirlineCache.getAirline(airlineId).get.airlineInfo.balance
     val amountFromLeases = LeaseSource.loadByAirline(airlineId).values.map(lease => lease.deposit - lease.terminationFee).sum
 
-    ResetAmountInfo(amountFromAirplanes, amountFromBases, amountFromAssets, amountFromLoans, amountFromOilContracts, existingBalance, amountFromLeases)
+    ResetAmountInfo(amountFromAirplanes, amountFromBases, amountFromAssets, amountFromLoans, amountFromOilContracts, existingBalance, amountFromLeases, amountFromBonds, amountFromShareholders)
   }
   
-  case class ResetAmountInfo(airplanes : Long, bases : Long, assets : Long, loans : Long, oilContracts : Long, existingBalance : Long, leases : Long) {
-    val overall = airplanes + bases + assets + loans + oilContracts + existingBalance + leases
+  case class ResetAmountInfo(airplanes : Long, bases : Long, assets : Long, loans : Long, oilContracts : Long, existingBalance : Long, leases : Long, bonds : Long, shareholders : Long) {
+    val overall = airplanes + bases + assets + loans + oilContracts + existingBalance + leases + bonds + shareholders
   }
 
 //  def getAirplaneConstructionTime(model : Model, existingConstruction : Int) : Int = {

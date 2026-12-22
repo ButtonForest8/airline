@@ -20,7 +20,7 @@ function updateLeaseButton($button, model) {
         return
     }
     //unlike a purchase, a lease does not require the cash price, so the purchase rejection does not apply
-    if (model.rejection && model.rejection.indexOf("Not enough cash") < 0) {
+    if (model.rejection && !isTooExpensive(model)) {
         disableButton($button, model.rejection)
     } else {
         enableButton($button)

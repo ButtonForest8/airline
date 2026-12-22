@@ -1028,6 +1028,7 @@
 									</div>
 									<div class="button add" onclick="promptBuyNewAirplane($('#airplaneModelDetails .selectedModel').val(), true, $('#planLinkFromAirportId').val())">Purchase</div>
 									<div class="button leaseButton" style="display: none;" onclick="if (!$(this).hasClass('disabled')) promptLeaseAirplane($('#airplaneModelDetails .selectedModel').val(), true, $('#planLinkFromAirportId').val())">Lease</div>
+									<div class="button raiseMoneyButton" style="display: none;" onclick="openFinancing()">Raise Money</div>
 									<div class="button" onclick="showAirplaneBaseFromPlanLink($('#airplaneModelDetails .selectedModel').val())">Base</div>
 									<div class="button" onclick="showAirplaneModelConfigurationsFromPlanLink($('#airplaneModelDetails .selectedModel').val())">Config</div>
 									<input type="hidden" class="selectedModel"/>
@@ -1789,6 +1790,7 @@
 								</div>
 								<div class="button add" onclick="promptBuyNewAirplane($('#airplaneCanvas .selectedModel').val(), false)">Purchase</div>
 								<div class="button leaseButton" style="display: none;" onclick="if (!$(this).hasClass('disabled')) promptLeaseAirplane($('#airplaneCanvas .selectedModel').val(), false)">Lease</div>
+								<div class="button raiseMoneyButton" style="display: none;" onclick="openFinancing()">Raise Money</div>
 								<div class="button" onclick="showAirplaneBase($('#airplaneCanvas .selectedModel').val())">Base</div>
 								<div class="button" onclick="showAirplaneModelConfigurations($('#airplaneCanvas .selectedModel').val())">Config</div>
 								<div class="button" onclick="showAllAirplaneInventory($('#airplaneCanvas .selectedModel').val())">Inventory</div>
@@ -2588,6 +2590,14 @@
                                                 <div class="value loans"></div>
                                             </div>
                                             <div class="table-row">
+                                                <div class="label">Bonds Repayment incl. Early Redemption</div>
+                                                <div class="value bonds"></div>
+                                            </div>
+                                            <div class="table-row">
+                                                <div class="label">Buyout of Public Shareholders</div>
+                                                <div class="value shareholders"></div>
+                                            </div>
+                                            <div class="table-row">
                                                 <div class="label">Lease Deposits less Exit Fees</div>
                                                 <div class="value leases"></div>
                                             </div>
@@ -2611,7 +2621,8 @@
                                 <li class="label dot">Headquarters, bases and facilities will be removed</li>
 								<li class="label dot">All Airport Assets will be sold</li>
                                 <li class="label dot">All routes will be cancelled</li>
-                                <li class="label dot">All loans and jet fuel swaps cancelled<li>
+                                <li class="label dot">Loans and bonds will be repaid, and jet fuel swaps ended</li>
+                                <li class="label dot">Public shareholders will be bought out at the current share price</li>
                                 <li class="label dot">Dropped from current Alliance<li>
                                 <li class="label dot">Service Quality will be reset<li>
                                 <li class="label dot">Reputation and Loyalty will be kept</li>
@@ -2642,6 +2653,16 @@
 							<h4>Needs Attention</h4>
 							<div id="financeAlertList"></div>
 							<div class="button" onclick="showFinanceTab('credit')">View Covenants</div>
+						</div>
+						<div class="section">
+							<h4>Your Wealth
+								<span class="tooltip">
+									<img src='@routes.Assets.versioned("images/icons/information.png")'>
+									<span class="tooltiptext below" style="width: 340px;">What the airline has made you personally: the value of your own shares plus the dividends paid on them. It grows when the airline becomes more valuable. New shares bring in cash, but leave you a smaller part of all future growth. With debt you keep your whole part, as long as the money earns more than the interest.</span>
+								</span>
+							</h4>
+							<div class="founderWealth" id="founderWealth">-</div>
+							<div id="founderWealthDetails"></div>
 						</div>
 						<div class="section">
 							<h4>Raise Money</h4>
@@ -2877,7 +2898,7 @@
 							</div>
 							<div id="seasonedAction" class="financeColumns shareAction" data-action="issue">
 								<div>
-									<div class="remarks">Raise cash with new shares. Existing shareholders are diluted; larger offers receive a larger discount to the current share price.</div>
+									<div class="remarks">Raise cash with new shares. Existing shareholders are diluted; larger offers receive a larger discount to the current share price. After an IPO or share issue, investors want to wait 26 weeks before the next one.</div>
 									<div class="table">
 										<div class="table-row">
 											<div class="label"><h5>Raise amount ($):</h5></div>
@@ -2937,6 +2958,7 @@
 									<div class="table-row"><div class="label"><h5>Share price:</h5></div><div class="value" id="equitySharePrice">-</div></div>
 									<div class="table-row"><div class="label"><h5 id="equityMarketCapLabel">Market capitalization:</h5></div><div class="value" id="equityMarketCap">-</div></div>
 									<div class="table-row"><div class="label"><h5>Shares outstanding:</h5></div><div class="value" id="equityShares">-</div></div>
+									<div class="table-row"><div class="label"><h5>Your stake:</h5></div><div class="value" id="equityFounderStake">-</div></div>
 									<div class="table-row"><div class="label"><h5>Public float:</h5></div><div class="value" id="equityPublicFloat">-</div></div>
 								</div>
 								<details class="financeDetails">
@@ -3251,6 +3273,14 @@
 						</div>
 					</div>
 					<div style="float: right;" class="verticalGroup">
+						<div class="table data section" id="founderWealthRank" style="width: 95%">
+							<div class="table-header">
+								<div class="cell" style="width: 10%">Rank</div>
+								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 50%">Airline</div>
+								<div class="cell" style="width: 30%" align="right">Founder's Wealth</div>
+							</div>
+						</div>
 						<div class="table data section" id="marketCapRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
@@ -4282,35 +4312,6 @@
 			  </div>
 		  </div>
 	  </div>
-  <div id="airplaneSummaryTooltip" class="customTooltip" style="display: none; position: fixed; z-index: 12;">
-	  <div class="tooltiptext below">
-		  <div class="table" style="min-width: 150px;">
-			  <div class="table">
-				  <div class="table-row">
-					  <div class="cell"><h5>Capacity:</h5></div>
-					  <div class="cell capacity"></div>
-				  </div>
-				  <div class="table-row">
-					  <div class="cell"><h5>Range:</h5></div>
-					  <div class="cell"><span class="range"></span>&nbsp;km</div>
-				  </div>
-				  <div class="table-row">
-					  <div class="cell"><h5>Lifespan:</h5></div>
-					  <div class="cell"><span class="lifespan"></span>&nbsp;years</div>
-				  </div>
-				  <div class="table-row">
-					  <div class="cell"><h5>Condition:</h5></div>
-					  <div class="cell"><span class="condition"></span>%</div>
-				  </div>
-				  <div class="table-row">
-					  <div class="cell"><h5>Value:</h5></div>
-					  <div class="cell">$<span class="airplaneValue"></span></div>
-				  </div>
-			  </div>
-		  </div>
-	  </div>
-  </div>
-
   <div id="satisfactionDetailsTooltip" class="customTooltip" style="display: none; position: fixed; z-index: 100;">
 	  <div class="tooltiptext below">
 		  <h4>Overall Satisfaction :&nbsp;<span class="satisfactionValue"></span></h4>
@@ -6008,16 +6009,15 @@
 		  </div>
 	  </div>
 
-	  <div id="profilesModal" class="modal">
-		<input type="hidden" id="profileId" name="profileId" value="0"/>
-		  <div class="modal-content transparent-modal" style="max-width : 90vw; width: 1300px;">
-			  <h2 style="margin-bottom: 20px">Please select your profile</h2>
-			  <div id ="profiles" style="padding: 10px;">
-
-			  </div>
+	  <div id="profileModal" class="modal">
+		  <div class="modal-content transparent-modal" style="width: 460px;">
+			  <h2>Start Your Airline</h2>
+			  <p>You have put everything you own into an airline based at <span class="airport"></span>.</p>
+			  <h1 class="startCash"><span class="cash"></span> cash</h1>
+			  <p>That is enough to get your first small aircraft flying. To grow faster, raise money on the Financing page: investors buy bonds and shares from day one, and banks lend once you own aircraft or make a profit.</p>
 			  <div style="text-align: center">
-				  <div class="button" onclick="buildHqWithProfile()">Confirm</div>
-				  <div class="button" onclick="closeModal($('#profilesModal'))">Cancel</div>
+				  <div class="button" onclick="buildHqWithProfile()">Build Headquarters</div>
+				  <div class="button" onclick="closeModal($('#profileModal'))">Cancel</div>
 			  </div>
 		  </div>
 	  </div>

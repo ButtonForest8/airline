@@ -71,6 +71,12 @@ java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.Corpora
 
 Bond auto-renewal can be enabled per bond from the financing screen. At maturity, the game attempts to refinance the face value at the then-current market yield and deducts the new underwriting fee; if the market will not underwrite the issue, the bond matures normally and principal is repaid.
 
+## Starting capital
+
+A new airline starts with $20M in cash, plus $0.2M for every point of difficulty (0 to 100) of its headquarters airport. That covers a first small aircraft and its routes; growth beyond that is meant to come from bonds, shares, bank loans and leases. A tutorial leads to the Financing page after the first route and explains when borrowing pays. The amounts are in `airline-web/app/models/Profile.scala`.
+
+Aircraft models with few aircraft flying are discounted, by up to 20% when there are none. The discount shrinks to nothing as the number approaches 100 to 1,000, depending on the type, and is updated every simulated week. The limit is `MAX_PRICE_DISCOUNT_PERCENTAGE` in `AirplaneModelSimulation.scala`.
+
 ## Credit ratings and covenants
 
 Every airline has a credit rating from AAA to CCC, shown on the financing screen. It sets the interest rate on new loans and bonds and how much lenders will advance. Interest is SOFR plus a spread for the rating, from 0.6 points at AAA to 9.5 at CCC (banks ask 15% less than bondholders), plus smaller premiums for term and issue size.
@@ -131,6 +137,13 @@ java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.EquityM
 ```
 
 The equity screen models an IPO with a 20% initial public float and a 5% underwriting fee, follow-on offerings with a 2.5% fee, and per-share dividends or public-float buybacks subject to cash and earnings limits. IPO pricing uses a simple perpetuity DCF of annualized free cash flow, weighted average cost of capital, and the residual after interest-bearing debt. The simulated SOFR informs the cost of equity and debt; the UI shows the DCF inputs, WACC, and the cash-flow history used. Cash plus operating assets provide an asset-value floor, and at least 13 weekly records are required before annualizing FCF for the DCF. Tickers are unique and contain 1-5 letters. Listed share prices move toward the DCF equity value per share each cycle with bounded market shocks. Market-cap and firm-value rankings include listed airlines only. Shares are held by a modeled outside investor pool; player-to-player stock trading is not implemented.
+
+Two rules give selling shares a price:
+
+- **Founder's wealth** is the value of the player's own shares plus all dividends paid on them. It is shown on the financing screen and has its own ranking. Unlisted airlines take part with their estimated equity value. Selling shares raises market capitalization but not the founder's wealth.
+- **Waiting time:** new shares can be sold 26 weeks after the IPO or the previous issue.
+
+Rebuilding an airline repays its bonds, including the early redemption premium, and buys out outside shareholders at the current share price. It is refused if selling everything does not raise enough.
 
 ### Existing database update: accounting statements
 

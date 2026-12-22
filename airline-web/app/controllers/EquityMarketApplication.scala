@@ -48,6 +48,13 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
     "cappedByShareLimit" -> offer.cappedByShareLimit
   )
 
+  private def wealthJson(wealth: FounderWealth): JsObject = Json.obj("founderWealth" -> Json.obj(
+    "stakePercent" -> wealth.stakePercent,
+    "sharesValue" -> wealth.sharesValue,
+    "dividendsReceived" -> wealth.dividendsReceived,
+    "total" -> wealth.total
+  ))
+
   private def actionJson(result: EquityActionResult): JsObject =
     listingJson(result.listing) + ("action" -> Json.obj(
       "type" -> result.action.actionType,
@@ -101,14 +108,15 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
     )
     val equityJson = EquityMarketSource.loadListing(request.user.id) match {
       case Some(listing) =>
-        baseJson ++ listingJson(listing) ++ Json.obj(
+        val dividendsPerShare = EquityMarketSource.loadDividendsPerShare().getOrElse(listing.airlineId, BigDecimal(0))
+        baseJson ++ listingJson(listing) ++ wealthJson(EquityMarket.founderWealth(listing, dividendsPerShare)) ++ Json.obj(
           "estimatedEnterpriseValue" -> dcf.enterpriseValue,
           "history" -> Json.toJson(EquityMarketSource.loadHistory(request.user.id).map(historyJson)),
           "actions" -> Json.toJson(EquityMarketSource.loadActions(request.user.id).map(actionHistoryJson))
         )
       case None =>
         val offer = EquityMarket.estimateIpo(companyValuation)
-        baseJson ++ Json.obj(
+        baseJson ++ wealthJson(EquityMarket.privateFounderWealth(companyValuation)) ++ Json.obj(
           "listed" -> false,
           "founderShares" -> EquityMarket.FOUNDER_SHARES,
           "estimatedEnterpriseValue" -> dcf.enterpriseValue,
@@ -163,8 +171,10 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
     EquityMarketSource.loadListing(request.user.id) match {
       case None => BadRequest(Json.obj("error" -> "An IPO must be completed before a seasoned equity offering"))
       case Some(listing) =>
-        EquityMarket.estimateSeasonedOffer(requestedAmount, listing) match {
-          case Right(offer) => Ok(offerJson(offer))
+        val offer = EquityMarketSource.loadIssueRestriction(listing, CycleSource.loadCycle())
+          .toLeft(()).flatMap(_ => EquityMarket.estimateSeasonedOffer(requestedAmount, listing))
+        offer match {
+          case Right(offer) => Ok(offerJson(offer) + ("founderPercentAfter" -> JsNumber(listing.founderPercentAfterIssuing(offer.shares))))
           case Left(reason) => BadRequest(Json.obj("error" -> reason))
         }
     }

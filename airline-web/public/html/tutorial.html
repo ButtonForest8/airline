@@ -178,6 +178,55 @@
 
 
 
+<div class="tutorial modal" data-category="bank" id="tutorialRaiseMoney">
+	<div class="modal-content" style="width: 500px;" onclick="closeModal($(this).closest('.modal'))">
+		<h4>Ready to Grow?</h4>
+		<ul>
+			<li class="label">Your first route is set up. Your starting cash will not stretch to many more aircraft, and waiting for profits to pay for them is slow.</li>
+			<li class="label">Airlines grow with money from investors and lenders. You can raise it on the Financing page.</li>
+		</ul>
+		<div class="button" onclick="openFinancingFromTutorial(event)">Open Financing</div>
+		<div class="clickable footer" onclick='promptSkipTutorial(event)'>Disable Tutorials</div>
+	</div>
+</div>
+<div class="tutorial modal" data-category="bank" id="tutorialFinance1">
+	<div class="modal-content" style="width: 500px;" onclick="closeModal($(this).closest('.modal'))">
+		<h4>Four Ways to Pay for Aircraft</h4>
+		<ul>
+			<li class="label"><b>Bond:</b> available from day one, up to about three quarters of what you own, cash included. You pay only interest each week, then the full amount at the end.</li>
+			<li class="label"><b>Bank loan:</b> usually a bit cheaper than a bond, but banks want to see aircraft or profits first. You repay it in equal weekly payments.</li>
+			<li class="label"><b>Shares:</b> nothing to repay, but investors own a part of your airline for good. You can sell new shares every 26 weeks, and they fetch more once you make a profit.</li>
+			<li class="label"><b>Lease:</b> popular Airbus and Boeing aircraft can be rented for a deposit and weekly rent. Look for the Lease button when choosing an aircraft.</li>
+		</ul>
+		<div class="clickable footer" onclick='promptSkipTutorial(event)'>Disable Tutorials</div>
+	</div>
+</div>
+<div class="tutorial modal" data-category="bank" id="tutorialFinance2">
+	<div class="modal-content" style="width: 500px;" onclick="closeModal($(this).closest('.modal'))">
+		<h4>When Does Borrowing Pay?</h4>
+		<ul>
+			<li class="label">Borrow when an aircraft earns more than the interest on the money that bought it.</li>
+			<li class="label">Example: a $20M aircraft earns $60,000 a week. A $20M bond at 11% costs about $42,000 a week, so you keep $18,000 without using your own cash.</li>
+			<li class="label">Debt leaves that extra profit to you. With shares, investors get their part of it, so <b>your wealth</b> on the Financing page grows more slowly. Shares are the safer choice when you are not sure a plan will pay off.</li>
+			<li class="label">Interest also lowers your profit tax, which makes debt a little cheaper once you pay tax.</li>
+			<li class="label">It works the other way too: interest is due even when the aircraft flies half empty. Try a route before you borrow for more like it, and count the cost of opening routes.</li>
+		</ul>
+		<div class="clickable footer" onclick='promptSkipTutorial(event)'>Disable Tutorials</div>
+	</div>
+</div>
+<div class="tutorial modal" data-category="bank" id="tutorialFinance3">
+	<div class="modal-content" style="width: 500px;" onclick="closeModal($(this).closest('.modal'))">
+		<h4>Your Credit Rating</h4>
+		<ul>
+			<li class="label">Your rating, from AAA down to CCC, sets the interest rate on new debt and how much you can borrow. New airlines start low and pay more.</li>
+			<li class="label">It improves with profits, size, cash in hand and modest debt. The Credit Rating tab shows what is holding you back.</li>
+			<li class="label">When your rating has gone up, you can replace old debt with cheaper debt. A callable bond makes that easier.</li>
+			<li class="label">Keep enough cash for a few bad weeks, and plan ahead for the week a bond has to be repaid.</li>
+		</ul>
+		<div class="clickable footer" onclick='promptSkipTutorial(event)'>Disable Tutorials</div>
+	</div>
+</div>
+
 <div class="tutorial modal" data-category="oil" id="tutorialOilIntro1">
 	<div class="modal-content" style="width: 500px;" onclick="closeModal($(this).closest('.modal'))">
 		<h4>Introduction</h4>

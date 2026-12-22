@@ -17,6 +17,12 @@ function showBankCanvas() {
 	loadEquityMarket()
 }
 
+//for buttons elsewhere in the game that lead to the financing page
+function openFinancing() {
+	showBankCanvas()
+	checkTutorial('bank')
+}
+
 function showFinanceTab(tab, shareAction) {
 	activeFinanceTab = tab
 	selectTab($("#bankCanvas > .financeTabs > .financeTab"), "tab", tab)
@@ -126,7 +132,16 @@ function loadEquityMarket() {
 	})
 }
 
+function updateFounderWealth(wealth) {
+	var stake = Number(wealth.stakePercent).toFixed(1) + "%"
+	$("#founderWealth").text(dollars(Math.round(wealth.total)))
+	$("#founderWealthDetails").text("Your " + stake + " of the airline is worth " + dollars(Math.round(wealth.sharesValue)) +
+		", and you have received " + dollars(Math.round(wealth.dividendsReceived)) + " in dividends.")
+	$("#equityFounderStake").text(stake)
+}
+
 function updateShareOverview(market) {
+	updateFounderWealth(market.founderWealth)
 	$("#financeCash").text(dollars(market.cash))
 	$("#financeShares").text(market.listed ? '$' + Number(market.sharePrice).toFixed(2) + " a share" : "Privately held")
 	$("#overviewShares").text(market.listed
@@ -191,6 +206,7 @@ function previewIpoOffer() {
 				["Gross proceeds", dollars(offer.grossProceeds)],
 				["Underwriting fee", dollars(offer.underwritingFee)],
 				["Net cash", dollars(offer.netProceeds)],
+				["Your stake after", (100 - Number(offer.initialPublicFloatPercent)).toFixed(1) + '%'],
 				["Enterprise value", dollars(offer.enterpriseValue)],
 				["Equity value (less debt)", dollars(offer.equityValue)],
 				["Annualized free cash flow", dollars(offer.annualFreeCashFlow) + " (" + offer.freeCashFlowWeeks + " weeks)"],
@@ -248,7 +264,8 @@ function previewSeasonedOffer() {
 				["Price per share", '$' + Number(offer.pricePerShare).toFixed(2) + " (" + percent(offer.discountRate, 1) + " discount)"],
 				["Gross proceeds", dollars(offer.grossProceeds)],
 				["Underwriting fee", dollars(offer.underwritingFee)],
-				["Net cash", dollars(offer.netProceeds)]
+				["Net cash", dollars(offer.netProceeds)],
+				["Your stake after", Number(offer.founderPercentAfter).toFixed(1) + '%']
 			], offer.cappedByShareLimit ? "Maximum shares per offering reached." : "")
 			$("#issueSeasonedButton").removeClass("disabled")
 		})

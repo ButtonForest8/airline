@@ -127,11 +127,11 @@ function selectHeadquarters(airportId) {
         if (!activeAirline.initialized) {
             $.ajax({
                     type: 'GET',
-                    url: "airlines/" + activeAirline.id + "/profiles?airportId=" + airportId ,
+                    url: "airlines/" + activeAirline.id + "/profile?airportId=" + airportId ,
                     contentType: 'application/json; charset=utf-8',
                     dataType: 'json',
-                    success: function(profiles) {
-                        updateProfiles(profiles)
+                    success: function(profile) {
+                        showStartProfile(profile)
                     },
                     error: function(jqXHR, textStatus, errorThrown) {
                             console.log(JSON.stringify(jqXHR));
@@ -3042,6 +3042,7 @@ function refreshSavedLink(savedLink) {
 		//draw flight path
 		var newPath = drawFlightPath(savedLink)
 		selectLinkFromMap(savedLink.id, false)
+		checkTutorial('worldMap')
 	}
 	setActiveDiv($('#linkDetails'))
     hideActiveDiv($('#extendedPanel #airplaneModelDetails'))

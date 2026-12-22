@@ -168,6 +168,50 @@ object EquityMarketSource {
     }
   }
 
+  /** dividends paid on one share since the IPO, by airline. Airlines that never paid one are left out */
+  def loadDividendsPerShare(): Map[Int, BigDecimal] = {
+    val connection = Meta.getConnection()
+    try {
+      val statement = connection.prepareStatement(
+        "SELECT a.airline, SUM(a.per_share_amount) FROM " + AIRLINE_EQUITY_ACTION_TABLE + " a " +
+          "JOIN " + AIRLINE_EQUITY_TABLE + " e ON e.airline = a.airline AND a.cycle >= e.listing_cycle " + //actions outlive a rebuilt airline
+          "WHERE a.action_type = 'DIVIDEND' GROUP BY a.airline"
+      )
+      try {
+        val resultSet = statement.executeQuery()
+        val dividends = scala.collection.mutable.Map[Int, BigDecimal]()
+        while (resultSet.next()) dividends.put(resultSet.getInt(1), resultSet.getBigDecimal(2))
+        dividends.toMap
+      } finally {
+        statement.close()
+      }
+    } finally {
+      connection.close()
+    }
+  }
+
+  /** why a listed airline cannot sell new shares yet */
+  def loadIssueRestriction(listing: EquityListing, currentCycle: Int): Option[String] = {
+    val connection = Meta.getConnection()
+    try issueRestriction(connection, listing, currentCycle)
+    finally connection.close()
+  }
+
+  private def issueRestriction(connection: Connection, listing: EquityListing, currentCycle: Int): Option[String] = {
+    val statement = connection.prepareStatement(
+      "SELECT MAX(cycle) FROM " + AIRLINE_EQUITY_ACTION_TABLE + " WHERE airline = ? AND action_type = 'SEASONED_EQUITY'"
+    )
+    try {
+      statement.setInt(1, listing.airlineId)
+      val resultSet = statement.executeQuery()
+      resultSet.next()
+      val lastIssueCycle = resultSet.getInt(1) //0 if there has been none
+      EquityMarket.issueRestriction(Math.max(listing.listingCycle, lastIssueCycle), currentCycle)
+    } finally {
+      statement.close()
+    }
+  }
+
   def issueIpo(
     airlineId: Int,
     cycle: Int,
@@ -218,7 +262,7 @@ object EquityMarketSource {
       readListing(connection, airlineId, forUpdate = true) match {
         case None => Left("An IPO must be completed before a seasoned equity offering")
         case Some(listing) =>
-          EquityMarket.estimateSeasonedOffer(requestedAmount, listing).flatMap { offer =>
+          issueRestriction(connection, listing, cycle).toLeft(()).flatMap(_ => EquityMarket.estimateSeasonedOffer(requestedAmount, listing)).flatMap { offer =>
             val updated = listing.copy(
               issuedShares = listing.issuedShares + offer.shares,
               publicShares = listing.publicShares + offer.shares,

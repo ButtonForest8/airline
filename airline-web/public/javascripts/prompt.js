@@ -217,6 +217,8 @@ function checkTutorial(flowId) {
                 queueTutorial("tutorialViewAirport")
             } else if ($.isEmptyObject(flightPaths)) {
                 queueTutorial("tutorialSetupLink1")
+            } else {
+                queueTutorial("tutorialRaiseMoney")
             }
         } else if (flowId == "airport") {
             queueTutorial("tutorialAirportDetails")
@@ -227,6 +229,10 @@ function checkTutorial(flowId) {
             queueTutorial("tutorialOffice1")
             queueTutorial("tutorialOffice2")
             queueTutorial("tutorialOffice3")
+        } else if (flowId == "bank") {
+            queueTutorial("tutorialFinance1")
+            queueTutorial("tutorialFinance2")
+            queueTutorial("tutorialFinance3")
         } else if (flowId == "oil") {
             queueTutorial("tutorialOilIntro1")
             queueTutorial("tutorialOilIntro2")
@@ -264,6 +270,12 @@ function closeTutorial($tutorialModal) {
                 console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
         }
     });
+}
+
+function openFinancingFromTutorial(event) {
+    event.stopPropagation()
+    closeModal($(event.target).closest('.modal'))
+    openFinancing()
 }
 
 function promptSkipTutorial(event) {

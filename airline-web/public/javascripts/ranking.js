@@ -71,6 +71,8 @@ function updateRankingTable(rankingType, rankings) {
 		rankingTable = $('#passengerRankSa')
     } else if (rankingType == "AVIATION_HUB") {
         rankingTable = $('#aviationHubRank')
+    } else if (rankingType == "FOUNDER_WEALTH") {
+        rankingTable = $('#founderWealthRank')
     } else if (rankingType == "MARKET_CAP") {
         rankingTable = $('#marketCapRank')
     } else if (rankingType == "FIRM_VALUE") {
@@ -126,7 +128,7 @@ function getRankingRow(ranking, rankingType) {
         row.append("<div class='cell'>" + entry + "</div>")
 	}
 	var rankedValue = commaSeparateNumber(ranking.rankedValue)
-	if (rankingType == "MARKET_CAP" || rankingType == "FIRM_VALUE") {
+	if (rankingType == "FOUNDER_WEALTH" || rankingType == "MARKET_CAP" || rankingType == "FIRM_VALUE") {
 		rankedValue = "$" + rankedValue
 	}
 	row.append("<div class='cell' style='text-align: right;'>" + rankedValue + "</div>")

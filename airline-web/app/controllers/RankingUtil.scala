@@ -1,12 +1,15 @@
 package controllers
 
-import com.patson.data.{AirlineSource, AirportSource, CycleSource, EquityMarketSource, LinkSource, LoungeHistorySource}
+import com.patson.data.{AirlineSource, AirportSource, CycleSource, EquityMarketSource, EquityValuationSource, LinkSource, LoungeHistorySource}
+import com.patson.model.bank.{EquityListing, EquityMarket}
 import com.patson.model.{Airline, Bank, _}
  
 
 object RankingUtil {
   var loadedCycle = 0
   var cachedRankings : Map[RankingType.Value, List[Ranking]] = Map.empty
+  /** what founders of unlisted airlines own. Valuing an airline takes several queries, so this is done once per cycle */
+  private var privateFounderWealth : Map[Int, BigDecimal] = Map.empty
   
 //  val generatedLogo = ImageUtil.generateLogo("logo/star.bmp", Color.CYAN.getRGB, Color.RED.getRGB)
 //  LogoUtil.saveLogo(1, generatedLogo)
@@ -57,11 +60,37 @@ object RankingUtil {
     updatedRankings.put(RankingType.PASSENGER_NA, getPassengerByZoneRanking(linkConsumptionsByAirlineAndZone, airlinesById, RankingType.PASSENGER_NA, "NA"))
     updatedRankings.put(RankingType.PASSENGER_SA, getPassengerByZoneRanking(linkConsumptionsByAirlineAndZone, airlinesById, RankingType.PASSENGER_SA, "SA"))
     updatedRankings.put(RankingType.AVIATION_HUB, getAviationHubRanking())
+    privateFounderWealth = loadPrivateFounderWealth(airlinesById)
     updatedRankings ++= getEquityRankings(airlinesById, CycleSource.loadCycle())
     
     updateMovements(cachedRankings, updatedRankings.toMap)
     
     cachedRankings = updatedRankings.toMap
+  }
+
+  private def loadPrivateFounderWealth(airlinesById: Map[Int, Airline]): Map[Int, BigDecimal] = {
+    val currentCycle = CycleSource.loadCycle()
+    val listedIds = EquityMarketSource.loadAllListings().map(_.airlineId).toSet
+    airlinesById.values
+      .filter(airline => airline.isInitialized && !airline.isGenerated && !listedIds.contains(airline.id))
+      .map(airline => airline.id -> EquityMarket.privateFounderWealth(EquityValuationSource.load(airline.id, currentCycle)).total)
+      .toMap
+  }
+
+  /** unlike the other equity rankings this includes unlisted airlines, so that nobody has to sell shares to take part */
+  private def getFounderWealthRanking(listings: List[(EquityListing, Airline, Long)], airlinesById: Map[Int, Airline]): List[Ranking] = {
+    val dividends = EquityMarketSource.loadDividendsPerShare()
+    val listed = listings.map { case (listing, airline, _) =>
+      (airline, EquityMarket.founderWealth(listing, dividends.getOrElse(listing.airlineId, BigDecimal(0))).total, listing.ticker)
+    }
+    val listedIds = listed.map(_._1.id).toSet
+    val unlisted = privateFounderWealth.toList.collect {
+      case (airlineId, wealth) if !listedIds.contains(airlineId) && airlinesById.contains(airlineId) => (airlinesById(airlineId), wealth, None)
+    }
+    (listed ++ unlisted).sortBy(_._2)(Ordering[BigDecimal].reverse).zipWithIndex.map { case ((airline, wealth, ticker), index) =>
+      Ranking(RankingType.FOUNDER_WEALTH, key = airline.id, entry = airline, ranking = index + 1,
+        rankedValue = wealth.setScale(0, BigDecimal.RoundingMode.HALF_UP), ticker = ticker)
+    }
   }
 
   private def getEquityRankings(
@@ -76,7 +105,7 @@ object RankingUtil {
 
     def ranked(
       rankingType: RankingType.Value,
-      value: ((com.patson.model.bank.EquityListing, Airline, Long)) => BigDecimal
+      value: ((EquityListing, Airline, Long)) => BigDecimal
     ): List[Ranking] =
       listings.map { entry => (entry, value(entry)) }
         .sortBy(_._2)(Ordering[BigDecimal].reverse)
@@ -93,6 +122,7 @@ object RankingUtil {
         }
 
     Map(
+      RankingType.FOUNDER_WEALTH -> getFounderWealthRanking(listings, airlinesById),
       RankingType.MARKET_CAP -> ranked(RankingType.MARKET_CAP, _._1.marketCapitalization),
       RankingType.FIRM_VALUE -> ranked(
         RankingType.FIRM_VALUE,
@@ -104,7 +134,7 @@ object RankingUtil {
   private def refreshEquityRankings(): Unit = synchronized {
     val airlinesById = AirlineSource.loadAllAirlines(fullLoad = true).map(airline => airline.id -> airline).toMap
     val latest = getEquityRankings(airlinesById, CycleSource.loadCycle())
-    val rankingTypes = Set(RankingType.MARKET_CAP, RankingType.FIRM_VALUE)
+    val rankingTypes = Set(RankingType.FOUNDER_WEALTH, RankingType.MARKET_CAP, RankingType.FIRM_VALUE)
     val current = cachedRankings.filter { case (rankingType, _) => rankingTypes.contains(rankingType) }
     val currentValues = current.map { case (rankingType, rankings) =>
       rankingType -> rankings.map(ranking => (ranking.key, ranking.ranking, ranking.rankedValue))
@@ -322,7 +352,7 @@ object RankingUtil {
 
 object RankingType extends Enumeration {
   type RankingType = Value
-  val PASSENGER, PASSENGER_MILE, REPUTATION, SERVICE_QUALITY, LINK_COUNT, LINK_PROFIT, LOUNGE, AIRPORT, INTERNATIONAL_PAX, DOMESTIC_PAX, PASSENGER_AS, PASSENGER_AF, PASSENGER_OC, PASSENGER_EU, PASSENGER_NA, PASSENGER_SA, AVIATION_HUB, MARKET_CAP, FIRM_VALUE = Value
+  val PASSENGER, PASSENGER_MILE, REPUTATION, SERVICE_QUALITY, LINK_COUNT, LINK_PROFIT, LOUNGE, AIRPORT, INTERNATIONAL_PAX, DOMESTIC_PAX, PASSENGER_AS, PASSENGER_AF, PASSENGER_OC, PASSENGER_EU, PASSENGER_NA, PASSENGER_SA, AVIATION_HUB, MARKET_CAP, FIRM_VALUE, FOUNDER_WEALTH = Value
 }
 
 

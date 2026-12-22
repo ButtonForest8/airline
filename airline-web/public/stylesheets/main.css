@@ -1304,6 +1304,13 @@ iframe.clip {
     font-weight: bold;
 }
 
+.founderWealth {
+    margin: 6px 0;
+    color: var(--text-color);
+    font-size: 22px;
+    font-weight: bold;
+}
+
 .financeDetails {
     margin-top: 10px;
 }

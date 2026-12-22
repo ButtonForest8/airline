@@ -51,7 +51,7 @@ object AirplaneModelSimulation {
     discounts.toList
   }
 
-  val MAX_PRICE_DISCOUNT_PERCENTAGE = 70
+  val MAX_PRICE_DISCOUNT_PERCENTAGE = 20 //kept modest, as in a small world nearly every model is in low demand
   val CONSTRUCTION_TIME_DISCOUNT = 0.5 //half the construction time
 
   val getModelLowDemandDiscountThreshold = (model: Model) => { //smaller model has higher threshold. as the volume is supposed to be higher

@@ -101,6 +101,13 @@ class CorporateBondSpec extends WordSpecLike with Matchers {
       callable.redemptionPremium(105, sofr) shouldBe 500_000L
     }
 
+    "cost principal and premium to pay off early, but nothing before the money has arrived" in {
+      val bond = CorporateBond(1, 10_000_000L, BigDecimal(0.10), 0, 1, 261, 1, 200_000L, firstCallCycle = Some(1))
+      bond.earlyRepayment(131, sofr) shouldBe 10_250_000L
+      bond.earlyRepayment(261, sofr) shouldBe 10_000_000L
+      bond.copy(lastPaymentCycle = 0).earlyRepayment(1, sofr) shouldBe 0L
+    }
+
     "keep its ranking and call terms when renewed" in {
       val offer = BondMarket.estimateOffer(10_000_000L, 260, market(healthy, refinancing = true).copy(junior = true), callable = true).toOption.get
       val renewed = CorporateBond(1, 10_000_000L, BigDecimal(0.10), 0, 1, 261, 1, 0L).renewedAt(261, offer)

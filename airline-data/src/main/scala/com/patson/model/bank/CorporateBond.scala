@@ -60,6 +60,11 @@ case class CorporateBond(
     else if (isCallable(cycle)) callPremium(cycle)
     else makeWholePremium(cycle, sofr)
 
+  /** what it takes to pay off investors now. Nothing if they have not handed over the money yet: the issue is then just cancelled */
+  def earlyRepayment(cycle: Int, sofr: BigDecimal): Long =
+    if (lastPaymentCycle < settlementCycle) 0L
+    else principal + redemptionPremium(cycle, sofr)
+
   /** half a year's coupon at the first call date, falling in a straight line to nothing at maturity */
   private def callPremium(cycle: Int): Long = firstCallCycle.filter(_ < maturityCycle).fold(0L) { firstCall =>
     (BigDecimal(principal) * annualYield / 2 * Math.max(0, maturityCycle - cycle) / (maturityCycle - firstCall)).toLong

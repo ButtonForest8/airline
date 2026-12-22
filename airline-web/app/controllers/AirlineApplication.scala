@@ -101,6 +101,8 @@ class AirlineApplication @Inject()(cc: ControllerComponents) extends AbstractCon
       "oilContracts" -> JsNumber(info.oilContracts),
       "existingBalance" -> JsNumber(info.existingBalance),
       "leases" -> JsNumber(info.leases),
+      "bonds" -> JsNumber(info.bonds),
+      "shareholders" -> JsNumber(info.shareholders),
       "overall" -> JsNumber(info.overall)))
     }
   }
@@ -864,10 +866,10 @@ class AirlineApplication @Inject()(cc: ControllerComponents) extends AbstractCon
     if (airlineId != request.user.id) {
       Forbidden
     } else {
-      getResetRejection(request.user, rebuild) match {
+      val resetBalance = if (rebuild) Computation.getResetAmount(airlineId).overall else 0L //do it here before deleting everything
+      getResetRejection(request.user, rebuild).orElse(getUnaffordableRejection(resetBalance)) match {
         case Some(rejection) => Ok(Json.obj("rejection" -> rejection))
         case None =>
-          val resetBalance = if (rebuild) Computation.getResetAmount(airlineId).overall else 0 //do it here before deleting everything
           Airline.resetAirline(airlineId, newBalance = resetBalance, !rebuild) match {
             case Some(airline) =>
               Ok(Json.toJson(airline))
@@ -878,15 +880,19 @@ class AirlineApplication @Inject()(cc: ControllerComponents) extends AbstractCon
   }
 
   def resetAirlineConsideration(airlineId : Int) = AuthenticatedAirline(airlineId) { request =>
-    var result = Json.toJson(Computation.getResetAmount(airlineId))(ResetAmountInfoWrites).asInstanceOf[JsObject]
+    val resetAmount = Computation.getResetAmount(airlineId)
+    var result = Json.toJson(resetAmount)(ResetAmountInfoWrites).asInstanceOf[JsObject]
     getResetRejection(request.user, false).foreach { rejection =>
       result = result + ("bankruptRejection" -> JsString(rejection))
     }
-    getResetRejection(request.user, true).foreach { rejection =>
+    getResetRejection(request.user, true).orElse(getUnaffordableRejection(resetAmount.overall)).foreach { rejection =>
       result = result + ("rebuildRejection" -> JsString(rejection))
     }
     Ok(result)
   }
+
+  private def getUnaffordableRejection(resetBalance: Long): Option[String] =
+    Option.when(resetBalance < 0)(f"Cannot rebuild airline: after selling everything you would be $$${-resetBalance}%,d short of paying off your lenders and shareholders")
 
   def getResetRejection(airline : Airline, rebuild: Boolean) : Option[String] = {
     val allianceMemberOption = AllianceSource.loadAllianceMemberByAirline(airline)

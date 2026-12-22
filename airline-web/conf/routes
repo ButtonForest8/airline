@@ -203,8 +203,8 @@ GET      /airlines/:airlineId/completed-tutorial               controllers.Tutor
 POST      /airlines/:airlineId/tutorial               controllers.TutorialApplication.setSkipTutorial(airlineId : Int, skipTutorial: Boolean)
 
 POST      /airlines/:airlineId/completed-notice/:noticeId     controllers.NoticeApplication.saveCompletedNotice(airlineId: Int, noticeId: String, category : String)
-GET     /airlines/:airlineId/profiles   controllers.ProfileApplication.getProfiles(airlineId : Int, airportId : Int)
-PUT     /airlines/:airlineId/profiles/:profileId     controllers.ProfileApplication.buildHqWithProfile(airlineId : Int, airportId : Int, profileId : Int)
+GET     /airlines/:airlineId/profile   controllers.ProfileApplication.getProfile(airlineId : Int, airportId : Int)
+PUT     /airlines/:airlineId/profile   controllers.ProfileApplication.buildHqWithProfile(airlineId : Int, airportId : Int)
 
 GET     /airlines/:airlineId/headquarters-map       controllers.TileApplication.getHeadquartersTiles(airlineId : Int)
 

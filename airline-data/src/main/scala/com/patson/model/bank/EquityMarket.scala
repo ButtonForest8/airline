@@ -13,6 +13,19 @@ case class EquityListing(
   def publicFloatPercent: BigDecimal =
     if (issuedShares <= 0) BigDecimal(0)
     else BigDecimal(publicShares) * 100 / BigDecimal(issuedShares)
+
+  /** what buying out all outside shareholders costs */
+  def publicValue: Long = (sharePrice * BigDecimal(publicShares)).setScale(0, BigDecimal.RoundingMode.CEILING).toLong
+
+  /** the founder never sells, so only new shares and buybacks change the size of the stake */
+  def founderShares: Long = issuedShares - publicShares
+  def founderPercentAfterIssuing(newShares: Long): BigDecimal =
+    BigDecimal(founderShares) * 100 / BigDecimal(issuedShares + newShares)
+}
+
+/** What the airline has made the player personally: the measure by which selling shares has a price */
+case class FounderWealth(stakePercent: BigDecimal, sharesValue: BigDecimal, dividendsReceived: BigDecimal) {
+  def total: BigDecimal = sharesValue + dividendsReceived
 }
 
 case class EquityValuation(
@@ -103,6 +116,8 @@ object EquityMarket {
   val BASE_SEASONED_DISCOUNT = BigDecimal("0.025")
   val SEASONED_SIZE_DISCOUNT = BigDecimal("0.20")
   val MAX_SEASONED_DISCOUNT = BigDecimal("0.40")
+  /** counted from the IPO as well as from later issues */
+  val WEEKS_BETWEEN_SHARE_ISSUES = 26
   val BUYBACK_PREMIUM = BigDecimal("0.05")
   val MINIMUM_SHARE_PRICE = BigDecimal("0.01")
   val MINIMUM_CASH_RESERVE = 500_000L
@@ -199,6 +214,22 @@ object EquityMarket {
   }
 
   def fairEquityValue(valuation: EquityValuation): BigDecimal = calculateDcfValuation(valuation).equityValue
+
+  /** @param dividendsPerShare everything paid on one share since the IPO */
+  def founderWealth(listing: EquityListing, dividendsPerShare: BigDecimal): FounderWealth = FounderWealth(
+    stakePercent = BigDecimal(100) - listing.publicFloatPercent,
+    sharesValue = listing.sharePrice * listing.founderShares,
+    dividendsReceived = dividendsPerShare * listing.founderShares
+  )
+
+  /** before an IPO the founder owns everything, at its estimated value */
+  def privateFounderWealth(valuation: EquityValuation): FounderWealth =
+    FounderWealth(BigDecimal(100), fairEquityValue(valuation), BigDecimal(0))
+
+  def issueRestriction(lastIssueCycle: Int, currentCycle: Int): Option[String] = {
+    val weeks = lastIssueCycle + WEEKS_BETWEEN_SHARE_ISSUES - currentCycle
+    Option.when(weeks > 0)(s"Investors will buy new shares again in $weeks ${if (weeks == 1) "week" else "weeks"}")
+  }
 
   def validateTicker(ticker: String): Either[String, String] = {
     val normalized = ticker.trim.toUpperCase(java.util.Locale.ROOT)

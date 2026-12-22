@@ -120,6 +120,44 @@ class EquityMarketSpec extends FunSuite {
     assert(debtOnly.equityValue == BigDecimal(0))
   }
 
+  private val listed = EquityListing(1, 12_500_000L, 2_500_000L, BigDecimal("4.00"), 0, 0)
+
+  test("founder's wealth counts the founder's own shares and dividends only") {
+    val wealth = EquityMarket.founderWealth(listed, BigDecimal("0.50"))
+    assert(wealth.stakePercent == BigDecimal(80))
+    assert(wealth.sharesValue == BigDecimal(40_000_000L))
+    assert(wealth.dividendsReceived == BigDecimal(5_000_000L))
+    assert(wealth.total == BigDecimal(45_000_000L))
+    assert(EquityMarket.privateFounderWealth(EquityValuation(30_000_000L, 0L, 5_000_000L, 0L)).total == BigDecimal(25_000_000L))
+  }
+
+  test("buying out outside shareholders costs the share price for each of their shares") {
+    assert(listed.publicValue == 10_000_000L)
+  }
+
+  test("issuing shares makes the company bigger but not the founder richer") {
+    val offer = EquityMarket.estimateSeasonedOffer(25_000_000L, listed).toOption.get
+    val after = listed.copy(
+      issuedShares = listed.issuedShares + offer.shares,
+      publicShares = listed.publicShares + offer.shares,
+      sharePrice = EquityMarket.priceAfterIssuance(listed.sharePrice, listed.issuedShares, offer.netProceeds, offer.shares))
+    assert(after.marketCapitalization > listed.marketCapitalization)
+    assert(EquityMarket.founderWealth(after, 0).total < EquityMarket.founderWealth(listed, 0).total)
+    assert(EquityMarket.founderWealth(after, 0).stakePercent == listed.founderPercentAfterIssuing(offer.shares))
+  }
+
+  test("a dividend moves value from the founder's shares to the founder's pocket") {
+    val perShare = BigDecimal("0.40")
+    val after = listed.copy(sharePrice = EquityMarket.priceAfterDistribution(listed.sharePrice, listed.issuedShares, 5_000_000L))
+    assert(EquityMarket.founderWealth(after, perShare).total == EquityMarket.founderWealth(listed, 0).total)
+  }
+
+  test("new shares can be sold every 26 weeks") {
+    assert(EquityMarket.issueRestriction(10, 10).exists(_.contains("26 weeks")))
+    assert(EquityMarket.issueRestriction(10, 35).exists(_.contains("1 week")))
+    assert(EquityMarket.issueRestriction(10, 36).isEmpty)
+  }
+
   test("ticker validation accepts one to five letters and normalizes case") {
     assert(EquityMarket.validateTicker("air") == Right("AIR"))
     assert(EquityMarket.validateTicker("A").isRight)

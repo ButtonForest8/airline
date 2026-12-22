@@ -249,6 +249,11 @@ function updateAirplaneTotalPrice(totalPrice) {
     }
 }
 
+//the server refuses a purchase for other reasons first, and raising money does not solve those
+function isTooExpensive(model) {
+    return !!model.rejection && model.rejection.indexOf("Not enough cash") === 0
+}
+
 function validateAirplaneQuantity() {
     if ($('#buyAirplaneModal .quantity .input').val() === "") {
         return 0
@@ -558,6 +563,7 @@ function updateModelInfo(modelId) {
 		enableButton($('#airplaneModelDetails .add'))
 	}
 	updateLeaseButton($('#airplaneModelDetails .leaseButton'), model)
+	$('#airplaneModelDetails .raiseMoneyButton').toggle(isTooExpensive(model))
 }
 
 function selectAirplaneModel(model) {
@@ -620,6 +626,7 @@ function selectAirplaneModel(model) {
 		enableButton($('#airplaneCanvas .add'))
 	}
 	updateLeaseButton($('#airplaneCanvas .leaseButton'), model)
+	$('#airplaneCanvas .raiseMoneyButton').toggle(isTooExpensive(model))
 	loadAirplaneModelStats(model)
 
 	$('#airplaneCanvas #airplaneModelDetail').fadeIn(200)

@@ -1198,3 +1198,35 @@ iframe.clip {
 .financeAction {
     margin-bottom: 20px;
 }
+
+/* Rotatable airplane model: the canvas covers the poster image once it has been drawn */
+.modelIllustration .airplane3d {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	visibility: hidden;
+	cursor: grab;
+	touch-action: pan-y;
+}
+.modelIllustration .airplane3d:active {
+	cursor: grabbing;
+}
+.modelIllustration.has3d .airplane3d {
+	visibility: visible;
+}
+.modelIllustration.has3d img {
+	visibility: hidden;
+}
+.modelIllustration .airplane3dHint {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	font-style: italic;
+	opacity: 0.7;
+	pointer-events: none;
+	visibility: hidden;
+}
+.modelIllustration.has3d .airplane3dHint {
+	visibility: visible;
+}

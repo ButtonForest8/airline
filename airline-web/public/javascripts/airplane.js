@@ -273,15 +273,7 @@ var SIGNIFICANT_AIRPLANE_PURCHASE_THRESHOLD = 0.5;
 
 function promptBuyAirplane(modelId, condition, price, deliveryTime, explicitHomeAirportId, multipleAble, buyAirplaneFunction) {
     var model = loadedModelsById[modelId]
-    if (model.imageUrl) {
-        var imageLocation = 'assets/images/airplanes/' + model.name.replace(/\s+/g, '-').toLowerCase() + '.png'
-        $('#buyAirplaneModal .modelIllustration img').attr('src', imageLocation)
-        $('#buyAirplaneModal .modelIllustration a').attr('href', model.imageUrl)
-        $('#buyAirplaneModal .modelIllustration').show()
-
-    } else {
-        $('#buyAirplaneModal .modelIllustration').hide()
-    }
+    showModelIllustration($('#buyAirplaneModal .modelIllustration'), model)
 
     $('#buyAirplaneModal .modelName').text(model.name)
     if (deliveryTime == 0) {
@@ -580,14 +572,7 @@ function selectAirplaneModel(model) {
 
 	//show basic airplane model details
 	//model = loadedModels[modelId]
-	if (model.imageUrl) {
-		var imageLocation = 'assets/images/airplanes/' + model.name.replace(/\s+/g, '-').toLowerCase() + '.png'
-		$('#airplaneCanvas .modelIllustration img').attr('src', imageLocation)
-		$('#airplaneCanvas .modelIllustration a').attr('href', model.imageUrl)
-		$('#airplaneCanvas .modelIllustration').show()
-	} else {
-		$('#airplaneCanvas .modelIllustration').hide()
-	}
+	showModelIllustration($('#airplaneCanvas .modelIllustration'), model)
 	
 	$('#airplaneCanvas .selectedModel').val(model.id)
 	$('#airplaneCanvas .modelName').text(model.name)
@@ -1157,14 +1142,7 @@ function loadOwnedAirplaneDetails(airplaneId, selectedItem, closeCallback, disab
     	    dataType: 'json',
     	    success: function(airplane) {
     	        var model = loadedModelsById[airplane.modelId]
-                if (model.imageUrl) {
-                    var imageLocation = 'assets/images/airplanes/' + model.name.replace(/\s+/g, '-').toLowerCase() + '.png'
-                    $('#ownedAirplaneDetail .modelIllustration img').attr('src', imageLocation)
-                    $('#ownedAirplaneDetail .modelIllustration a').attr('href', model.imageUrl)
-                    $('#ownedAirplaneDetail .modelIllustration').show()
-                } else {
-                    $('#ownedAirplaneDetail .modelIllustration').hide()
-                }
+                showModelIllustration($('#ownedAirplaneDetail .modelIllustration'), model)
 
     	    	$("#airplaneDetailsId").text(airplane.id)
         		$("#airplaneDetailsCondition").text(airplane.condition.toFixed(2) + "%")
@@ -1639,15 +1617,7 @@ function cancelAirplaneHome() {
 
 function promptSetFavorite() {
     var model = $('#setFavoriteModal').data("model")
-    if (model.imageUrl) {
-        var imageLocation = 'assets/images/airplanes/' + model.name.replace(/\s+/g, '-').toLowerCase() + '.png'
-        $('#setFavoriteModal .modelIllustration img').attr('src', imageLocation)
-        $('#setFavoriteModal .modelIllustration a').attr('href', model.imageUrl)
-        $('#setFavoriteModal .modelIllustration').show()
-
-    } else {
-        $('#setFavoriteModal .modelIllustration').hide()
-    }
+    showModelIllustration($('#setFavoriteModal .modelIllustration'), model)
 
     $('#setFavoriteModal .modelName').text(model.name)
     $('#setFavoriteModal .existingFavorite').hide();

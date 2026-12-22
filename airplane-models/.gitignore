@@ -1,0 +1,4 @@
+# Large generated files. The build scripts recreate them; the game's own copies are in airline-web/public/models
+*.blend
+*.glb
+*.png

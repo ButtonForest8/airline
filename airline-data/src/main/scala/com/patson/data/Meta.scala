@@ -1155,6 +1155,7 @@ object Meta {
     List("lease_principal", "lease_interest", "lease_deposit").foreach(addColumnIfMissing(connection, CASH_FLOW_TABLE, _, column))
     List("right_of_use_assets", "lease_deposits", "current_lease_liabilities", "long_term_lease_liabilities")
       .foreach(addColumnIfMissing(connection, AIRLINE_BALANCE_SHEET_TABLE, _, column))
+    addColumnIfMissing(connection, LINK_CONSUMPTION_TABLE, "lease_interest", "INTEGER NULL") //NULL: not recorded for that week
   }
 
   def addIncomeTaxColumns(connection: Connection): Unit = {

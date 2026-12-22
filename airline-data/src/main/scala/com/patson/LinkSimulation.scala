@@ -32,7 +32,7 @@ object LinkSimulation {
 
   private val FUEL_UNIT_COST_OLD = 0.08
 
-  private val CREW_UNIT_COST = 12 //for now...
+  private val CREW_UNIT_COST = 18 //per seat (weighted by class) and hour. Charged per seat, so it does not favor any airplane size
   
   private[this] val VIP_COUNT = 5
 
@@ -339,10 +339,12 @@ object LinkSimulation {
     }
 
     var depreciation = 0
+    var leaseInterest = 0 //informational, not part of the link profit: AirlineSimulation books it for the whole airline
     inServiceAssignedAirplanes.foreach {
       case(airplane, _) =>
         //link.getAssignedAirplanes().toList.map(_._1).foldLeft(0)(_ + _.depreciationRate)
         depreciation += (airplane.depreciationExpense * assignmentWeights(airplane)).toInt
+        leaseInterest += (airplane.leaseInterestExpense * assignmentWeights(airplane)).toInt
     }
 
     var inflightCost, crewCost, revenue = 0
@@ -402,7 +404,7 @@ object LinkSimulation {
     val overallSatisfaction = if (totalPassengerCount == 0) 0 else satisfactionTotalValue / totalPassengerCount
 
     //val result = LinkConsumptionDetails(link.id, link.price, link.capacity, link.soldSeats, link.computedQuality, fuelCost, crewCost, airportFees, inflightCost, delayCompensation = delayCompensation, maintenanceCost, depreciation = depreciation, revenue, profit, link.cancellationCount, linklink.from.id, link.to.id, link.airline.id, link.distance, cycle)
-    val result = LinkConsumptionDetails(flightLink, fuelCost, crewCost, airportFees, inflightCost, delayCompensation = delayCompensation, maintenanceCost, depreciation = depreciation, loungeCost = loungeCost, revenue, profit, overallSatisfaction, cycle)
+    val result = LinkConsumptionDetails(flightLink, fuelCost, crewCost, airportFees, inflightCost, delayCompensation = delayCompensation, maintenanceCost, depreciation = depreciation, loungeCost = loungeCost, revenue, profit, overallSatisfaction, cycle, leaseInterest = Some(leaseInterest))
     //println("model : " + link.getAssignedModel().get + " profit : " + result.profit + " result: " + result)
     (result, loungeConsumptionDetails.toList)
   }

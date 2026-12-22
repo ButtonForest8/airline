@@ -18,6 +18,9 @@ case class Airplane(model : Model, var owner : Airline, constructedCycle : Int, 
     case Some(lease) => lease.weeklyDepreciation
     case None => Math.max(0L, Math.round(depreciationRate.toDouble * purchaseRate))
   }
+
+  /** interest part of the coming week's rent; 0 for an owned aircraft */
+  def leaseInterestExpense: Long = lease.map(_.weeklyInterest).getOrElse(0L)
   
   def sellToDealer() = {
     dealerRatio = Airplane.DEFAULT_DEALER_RATIO

@@ -124,8 +124,28 @@ object Model {
 
   }
 
+  val FUEL_SCALING_BASE_CAPACITY = 50
+  val FUEL_SCALING_EXPONENT = 0.3
+
+  /**
+    * The fuel burn per seat in the list below climbs steeply with size, which made bigger airplanes less profitable than
+    * regional jets. This lowers it progressively for airplanes above FUEL_SCALING_BASE_CAPACITY, while models of similar
+    * size keep their relative efficiency. Supersonic airplanes are left as they are.
+    *
+    * Existing saves store the fuel burn in the database: run com.patson.init.FuelBurnPatcher after changing this.
+    */
+  def scaleFuelBurn(model : Model) : Model = {
+    if (model.airplaneType == Type.SUPERSONIC || model.capacity <= FUEL_SCALING_BASE_CAPACITY) {
+      model
+    } else {
+      val factor = Math.pow(model.capacity.toDouble / FUEL_SCALING_BASE_CAPACITY, -FUEL_SCALING_EXPONENT)
+      model.copy(fuelBurn = Math.round(model.fuelBurn * factor).toInt)
+    }
+  }
+
   //https://en.wikipedia.org/wiki/List_of_jet_airliners
-  val models = List(Model("Cessna 421", "Cessna", capacity = 7, fuelBurn = (7 * 1).toInt, speed = 300, range = 1555, price = 550000, lifespan = 35 * 52, constructionTime = 0, Manufacturer("Cessna", countryCode = "US"), runwayRequirement = 708),
+  //fuelBurn here is before scaleFuelBurn
+  private[this] val baseModels = List(Model("Cessna 421", "Cessna", capacity = 7, fuelBurn = (7 * 1).toInt, speed = 300, range = 1555, price = 550000, lifespan = 35 * 52, constructionTime = 0, Manufacturer("Cessna", countryCode = "US"), runwayRequirement = 708),
     Model("Pilatus PC-12", "Pilatus", capacity = 9, fuelBurn = (9 * 1.2).toInt, speed = 528, range = 3417, price = 1800000, lifespan = 35 * 52, constructionTime = 0, Manufacturer("Pilatus", countryCode = "CH"), runwayRequirement = 758),
     Model("Britten-Norman BN-2 Islander", "Britten-Norman", capacity = 9, fuelBurn = (9 * 1).toInt, speed = 273, range = 1400, price = 2000000, lifespan = 35 * 52, constructionTime = 0, Manufacturer("Britten-Norman", countryCode = "GB"), runwayRequirement = 370, imageUrl = ""),
     Model("Dassault Falcon 50", "Dassault Falcon", capacity = 9, fuelBurn = (9 * 1.6).toInt, speed = 800, range = 5660, price = 2_800_000, lifespan = 35 * 52, constructionTime = 0, Manufacturer("Dassault", countryCode = "FR"), runwayRequirement = 1524, imageUrl = "https://www.norebbo.com/dassault-falcon-50/"),
@@ -275,6 +295,8 @@ object Model {
     Model("Boeing 747-400", "Boeing 747", capacity = 660, fuelBurn = (660 * 6.1).toInt, speed = 945, range = 13446, price = 350000000, lifespan = 35 * 52, constructionTime = 48, Manufacturer("Boeing", countryCode = "US"), runwayRequirement = 2955, imageUrl = "https://www.norebbo.com/2013/09/boeing-747-400-blank-illustration-templates/"),
     Model("Boeing 747-400ER", "Boeing 747", capacity = 660, fuelBurn = (660 * 6.2).toInt, speed = 913, range = 14200, price = 355000000, lifespan = 35 * 52, constructionTime = 48, Manufacturer("Boeing", countryCode = "US"), runwayRequirement = 3260, imageUrl = "https://www.norebbo.com/2013/09/boeing-747-400-blank-illustration-templates/"),
     Model("Airbus A380-800", "Airbus A380", capacity = 853, fuelBurn = (853 * 6).toInt, speed = 945, range = 15700, price = 450000000, lifespan = 35 * 52, constructionTime = 54, Manufacturer("Airbus", countryCode = "NL"), runwayRequirement = 3000, imageUrl = "https://www.norebbo.com/2013/06/airbus-a380-800-blank-illustration-templates/"))
+  val models : List[Model] = baseModels.map(scaleFuelBurn)
+
   val modelByName = models.map { model => (model.name, model) }.toMap
 }
 

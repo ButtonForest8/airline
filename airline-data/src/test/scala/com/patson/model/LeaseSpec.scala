@@ -1,6 +1,6 @@
 package com.patson.model
 
-import com.patson.model.airplane.{AircraftLease, LeasePricing}
+import com.patson.model.airplane.{AircraftLease, Airplane, LeasePricing, Model}
 import org.scalatest.{Matchers, WordSpecLike}
 
 class LeaseSpec extends WordSpecLike with Matchers {
@@ -26,6 +26,13 @@ class LeaseSpec extends WordSpecLike with Matchers {
         lease.rouAsset shouldBe lease.liability
         lease.liability should be < lease.weeklyRent * term
       }
+    }
+
+    "charge a leased airplane the interest part of its next rent, and an owned one nothing" in {
+      val lease = sign(LeasePricing.TERMS.head).payWeek
+      val owned = Airplane(Model.fromId(1), Airline.fromId(1), constructedCycle = 0, purchasedCycle = 0, condition = 100, depreciationRate = 1000, value = 1000000)
+      owned.leaseInterestExpense shouldBe 0L
+      owned.copy(lease = Some(lease)).leaseInterestExpense shouldBe lease.nextPayment._1
     }
 
     "settle the liability and fully depreciate the asset by the end of the term" in {

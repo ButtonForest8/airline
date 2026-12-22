@@ -15,6 +15,8 @@ import scala.collection.mutable.{HashMap, HashSet, ListBuffer, Set}
 
 
 object LinkSource {
+  Meta.leaseSchema
+
   val FULL_LOAD = Map(DetailType.AIRLINE -> true, DetailType.AIRPORT -> true, DetailType.AIRPLANE -> true)
   val SIMPLE_LOAD = Map(DetailType.AIRLINE -> false, DetailType.AIRPORT -> false, DetailType.AIRPLANE -> false)
   val ID_LOAD : Map[DetailType.Type, Boolean] = Map.empty
@@ -865,7 +867,7 @@ object LinkSource {
   def saveLinkConsumptions(linkConsumptions: List[LinkConsumptionDetails]) = {
      //open the hsqldb
     val connection = Meta.getConnection()
-    val preparedStatement = connection.prepareStatement("REPLACE INTO " + LINK_CONSUMPTION_TABLE + "(link, price_economy, price_business, price_first, capacity_economy, capacity_business, capacity_first, sold_seats_economy, sold_seats_business, sold_seats_first, quality, fuel_cost, crew_cost, airport_fees, inflight_cost, delay_compensation, maintenance_cost, lounge_cost, depreciation, revenue, profit, minor_delay_count, major_delay_count, cancellation_count, from_airport, to_airport, airline, distance, frequency, duration, transport_type, flight_type, flight_number, airplane_model, raw_quality, satisfaction, cycle) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    val preparedStatement = connection.prepareStatement("REPLACE INTO " + LINK_CONSUMPTION_TABLE + "(link, price_economy, price_business, price_first, capacity_economy, capacity_business, capacity_first, sold_seats_economy, sold_seats_business, sold_seats_first, quality, fuel_cost, crew_cost, airport_fees, inflight_cost, delay_compensation, maintenance_cost, lounge_cost, depreciation, revenue, profit, minor_delay_count, major_delay_count, cancellation_count, from_airport, to_airport, airline, distance, frequency, duration, transport_type, flight_type, flight_number, airplane_model, raw_quality, satisfaction, cycle, lease_interest) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
 
     try {
       connection.setAutoCommit(false)
@@ -913,6 +915,10 @@ object LinkSource {
           }
           preparedStatement.setDouble(36, linkConsumption.satisfaction)
           preparedStatement.setInt(37, linkConsumption.cycle)
+          linkConsumption.leaseInterest match {
+            case Some(leaseInterest) => preparedStatement.setInt(38, leaseInterest)
+            case None => preparedStatement.setNull(38, Types.INTEGER)
+          }
           preparedStatement.executeUpdate()
         }
       preparedStatement.close()
@@ -1071,7 +1077,8 @@ object LinkSource {
           revenue = resultSet.getInt("revenue"),
           profit = resultSet.getInt("profit"),
           satisfaction = resultSet.getDouble("satisfaction"),
-          cycle = resultSet.getInt("cycle")))
+          cycle = resultSet.getInt("cycle"),
+          leaseInterest = Option(resultSet.getObject("lease_interest")).map(_ => resultSet.getInt("lease_interest"))))
       }
 
       resultSet.close()

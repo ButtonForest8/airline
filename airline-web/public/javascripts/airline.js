@@ -760,6 +760,8 @@ function refreshLinkDetails(linkId) {
 		    	$("#linkLoungeCost").text("-")
 		    	$("#linkServiceSupplies").text("-")
 		    	$("#linkMaintenance").text("-")
+		    	$("#linkLeaseInterest").text("-")
+		    	$("#linkProfitAfterLease").text("-")
 		    	$("#linkOtherCosts").text("-")
 		    	$("#linkDelays").text("-")
 		    	$("#linkCancellations").text("-")
@@ -791,6 +793,13 @@ function refreshLinkDetails(linkId) {
 		    	$("#linkLoungeCost").text("$" + commaSeparateNumber(linkConsumption.loungeCost))
 		    	$("#linkServiceSupplies").text("$" + commaSeparateNumber(linkConsumption.inflightCost))
 		    	$("#linkMaintenance").text("$" + commaSeparateNumber(linkConsumption.maintenanceCost))
+		    	if (linkConsumption.leaseInterest == null) { //week simulated before lease interest was recorded per route
+		    		$("#linkLeaseInterest").text("-")
+		    		$("#linkProfitAfterLease").text("-")
+		    	} else {
+		    		$("#linkLeaseInterest").text("$" + commaSeparateNumber(linkConsumption.leaseInterest))
+		    		$("#linkProfitAfterLease").text("$" + commaSeparateNumber(linkConsumption.profit - linkConsumption.leaseInterest))
+		    	}
 		    	if (linkConsumption.minorDelayCount == 0 && linkConsumption.majorDelayCount == 0) {
 		    		$("#linkDelays").removeClass("warning")
 		    		$("#linkDelays").text("-")

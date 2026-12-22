@@ -179,7 +179,7 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
     }
     
     
-    "Not profitable at all on very short route < 200 km at large airport (max LF)".in {
+    "Less profit margin with bigger airplanes on very short route < 200 km at large airport (max LF)".in {
       //exempt smaller models for check...okay to make profit
 //      airplane = lightAirplane
 //      consumptionResult = simulateStandard(200, airplane, SHORT_HAUL_DOMESTIC, 1, 8)
@@ -193,13 +193,10 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
 //      consumptionResult = simulateStandard(200, airplane, SHORT_HAUL_DOMESTIC, 1, 8)
 //      verfiyProfitMargin(consumptionResult, airplane.model, false)
       
-      var airplane = mediumAirplane
-      var consumptionResult = simulateStandard(200, airplane, SHORT_HAUL_DOMESTIC, 1, 8)
-      verfiyProfitMargin(consumptionResult, airplane.model, false)
-      
-      airplane = largeAirplane
-      consumptionResult = simulateStandard(200, airplane, SHORT_HAUL_DOMESTIC, 1, 8)
-      verfiyProfitMargin(consumptionResult, airplane.model, false)
+      //big airplanes may make money here when full, but smaller jets should remain the better choice
+      verifyInDescendingOrder(List(smallAirplane, mediumAirplane, largeAirplane).map { airplane =>
+        getProfitMargin(simulateStandard(200, airplane, SHORT_HAUL_DOMESTIC, 1, 8))
+      })
     }
     
     "Good profit with smaller jets on very short route < 200 km at small airport (max LF)".in {
@@ -438,10 +435,10 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
       assert(consumptionResultSingleMinorDelay.profit > consumptionResultSingleMajorDelay.profit)
       assert(consumptionResultSingleMajorDelay.profit > consumptionResultSingleCancellation.profit)
       
-      //at half the incident, it should not be profitable in more severe cases
+      //at half the incident, most of the profit should be gone in more severe cases
 //      assert(consumptionResultHalfMinorDelay.profit > 0)
 //      assert(consumptionResultHalfMajorDelay.profit > 0)
-      assert(consumptionResultHalfCancellation.profit < 0)
+      assert(consumptionResultHalfCancellation.profit < consumptionResultNoDelays.profit * 0.25)
       
       //at full incident, it should not be profitable in any cases      
 //      assert(consumptionResultAllMinorDelay.profit > 0) 

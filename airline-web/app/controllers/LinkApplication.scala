@@ -84,6 +84,7 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
       "inflightCost" -> JsNumber(linkConsumption.inflightCost),
       "loungeCost" -> JsNumber(linkConsumption.loungeCost),
       "depreciation" -> JsNumber(linkConsumption.depreciation),
+      "leaseInterest" -> linkConsumption.leaseInterest.map(JsNumber(_)).getOrElse(JsNull),
       "capacity" -> Json.toJson(linkConsumption.link.capacity),
       "soldSeats" -> Json.toJson(linkConsumption.link.soldSeats),
       "cancelledSeats" -> Json.toJson(linkConsumption.link.cancelledSeats),

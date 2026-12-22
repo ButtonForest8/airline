@@ -10,6 +10,8 @@ import com.patson.model.Alliance;
 import com.patson.model.Country;
 import com.patson.util.AirlineCache;
 import org.apache.http.HttpHost;
+import org.elasticsearch.ElasticsearchException;
+import org.elasticsearch.ElasticsearchStatusException;
 import org.elasticsearch.action.admin.indices.delete.DeleteIndexRequest;
 import org.elasticsearch.action.index.IndexRequest;
 import org.elasticsearch.action.search.SearchRequest;
@@ -18,9 +20,11 @@ import org.elasticsearch.action.update.UpdateRequest;
 import org.elasticsearch.client.RequestOptions;
 import org.elasticsearch.client.RestClient;
 import org.elasticsearch.client.RestHighLevelClient;
+import org.elasticsearch.client.indices.CreateIndexRequest;
 import org.elasticsearch.client.indices.GetIndexRequest;
 import org.elasticsearch.index.query.*;
 import org.elasticsearch.index.reindex.DeleteByQueryRequest;
+import org.elasticsearch.rest.RestStatus;
 import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.search.fetch.subphase.highlight.HighlightBuilder;
@@ -31,63 +35,169 @@ import scala.collection.JavaConverters;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.regex.Pattern;
 
 public class SearchUtil {
 	private final static Logger logger = LoggerFactory.getLogger(SearchUtil.class);
+	private static final List<String> INDEXES = Arrays.asList("airports", "countries", "zones", "airlines", "alliances");
+	private static final long RETRY_INTERVAL_NANOS = TimeUnit.MINUTES.toNanos(1);
+	private static final long CONNECT_WAIT_SECONDS = 2;
+
+	/**
+	 * Elasticsearch is optional. Everything that writes to it runs on this single thread, in order, so a missing or slow
+	 * server never fails or delays the caller. The thread ends when idle, so it does not outlive a dev mode reload.
+	 */
+	private static final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), runnable -> {
+		Thread thread = new Thread(runnable, "search-index");
+		thread.setDaemon(true);
+		return thread;
+	});
 	static {
-		checkInit();
+		worker.allowCoreThreadTimeOut(true);
+	}
+
+	/** Indexes that missed a write or were only partly built, rebuilt on the next connection. Only used on the worker thread */
+	private static final Set<String> staleIndexes = new HashSet<>();
+	/** Whether Elasticsearch was reachable, with all indexes in place, when last used */
+	private static volatile boolean ready = false;
+	/** Why Elasticsearch is unavailable, to log each reason once and not on every retry. Null if it is available */
+	private static Class<?> unavailableReason = null;
+	private static Long lastAttempt = null;
+
+	private interface IndexOperation {
+		void run(RestHighLevelClient client) throws IOException;
 	}
 
 	/**
-	 * Initialize the index if it's empty
+	 * If Elasticsearch is not ready, try to connect again, at most once per retry interval.
+	 * @return the attempt, or null if none was started
 	 */
-	private static void checkInit() {
-		try (RestHighLevelClient client = getClient()) {
-			if (!isIndexExist(client, "airports")) {
-				System.out.println("Initializing ES airports");
-				initAirports(client);
-			}
-			if (!isIndexExist(client, "countries")) {
-				System.out.println("Initializing ES countires");
-				initCountries(client);
-			}
-			if (!isIndexExist(client, "zones")) {
-				System.out.println("Initializing ES zones");
-				initZones(client);
-			}
-			if (!isIndexExist(client, "airlines")) {
-				System.out.println("Initializing ES airlines");
-				initAirlines(client);
-			}
-			if (!isIndexExist(client, "alliances")) {
-				System.out.println("Initializing ES alliances");
-				initAlliances(client);
-			}
-		} catch (IOException e) {
-			e.printStackTrace();
+	private static synchronized Future<?> tryConnect() {
+		if (ready || (lastAttempt != null && System.nanoTime() - lastAttempt < RETRY_INTERVAL_NANOS)) {
+			return null;
 		}
-		System.out.println("ES check finished");
+		lastAttempt = System.nanoTime();
+		return worker.submit(SearchUtil::checkIndexes);
 	}
 
-	public static void main(String[] args) throws IOException {
+	/**
+	 * Whether searches can be sent to Elasticsearch. A search that triggers a connection attempt waits for it briefly
+	 */
+	private static boolean isReady() {
+		Future<?> attempt = tryConnect();
+		if (attempt != null) {
+			try {
+				attempt.get(CONNECT_WAIT_SECONDS, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			} catch (ExecutionException | TimeoutException e) {
+				logger.debug("Search indexes are not ready yet", e);
+			}
+		}
+		return ready;
+	}
+
+	/**
+	 * Build the indexes that are missing or stale. Only runs on the worker thread
+	 */
+	private static void checkIndexes() {
+		try (RestHighLevelClient client = getClient()) {
+			for (String index : INDEXES) {
+				if (staleIndexes.contains(index) || !isIndexExist(client, index)) {
+					logger.info("Initializing ES " + index);
+					staleIndexes.add(index); //stays stale if this fails half way
+					initIndex(client, index);
+					staleIndexes.remove(index);
+				}
+			}
+			if (!ready) {
+				markAvailable();
+			}
+		} catch (Exception e) {
+			markUnavailable(e);
+		}
+	}
+
+	private static void initIndex(RestHighLevelClient client, String index) throws IOException {
+		switch (index) {
+			case "airports": initAirports(client); break;
+			case "countries": initCountries(client); break;
+			case "zones": initZones(client); break;
+			case "airlines": initAirlines(client); break;
+			case "alliances": initAlliances(client); break;
+			default: throw new IllegalArgumentException("Unknown index " + index);
+		}
+	}
+
+	private static synchronized void markAvailable() {
+		ready = true;
+		unavailableReason = null;
+		logger.info("Elasticsearch is available, search is enabled");
+	}
+
+	private static synchronized void markUnavailable(Exception e) {
+		ready = false;
+		Throwable cause = e;
+		while (cause.getCause() != null && cause.getCause() != cause) {
+			cause = cause.getCause();
+		}
+		if (cause.getClass() != unavailableReason) {
+			unavailableReason = cause.getClass();
+			logger.warn("Search is disabled and returns no results, as Elasticsearch (localhost:9200) cannot be used: " + cause
+					+ ". The rest of the site is not affected. Search turns on by itself once Elasticsearch is available.");
+		} else {
+			logger.debug("Elasticsearch is still unavailable", e);
+		}
+	}
+
+	/**
+	 * Queue a change to an index. Never throws: if it cannot be written, the index is rebuilt from the database later
+	 */
+	private static void write(String index, IndexOperation operation) {
+		tryConnect();
+		worker.execute(() -> {
+			if (!ready) {
+				staleIndexes.add(index);
+				return;
+			}
+			try (RestHighLevelClient client = getClient()) {
+				operation.run(client);
+			} catch (Exception e) {
+				staleIndexes.add(index);
+				markUnavailable(e);
+			}
+		});
+	}
+
+	private static <T> List<T> searchFailed(Exception e) {
+		if (e instanceof ElasticsearchStatusException) { //the server is up, but rejected this search
+			logger.warn("Search failed: " + e);
+			if (((ElasticsearchStatusException) e).status() == RestStatus.NOT_FOUND) {
+				worker.execute(SearchUtil::checkIndexes);
+			}
+		} else {
+			markUnavailable(e);
+		}
+		return Collections.emptyList();
+	}
+
+	public static void main(String[] args) throws Exception {
 		init();
 //		search("new");
 	}
 
 
-	public static void init() throws IOException {
-		try (RestHighLevelClient client = getClient()) {
-			System.out.println("Initializing ES airports");
-			initAirports(client);
-			System.out.println("Initializing ES countires");
-			initCountries(client);
-			System.out.println("Initializing ES zones");
-			initZones(client);
-			System.out.println("Initializing ES airlines");
-			initAirlines(client);
-			System.out.println("Initializing ES alliances");
-			initAlliances(client);
+	/**
+	 * Rebuild all indexes
+	 */
+	public static void init() throws Exception {
+		worker.submit(() -> {
+			staleIndexes.addAll(INDEXES);
+			checkIndexes();
+		}).get();
+		if (!ready) {
+			throw new IOException("Search indexes were not built, see the warning above");
 		}
 		System.out.println("ES DONE");
 	}
@@ -97,10 +207,15 @@ public class SearchUtil {
 		return client.indices().exists(request, RequestOptions.DEFAULT);
 	}
 
-	private static void initAirports(RestHighLevelClient client) throws IOException {
-		if (isIndexExist(client, "airports")) {
-			client.indices().delete(new DeleteIndexRequest("airports"), RequestOptions.DEFAULT);
+	private static void recreateIndex(RestHighLevelClient client, String indexName) throws IOException {
+		if (isIndexExist(client, indexName)) {
+			client.indices().delete(new DeleteIndexRequest(indexName), RequestOptions.DEFAULT);
 		}
+		client.indices().create(new CreateIndexRequest(indexName), RequestOptions.DEFAULT); //explicitly, as there might be nothing to add
+	}
+
+	private static void initAirports(RestHighLevelClient client) throws IOException {
+		recreateIndex(client, "airports");
 
 		List<Airport> airports = JavaConverters.asJava(AirportSource.loadAllAirports(false, false));
 		System.out.println("loaded " + airports.size() + " airports");
@@ -127,9 +242,7 @@ public class SearchUtil {
 	}
 
 	private static void initCountries(RestHighLevelClient client) throws IOException {
-		if (isIndexExist(client, "countries")) {
-			client.indices().delete(new DeleteIndexRequest("countries"), RequestOptions.DEFAULT);
-		}
+		recreateIndex(client, "countries");
 
 		List<Country> countries = JavaConverters.asJava(CountrySource.loadAllCountries());
 		System.out.println("loaded " + countries.size() + " countries");
@@ -146,9 +259,7 @@ public class SearchUtil {
 	}
 
 	private static void initZones(RestHighLevelClient client) throws IOException {
-		if (isIndexExist(client, "zones")) {
-			client.indices().delete(new DeleteIndexRequest("zones"), RequestOptions.DEFAULT);
-		}
+		recreateIndex(client, "zones");
 
 		Map<String, String> zones = new HashMap<>();
 		zones.put("AS", "Asia");
@@ -170,9 +281,7 @@ public class SearchUtil {
 	}
 
 	private static void initAirlines(RestHighLevelClient client) throws IOException {
-		if (isIndexExist(client, "airlines")) {
-			client.indices().delete(new DeleteIndexRequest("airlines"), RequestOptions.DEFAULT);
-		}
+		recreateIndex(client, "airlines");
 
 		List<Airline> airlines = JavaConverters.asJava(AirlineSource.loadAllAirlines(false));
 		System.out.println("loaded " + airlines.size() + " airlines");
@@ -184,29 +293,27 @@ public class SearchUtil {
 			jsonMap.put("airlineName", airline.name());
 			jsonMap.put("airlineCode", airline.getAirlineCode());
 			jsonMap.put("previousNames", JavaConverters.asJava(airline.previousNames()));
-			IndexRequest indexRequest = new IndexRequest("airlines").source(jsonMap);
+			IndexRequest indexRequest = new IndexRequest("airlines").id(String.valueOf(airline.id())).source(jsonMap);
 			client.index(indexRequest, RequestOptions.DEFAULT);
 		}
 	}
 
 	public static void addAirline(Airline airline) {
-		try (RestHighLevelClient client = getClient()) {
+		write("airlines", client -> {
 			Map<String, Object> jsonMap = new HashMap<>();
 			jsonMap.put("airlineId", airline.id());
 			jsonMap.put("airlineName", airline.name());
 			jsonMap.put("airlineCode", airline.getAirlineCode());
 			jsonMap.put("previousNames", JavaConverters.asJava(airline.previousNames()));
-			IndexRequest indexRequest = new IndexRequest("airlines").source(jsonMap);
+			IndexRequest indexRequest = new IndexRequest("airlines").id(String.valueOf(airline.id())).source(jsonMap);
 			logger.info("Indexing new doc " + jsonMap);
 			client.index(indexRequest, RequestOptions.DEFAULT);
-		} catch (IOException e) {
-			e.printStackTrace();
-		}
-		System.out.println("Added airline " + airline + " to ES");
+			logger.info("Added airline " + airline + " to ES");
+		});
 	}
 
 	public static void updateAirline(Airline airline) {
-		try (RestHighLevelClient client = getClient()) {
+		write("airlines", client -> {
 			SearchRequest searchRequest = new SearchRequest("airlines");
 			SearchSourceBuilder searchSourceBuilder = new SearchSourceBuilder();
 			searchSourceBuilder.query(new TermQueryBuilder("airlineId", airline.id()));
@@ -228,18 +335,14 @@ public class SearchUtil {
 					logger.warn("Hit " + hit.getSourceAsMap() + " is not a match to airline ID " + airline.id());
 				}
 			}
-		} catch (IOException e) {
-			e.printStackTrace();
-		}
-		System.out.println("Updated airline " + airline + " to ES");
+			logger.info("Updated airline " + airline + " to ES");
+		});
 	}
 
 
 
-	public static void initAlliances(RestHighLevelClient client) throws IOException {
-		if (isIndexExist(client, "alliances")) {
-			client.indices().delete(new DeleteIndexRequest("alliances"), RequestOptions.DEFAULT);
-		}
+	private static void initAlliances(RestHighLevelClient client) throws IOException {
+		recreateIndex(client, "alliances");
 
 		List<Alliance> alliances = JavaConverters.asJava(AllianceSource.loadAllAlliances(false));
 		System.out.println("loaded " + alliances.size() + " alliances");
@@ -250,47 +353,41 @@ public class SearchUtil {
 			jsonMap.put("allianceId", alliance.id());
 			jsonMap.put("allianceName", alliance.name());
 
-			IndexRequest indexRequest = new IndexRequest("alliances").source(jsonMap);
+			IndexRequest indexRequest = new IndexRequest("alliances").id(String.valueOf(alliance.id())).source(jsonMap);
 			client.index(indexRequest, RequestOptions.DEFAULT);
 		}
 	}
 
 	public static void addAlliance(Alliance alliance) {
-		try (RestHighLevelClient client = getClient()) {
+		write("alliances", client -> {
 			Map<String, Object> jsonMap = new HashMap<>();
 			jsonMap.put("allianceId", alliance.id());
 			jsonMap.put("allianceName", alliance.name());
 
-			IndexRequest indexRequest = new IndexRequest("alliances").source(jsonMap);
+			IndexRequest indexRequest = new IndexRequest("alliances").id(String.valueOf(alliance.id())).source(jsonMap);
 			client.index(indexRequest, RequestOptions.DEFAULT);
-		} catch (IOException e) {
-			e.printStackTrace();
-		}
-		System.out.println("Added alliance " + alliance + " to ES");
+			logger.info("Added alliance " + alliance + " to ES");
+		});
 
 	}
 
 	public static void removeAlliance(int allianceId) {
-		try (RestHighLevelClient client = getClient()) {
+		write("alliances", client -> {
 			DeleteByQueryRequest request =	new DeleteByQueryRequest("alliances");
 			request.setQuery(new TermQueryBuilder("allianceId", allianceId));
 			request.setRefresh(true);
 
 			client.deleteByQuery(request, RequestOptions.DEFAULT);
-		} catch (IOException exception) {
-			exception.printStackTrace();
-		}
-		System.out.println("Removed alliance with id " + allianceId + " from ES");
+			logger.info("Removed alliance with id " + allianceId + " from ES");
+		});
 	}
 
 	public static void refreshAlliances() {
-		try (RestHighLevelClient client = getClient()) {
+		write("alliances", client -> {
 			System.out.println("Refreshing ES alliances");
 			initAlliances(client);
-		} catch (IOException exception) {
-			exception.printStackTrace();
-		}
-		System.out.println("Refreshed ES alliances");
+			logger.info("Refreshed ES alliances");
+		});
 	}
 
 
@@ -298,6 +395,9 @@ public class SearchUtil {
 
 	public static List<AirportSearchResult> searchAirport(String input) {
 		if (!letterSpaceOnlyPattern.matcher(input).matches()) {
+			return Collections.emptyList();
+		}
+		if (!isReady()) {
 			return Collections.emptyList();
 		}
 
@@ -339,9 +439,8 @@ public class SearchUtil {
 
 			//System.out.println("done");
 			return result;
-		} catch (IOException e) {
-			e.printStackTrace();
-			return Collections.EMPTY_LIST;
+		} catch (IOException | ElasticsearchException e) {
+			return searchFailed(e);
 		}
 
 	}
@@ -349,6 +448,9 @@ public class SearchUtil {
 
 	public static List<CountrySearchResult> searchCountry(String input) {
 		if (!letterSpaceOnlyPattern.matcher(input).matches()) {
+			return Collections.emptyList();
+		}
+		if (!isReady()) {
 			return Collections.emptyList();
 		}
 
@@ -387,14 +489,16 @@ public class SearchUtil {
 
 			//System.out.println("done");
 			return result;
-		} catch (IOException e) {
-			e.printStackTrace();
-			return Collections.EMPTY_LIST;
+		} catch (IOException | ElasticsearchException e) {
+			return searchFailed(e);
 		}
 	}
 
 	public static List<ZoneSearchResult> searchZone(String input) {
 		if (!letterSpaceOnlyPattern.matcher(input).matches()) {
+			return Collections.emptyList();
+		}
+		if (!isReady()) {
 			return Collections.emptyList();
 		}
 
@@ -433,14 +537,16 @@ public class SearchUtil {
 
 			//System.out.println("done");
 			return result;
-		} catch (IOException e) {
-			e.printStackTrace();
-			return Collections.EMPTY_LIST;
+		} catch (IOException | ElasticsearchException e) {
+			return searchFailed(e);
 		}
 	}
 
 	public static List<AirlineSearchResult> searchAirline(String input) {
 		if (!letterSpaceOnlyPattern.matcher(input).matches()) {
+			return Collections.emptyList();
+		}
+		if (!isReady()) {
 			return Collections.emptyList();
 		}
 
@@ -483,15 +589,17 @@ public class SearchUtil {
 
 			//System.out.println("done");
 			return result;
-		} catch (IOException e) {
-			e.printStackTrace();
-			return Collections.EMPTY_LIST;
+		} catch (IOException | ElasticsearchException e) {
+			return searchFailed(e);
 		}
 
 	}
 
 	public static List<AllianceSearchResult> searchAlliance(String input) {
 		if (!letterSpaceOnlyPattern.matcher(input).matches()) {
+			return Collections.emptyList();
+		}
+		if (!isReady()) {
 			return Collections.emptyList();
 		}
 
@@ -529,9 +637,8 @@ public class SearchUtil {
 
 			//System.out.println("done");
 			return result;
-		} catch (IOException e) {
-			e.printStackTrace();
-			return Collections.EMPTY_LIST;
+		} catch (IOException | ElasticsearchException e) {
+			return searchFailed(e);
 		}
 	}
 

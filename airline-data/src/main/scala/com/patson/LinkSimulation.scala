@@ -32,7 +32,10 @@ object LinkSimulation {
 
   private val FUEL_UNIT_COST_OLD = 0.08
 
-  private val CREW_UNIT_COST = 18 //per seat (weighted by class) and hour. Charged per seat, so it does not favor any airplane size
+  private val CREW_UNIT_COST = 22 //cabin crew etc, per seat (weighted by class) and hour
+  //Pilots, per flight hour. About the same for a regional jet and a jumbo, which gives bigger airplanes a natural economy of scale
+  private val COCKPIT_CREW_COST = 600
+  private val COCKPIT_CREW_COST_PER_SEAT = 12 //commuter airplanes below 50 seats have cheaper cockpit crew
   
   private[this] val VIP_COUNT = 5
 
@@ -357,6 +360,10 @@ object LinkSimulation {
       revenue += soldSeats * flightLink.price(linkClass)
     }
 
+    flightLink.getAssignedModel().foreach { model =>
+      crewCost += computeCockpitCrewCost(model, flightLink.duration, flightLink.frequency)
+    }
+
     // delays incur extra cost
     var delayCompensation = Computation.computeCompensation(flightLink)
 
@@ -407,6 +414,11 @@ object LinkSimulation {
     val result = LinkConsumptionDetails(flightLink, fuelCost, crewCost, airportFees, inflightCost, delayCompensation = delayCompensation, maintenanceCost, depreciation = depreciation, loungeCost = loungeCost, revenue, profit, overallSatisfaction, cycle, leaseInterest = Some(leaseInterest))
     //println("model : " + link.getAssignedModel().get + " profit : " + result.profit + " result: " + result)
     (result, loungeConsumptionDetails.toList)
+  }
+
+  def computeCockpitCrewCost(model : Model, duration : Int, frequency : Int) : Int = {
+    val costPerHour = Math.min(COCKPIT_CREW_COST, model.capacity * COCKPIT_CREW_COST_PER_SEAT)
+    (costPerHour * duration.toDouble / 60 * frequency).toInt
   }
 
   val BASE_INFLIGHT_COST = 20

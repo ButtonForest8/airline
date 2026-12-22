@@ -6,8 +6,8 @@ import com.patson.model.airplane._
 import org.scalatest.{BeforeAndAfterAll, Matchers, WordSpecLike}
  
 class AirplaneModelSpec extends WordSpecLike with Matchers with BeforeAndAfterAll {
-  private val GOOD_PROFIT_MARGIN = Map(LIGHT -> 0.25, SMALL -> 0.20, REGIONAL -> 0.15, MEDIUM -> 0.05, LARGE -> 0.0, X_LARGE -> -0.05, JUMBO -> -0.1, SUPERSONIC -> -0.05)
-  private val MAX_PROFIT_MARGIN = Map(LIGHT -> 0.6, SMALL -> 0.55, REGIONAL -> 0.50, MEDIUM -> 0.35, LARGE -> 0.3, X_LARGE -> 0.3, JUMBO -> 0.25, SUPERSONIC -> 0.3)
+  private val GOOD_PROFIT_MARGIN = Map(LIGHT -> 0.2, SMALL -> 0.0, REGIONAL -> 0.15, MEDIUM -> 0.2, LARGE -> 0.2, X_LARGE -> 0.2, JUMBO -> 0.15, SUPERSONIC -> -0.4) //small ones include slow turboprops, which are poor at the end of their range; supersonics cannot live from economy class
+  private val MAX_PROFIT_MARGIN = Map(LIGHT -> 0.6, SMALL -> 0.55, REGIONAL -> 0.50, MEDIUM -> 0.35, LARGE -> 0.35, X_LARGE -> 0.35, JUMBO -> 0.35, SUPERSONIC -> 0.3)
 
   override protected def beforeAll() : Unit = {
     super.beforeAll()

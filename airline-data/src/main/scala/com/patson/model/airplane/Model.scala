@@ -125,21 +125,24 @@ object Model {
   }
 
   val FUEL_SCALING_BASE_CAPACITY = 50
-  val FUEL_SCALING_EXPONENT = 0.3
+  val FUEL_SCALING_BASE_FACTOR = 1.15
+  val FUEL_SCALING_EXPONENT = 0.35
 
   /**
-    * The fuel burn per seat in the list below climbs steeply with size, which made bigger airplanes less profitable than
-    * regional jets. This lowers it progressively for airplanes above FUEL_SCALING_BASE_CAPACITY, while models of similar
-    * size keep their relative efficiency. Supersonic airplanes are left as they are.
+    * The fuel burn per seat in the list below climbs steeply with size, which made bigger airplanes far less profitable
+    * than regional jets. This flattens it: airplanes up to FUEL_SCALING_BASE_CAPACITY burn a bit more than listed, and the
+    * factor falls progressively above that, crossing 1 at about 75 seats. Models of similar size keep their relative
+    * efficiency. Supersonic airplanes are left as they are.
     *
+    * AirplaneSizeEconomicsSpec checks the resulting margins and returns across the whole fleet.
     * Existing saves store the fuel burn in the database: run com.patson.init.FuelBurnPatcher after changing this.
     */
   def scaleFuelBurn(model : Model) : Model = {
-    if (model.airplaneType == Type.SUPERSONIC || model.capacity <= FUEL_SCALING_BASE_CAPACITY) {
+    if (model.airplaneType == Type.SUPERSONIC) {
       model
     } else {
-      val factor = Math.pow(model.capacity.toDouble / FUEL_SCALING_BASE_CAPACITY, -FUEL_SCALING_EXPONENT)
-      model.copy(fuelBurn = Math.round(model.fuelBurn * factor).toInt)
+      val relativeCapacity = Math.max(model.capacity, FUEL_SCALING_BASE_CAPACITY).toDouble / FUEL_SCALING_BASE_CAPACITY
+      model.copy(fuelBurn = Math.round(model.fuelBurn * FUEL_SCALING_BASE_FACTOR * Math.pow(relativeCapacity, -FUEL_SCALING_EXPONENT)).toInt)
     }
   }
 

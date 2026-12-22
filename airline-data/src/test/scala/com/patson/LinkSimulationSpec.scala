@@ -55,7 +55,7 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
 //  private val MAX_PROFIT_MARGIN = Map(LIGHT -> 0.7, REGIONAL -> 0.5, SMALL -> 0.4, MEDIUM -> 0.3, LARGE -> 0.2, JUMBO -> 0.2)
 //  private val GOOD_PROFIT_MARGIN = Map(LIGHT -> 0.6, REGIONAL -> 0.5, SMALL -> 0.3, MEDIUM -> 0.1, LARGE -> -0.15, X_LARGE-> -0.2, JUMBO -> -0.25)
 //  private val MAX_PROFIT_MARGIN = Map(LIGHT -> 0.8, REGIONAL -> 0.7, SMALL -> 0.5, MEDIUM -> 0.2, LARGE -> 0.15, X_LARGE-> 0.1, JUMBO -> 0.1)
-  private val GOOD_PROFIT_MARGIN = Map(LIGHT -> 0.5, SMALL -> 0.4, REGIONAL -> 0.3, MEDIUM -> 0.2, LARGE -> 0.2, X_LARGE -> 0.15, JUMBO -> 0.1, SUPERSONIC -> 0.2)
+  private val GOOD_PROFIT_MARGIN = Map(LIGHT -> 0.5, SMALL -> 0.25, REGIONAL -> 0.3, MEDIUM -> 0.2, LARGE -> 0.2, X_LARGE -> 0.15, JUMBO -> 0.1, SUPERSONIC -> 0.2)
   private val MAX_PROFIT_MARGIN = Map(LIGHT -> 0.7,  SMALL -> 0.7, REGIONAL -> 0.6, MEDIUM -> 0.45, LARGE -> 0.45, X_LARGE -> 0.45, JUMBO -> 0.35, SUPERSONIC -> 0.35)
   
   "Compute profit".must {
@@ -118,7 +118,7 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
       
       airplane = smallAirplane
       consumptionResult = simulateStandard(1500, airplane, SHORT_HAUL_DOMESTIC, 0.7, 3)
-      consumptionResult.profit.should(be > 0)
+      getProfitMargin(consumptionResult).should(be > -0.05) //about break even
       verfiyProfitMargin(consumptionResult, airplane.model, false)
       profits += consumptionResult.profit
       profitMargins += getProfitMargin(consumptionResult)
@@ -147,8 +147,9 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
       
       //larger plane should make more profit (not necessary now, i want to make large plane hard
 //      verifyInAscendingOrder(profits.toList)
-      //but larger plan should make less profit Margin
-      verifyInDescendingOrder(profitMargins.toList)
+      //commuter airplanes have the best margins, above that size should not matter much
+      profitMargins.head.should(be > profitMargins.tail.max)
+      (profitMargins.tail.max - profitMargins.tail.min).should(be < 0.1)
     }
     
     "Good profit at MAX LF at suitable range".in {
@@ -519,11 +520,11 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
       val profitMargin4 = economyResult4.profit.toDouble / economyResult4.revenue.toDouble
       val profitMargin5 = economyResult5.profit.toDouble / economyResult5.revenue.toDouble
 
-      assert(profitMargin1 > 0.15 && profitMargin1 < 0.3)
-      assert(profitMargin2 > 0.05 && profitMargin2 < 0.2)
-      assert(profitMargin3 > 0.0 && profitMargin3 < 0.1)
-      assert(profitMargin4 > -0.1 && profitMargin4 < 0.05) //not profitable with standard price
-      assert(profitMargin5 > -0.3 && profitMargin5 < 0.05) //not profitable with standard price
+      assert(profitMargin1 > 0.25 && profitMargin1 < 0.4)
+      assert(profitMargin2 > 0.15 && profitMargin2 < 0.3)
+      assert(profitMargin3 > 0.1 && profitMargin3 < 0.25)
+      assert(profitMargin4 > 0.05 && profitMargin4 < 0.2)
+      assert(profitMargin5 > -0.05 && profitMargin5 < 0.1) //hardly profitable with standard price
     }
 
     "Reasonable profit margin for each raw service level (intercontinental) ".in  {

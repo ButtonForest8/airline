@@ -177,7 +177,8 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
       val capacityHistory = entry.capacityHistory
       val satisfaction = entry.satisfaction
       val lastUpdate = entry.lastUpdate
-      Json.toJson(link).asInstanceOf[JsObject] + ("profit" -> JsNumber(profit)) + ("revenue" -> JsNumber(revenue)) + ("passengers" -> Json.toJson(passengers)) + ("capacityHistory" -> Json.toJson(capacityHistory)) + ("satisfaction" -> JsNumber(satisfaction)) + ("lastUpdate" -> JsNumber(lastUpdate.getTimeInMillis))
+      Json.toJson(link).asInstanceOf[JsObject] + ("profit" -> JsNumber(profit)) + ("revenue" -> JsNumber(revenue)) + ("passengers" -> Json.toJson(passengers)) + ("capacityHistory" -> Json.toJson(capacityHistory)) + ("satisfaction" -> JsNumber(satisfaction)) +
+        ("leaseInterest" -> entry.leaseInterest.map(JsNumber(_)).getOrElse(JsNull)) + ("cancelledSeats" -> Json.toJson(entry.cancelledSeats)) + ("lastUpdate" -> JsNumber(lastUpdate.getTimeInMillis))
     }
   }
 
@@ -610,6 +611,8 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
         consumptions.get(link.id).fold(LinkClassValues.getInstance())(_.link.soldSeats),
         consumptions.get(link.id).fold(LinkClassValues.getInstance())(_.link.capacity),
         consumptions.get(link.id).map(_.satisfaction).getOrElse(0),
+        consumptions.get(link.id).flatMap(_.leaseInterest),
+        consumptions.get(link.id).fold(LinkClassValues.getInstance())(_.link.cancelledSeats),
         lastUpdates(link.id))
     }
     Ok(Json.toJson(linksWithProfit)).withHeaders(
@@ -617,7 +620,7 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
     )
   }
 
-  case class LinkExtendedInfo(link : Link, profit : Int, revenue : Int, soldSeats : LinkClassValues, capacityHistory : LinkClassValues, satisfaction : Double, lastUpdate : Calendar)
+  case class LinkExtendedInfo(link : Link, profit : Int, revenue : Int, soldSeats : LinkClassValues, capacityHistory : LinkClassValues, satisfaction : Double, leaseInterest : Option[Int], cancelledSeats : LinkClassValues, lastUpdate : Calendar)
 
   def deleteLink(airlineId : Int, linkId: Int) = AuthenticatedAirline(airlineId) { request =>
     //verify the airline indeed has that link

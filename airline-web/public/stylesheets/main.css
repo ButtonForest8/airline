@@ -245,9 +245,6 @@ a {
    width: 35%;
 }
 
-.officeCanvasLeftGroup  {
-    width: 70%;
-}
 .airportCanvasLeftGroup {
     width: 80%;
 }
@@ -257,14 +254,11 @@ a {
     box-sizing: border-box;
 }
 
-.officeCanvasRightGroup {
-    width: 30%;
-}
 .airportCanvasRightGroup {
     width: 20%;
 }
 
-#airportDetails>.verticalGroup, .officeCanvasLeftGroup .verticalGroup, #rankingCanvas .verticalGroup, .campaignDetails .verticalGroup, #allianceCanvas .verticalGroup {
+#airportDetails>.verticalGroup, #officeCanvas .sheet .verticalGroup, #rankingCanvas .verticalGroup, .campaignDetails .verticalGroup, #allianceCanvas .verticalGroup {
     width: 50%;
 }
 
@@ -1414,4 +1408,116 @@ iframe.clip {
 }
 .modelIllustration.has3d .airplane3dHint {
 	visibility: visible;
+}
+
+.panelHeader {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+}
+
+.panelHeader .select-css, .panelHeader input {
+    width: auto;
+}
+
+#linksSearch {
+    width: 190px;
+}
+
+.panelHeader > :last-child {
+    margin-left: auto;
+}
+
+.figureTiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 6px 0 12px;
+}
+
+.figureLabel, .figureValue, .figureNote {
+    display: block;
+}
+
+.figureLabel, .figureNote {
+    font-size: 11px;
+    opacity: 0.75;
+}
+
+.figureValue {
+    font-size: 17px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#airlineMetricsTable .cell {
+    padding: 3px 8px;
+}
+
+#airlineMetricsTable {
+    min-width: 640px;
+}
+
+#airlineMetricsTable .cell:first-child {
+    width: 36%;
+    min-width: 170px;
+}
+
+#airlineMetricsTable .metricGroup .cell {
+    padding-top: 10px;
+    font-weight: bold;
+}
+
+.linksPanel {
+    display: flex;
+    flex-direction: column;
+    height: 95%;
+    width: 98%;
+}
+
+.linksPanel .panelHeader {
+    flex-wrap: wrap;
+}
+
+.linksTableContainer {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+#linksTable {
+    width: 100%;
+    table-layout: auto;
+}
+
+#linksTable .cell {
+    padding: 3px 5px;
+}
+
+#linksTableSortHeader .cell {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    white-space: nowrap;
+}
+
+.noLinkMatch {
+    padding: 20px;
+    text-align: center;
+}
+
+/* the route list has the page to itself until a route is opened next to it */
+#linksCanvas .mainPanel {
+    width: 100%;
+}
+
+@media (min-width: 641px) {
+    #linksCanvas:has(> #sidePanel:not([style*="display: none"], [style*="display:none"])) .mainPanel {
+        width: 50%;
+    }
+}
+
+#linksCanvas:has(> #sidePanel:not([style*="display: none"], [style*="display:none"])) .detailColumn {
+    display: none;
 }

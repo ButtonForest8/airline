@@ -6,7 +6,7 @@ import com.patson.model.Computation.ResetAmountInfo
 import com.patson.model._
 import com.patson.util._
 import controllers.AuthenticationObject.{Authenticated, AuthenticatedAirline}
-import models.{AirportFacility, Consideration, FacilityType}
+import models.{AirportFacility, Consideration, FacilityType, OperatingStatistics}
 import play.api.libs.json.{Json, _}
 import play.api.mvc._
 import websocket.chat.ChatControllerActor
@@ -811,7 +811,7 @@ class AirlineApplication @Inject()(cc: ControllerComponents) extends AbstractCon
        period -> Json.toJson(closing)
      })
      Ok(Json.obj("incomes" -> Json.toJson(incomes), "cashFlows" -> Json.toJson(cashFlows), "balanceSheets" -> balanceSheets,
-       "currentCycle" -> currentCycle, "taxRate" -> CountryTaxRate.forAirline(airline)))
+       "operatingStatistics" -> OperatingStatistics.loadByAirline(airlineId), "currentCycle" -> currentCycle, "taxRate" -> CountryTaxRate.forAirline(airline)))
   }
 
   def getFleet(airlineId : Int) = Action { request =>

@@ -5,6 +5,8 @@ var loadedBalanceSheets = {}
 var officeTaxRate = 0.21
 var officeCurrentCycle = 0
 var officePeriod;
+var loadedOperatingStatistics = []
+var activeOfficeTab = "overview"
 
 var logoUploaderObj;
 var liveryUploaderObj
@@ -52,6 +54,7 @@ $( document ).ready(function() {
 function showOfficeCanvas() {
 	setActiveDiv($("#officeCanvas"))
 	highlightTab($('.officeCanvasTab'))
+	showOfficeTab(activeOfficeTab)
 
 	updateAirlineDetails()
 	loadCompetitionAuthorityStatus()
@@ -70,6 +73,19 @@ function showOfficeCanvas() {
 	updateHeadquartersMap($('#officeCanvas .headquartersMap'), activeAirline.id)
 	updateLiveryInfo()
 	loadSlogan(function(slogan) { $('#officeCanvas .slogan').val(slogan)})
+}
+
+function showOfficeTab(tab) {
+	activeOfficeTab = tab
+	selectTab($("#officeCanvas > .financeTabs > .financeTab"), "tab", tab)
+	$("#officeCanvas > .financePanel").hide().filter("[data-tab='" + tab + "']").show()
+	updateIncomeChart()
+	updateCashFlowChart()
+}
+
+function openAirlineMetrics() {
+	activeOfficeTab = "metrics"
+	showOfficeCanvas()
 }
 
 function loadCompetitionAuthorityStatus() {
@@ -121,6 +137,7 @@ function updateCampaignSummary() {
 
                 $campaignSummary.append(row)
             });
+            $('#officeTabCampaigns').text(result.length + (result.length == 1 ? " campaign" : " campaigns"))
             if (result.length == 0) {
                 $campaignSummary.append("<div class='table-row'><div class='cell'>-</div><div class='cell'>-</div></div>")
             }
@@ -179,7 +196,7 @@ function updateAirlineAssets() {
 
 
 function updateAirlineBases() {
-    $('#officeCanvas .bases').children('.table-row').remove()
+    $('#officeCanvas .table.bases').children('.table-row').remove()
 
     var airlineId = activeAirline.id
     	var url = "airlines/" + airlineId + "/office-capacity"
@@ -221,15 +238,15 @@ function updateAirlineBases() {
                      }
 
                     if (base.headquarter) {
-                        $('#officeCanvas .bases .table-header').after(row)
+                        $('#officeCanvas .table.bases .table-header').after(row)
                     } else {
-                       $('#officeCanvas .bases').append(row)
+                       $('#officeCanvas .table.bases').append(row)
                     }
                 })
                 if (!activeAirline.baseAirports || activeAirline.baseAirports.length == 0) {
-                    $('#officeCanvas .bases').append("<div class='table-row'><div class='cell'></div></div>")
+                    $('#officeCanvas .table.bases').append("<div class='table-row'><div class='cell'></div></div>")
                 }
-                populateNavigation($('#officeCanvas .bases'))
+                populateNavigation($('#officeCanvas .table.bases'))
     	    },
             error: function(jqXHR, textStatus, errorThrown) {
     	            console.log(JSON.stringify(jqXHR));
@@ -295,6 +312,8 @@ function updateAirlineDetails() {
 	    	$('#fleetAge').text(getYearMonthText(airline.fleetAge))
 	    	$('#assets').text('$' + commaSeparateNumber(airline.assets))
 	    	$('#officeCanvas .linkCount').text(airline.linkCount)
+	    	$('#officeTabRoutes').text(airline.linkCount + (airline.linkCount == 1 ? " route" : " routes"))
+	    	$('#officeTabCode').text(airline.airlineCode)
 	    },
         error: function(jqXHR, textStatus, errorThrown) {
 	            console.log(JSON.stringify(jqXHR));
@@ -345,6 +364,11 @@ function loadSheets() {
 	    	}
 	    	
 	    	updateIncomeChart()
+	    	var weeklyIncomes = loadedIncomes['WEEKLY']
+	    	$("#officeTabIncome").text(weeklyIncomes.length > 0 ? "$" + commaSeparateNumber(weeklyIncomes[weeklyIncomes.length - 1].netIncome) + " last week" : "-")
+
+	    	loadedOperatingStatistics = data.operatingStatistics
+	    	updateAirlineMetrics()
 	    	
 	    	var airlineCashFlows = data.cashFlows
 	    	//group by period
@@ -372,12 +396,153 @@ function loadSheets() {
 	});
 }
 
+//charts take their size from the page, so they are only drawn while visible; opening the tab or statement draws them
 function updateIncomeChart() {
-	plotIncomeChart(loadedIncomes[officePeriod], officePeriod, $("#officeCanvas #totalProfitChart"))
+	var $chart = $("#officeCanvas #totalProfitChart")
+	if (loadedIncomes[officePeriod] && $chart.is(":visible")) {
+		plotIncomeChart(loadedIncomes[officePeriod], officePeriod, $chart)
+	}
 }
 
 function updateCashFlowChart() {
-	plotCashFlowChart(loadedCashFlows[officePeriod], officePeriod, $("#officeCanvas #totalCashFlowChart"))
+	var $chart = $("#officeCanvas #totalCashFlowChart")
+	if (loadedCashFlows[officePeriod] && $chart.is(":visible")) {
+		plotCashFlowChart(loadedCashFlows[officePeriod], officePeriod, $chart)
+	}
+}
+
+var ROUTE_HISTORY_WEEKS = 300 //the simulation drops the results of routes after this many weeks
+var METRIC_PERIODS = 6
+
+function formatQuantity(value) {
+	if (value == null || !isFinite(value)) return "-"
+	if (value >= 1e9) return (value / 1e9).toFixed(2) + "B"
+	if (value >= 1e6) return (value / 1e6).toFixed(2) + "M"
+	return commaSeparateNumber(Math.round(value))
+}
+
+function formatFare(value) {
+	return value == null || !isFinite(value) ? "-" : "$" + commaSeparateNumber(Math.round(value))
+}
+
+var AIRLINE_METRICS = [
+	{ group : "Unit revenue" },
+	{ key : "rask", label : "RASK", hint : "Operating revenue per available seat kilometer", format : formatUnitAmount },
+	{ key : "prask", label : "Passenger RASK", hint : "Ticket revenue per available seat kilometer", format : formatUnitAmount },
+	{ key : "yield", label : "Yield", hint : "Ticket revenue per kilometer flown by a passenger", format : formatUnitAmount },
+	{ key : "averageFare", label : "Average fare", hint : "Ticket revenue per passenger", format : formatFare },
+	{ group : "Unit cost" },
+	{ key : "cask", label : "CASK", hint : "Operating cost per available seat kilometer", format : formatUnitAmount },
+	{ key : "caskExFuel", label : "CASK excluding fuel", hint : "The part of CASK that does not move with the oil price", format : formatUnitAmount },
+	{ key : "caskWithInterest", label : "CASK including interest", hint : "Adds the interest on leases, loans and bonds", format : formatUnitAmount },
+	{ key : "spread", label : "RASK less CASK", hint : "Operating profit per available seat kilometer", format : formatUnitAmount },
+	{ group : "Traffic" },
+	{ key : "passengers", label : "Passengers", hint : "Seats sold", format : formatQuantity },
+	{ key : "seatKilometers", label : "ASK", hint : "Available seat kilometers: seats flown times distance", format : formatQuantity },
+	{ key : "passengerKilometers", label : "RPK", hint : "Revenue passenger kilometers: seats sold times distance", format : formatQuantity },
+	{ key : "loadFactor", label : "Load factor", hint : "RPK as a share of ASK", format : function(value) { return formatPercentage(value, 1) } },
+	{ key : "breakEvenLoadFactor", label : "Break-even load factor", hint : "Load factor at which ticket sales would just cover operating costs, at current fares", format : function(value) { return formatPercentage(value, 1) } },
+	{ group : "Operations" },
+	{ key : "flights", label : "Flights flown", hint : "Without cancelled flights", format : formatQuantity },
+	{ key : "averageDistance", label : "Average flight length", hint : "Kilometers per flight", format : function(value) { return value == null ? "-" : commaSeparateNumber(Math.round(value)) + "km" } },
+	{ key : "completion", label : "Completion rate", hint : "Share of scheduled flights that were not cancelled", format : function(value) { return formatPercentage(value, 1) } },
+	{ key : "onTime", label : "On-time rate", hint : "Share of flown flights without a delay", format : function(value) { return formatPercentage(value, 1) } }
+]
+
+//the figures for the weeks an income statement covers, null where they cannot be told
+function computeAirlineMetrics(income) {
+	var weeks = income.period === "YEARLY" ? 52 : (income.period === "MONTHLY" ? 4 : 1)
+	var firstCycle = Math.floor(income.cycle / weeks) * weeks
+	var statistics = loadedOperatingStatistics.filter(function(week) { return week.cycle >= firstCycle && week.cycle <= income.cycle })
+	var latest = loadedOperatingStatistics[loadedOperatingStatistics.length - 1]
+	if (statistics.length === 0 || firstCycle <= latest.cycle - ROUTE_HISTORY_WEEKS) {
+		return {}
+	}
+	var sum = function(property) {
+		return statistics.reduce(function(total, week) { return total + week[property] }, 0)
+	}
+	var ratio = function(numerator, denominator) { return denominator > 0 ? numerator / denominator : null }
+
+	var seatKilometers = sum("seatKilometers")
+	var passengerKilometers = sum("passengerKilometers")
+	var flights = sum("flights")
+	var tickets = income.linksTicketRevenue
+	var otherRevenue = income.othersLoungeIncome + income.othersAssetRevenue
+	var revenue = tickets + otherRevenue //gains on fuel are deducted from cost instead
+	var operatingProfit = income.operatingProfit + Math.max(0, -income.transactionsCreateLink) //opening routes is a one-off
+	var cost = revenue - operatingProfit
+	var fuelCost = -income.linksFuelCost - income.othersFuelProfit + Math.max(0, -income.transactionsFuelHedgeCost)
+	return {
+		rask : ratio(revenue, seatKilometers),
+		prask : ratio(tickets, seatKilometers),
+		"yield" : ratio(tickets, passengerKilometers),
+		averageFare : ratio(tickets, sum("passengers")),
+		cask : ratio(cost, seatKilometers),
+		caskExFuel : ratio(cost - fuelCost, seatKilometers),
+		caskWithInterest : ratio(cost + income.interestExpense, seatKilometers),
+		spread : ratio(operatingProfit, seatKilometers),
+		operatingMargin : ratio(operatingProfit * 100, revenue),
+		passengers : sum("passengers"),
+		seatKilometers : seatKilometers,
+		passengerKilometers : passengerKilometers,
+		loadFactor : ratio(passengerKilometers * 100, seatKilometers),
+		breakEvenLoadFactor : ratio((cost - otherRevenue) * passengerKilometers * 100, tickets * seatKilometers),
+		flights : flights,
+		averageDistance : ratio(sum("flightKilometers"), flights),
+		completion : ratio(flights * 100, sum("scheduledFlights")),
+		onTime : ratio((flights - sum("delayedFlights")) * 100, flights)
+	}
+}
+
+function updateAirlineMetrics() {
+	var weekly = loadedIncomes['WEEKLY'] || []
+	var lastWeek = weekly.length > 0 ? computeAirlineMetrics(weekly[weekly.length - 1]) : {}
+	$("#officeTabMetrics").text("RASK " + formatUnitAmount(lastWeek.rask) + ", CASK " + formatUnitAmount(lastWeek.cask))
+
+	var period = $("#metricsPeriod").val()
+	var weeks = period === "YEARLY" ? 52 : (period === "MONTHLY" ? 4 : 1)
+	var periodName = period === "YEARLY" ? "Year" : (period === "MONTHLY" ? "Month" : "Week")
+	var incomes = (loadedIncomes[period] || []).slice(-METRIC_PERIODS)
+	var metrics = incomes.map(computeAirlineMetrics)
+
+	var $table = $("#airlineMetricsTable")
+	$table.children(".table-row").remove()
+	var $header = $table.children(".table-header").empty()
+	$header.append("<div class='cell'>Metric</div>")
+	$.each(incomes, function(index, income) {
+		var number = weeks === 1 ? income.cycle : Math.floor(income.cycle / weeks) + 1
+		var inProgress = weeks > 1 && (income.cycle + 1) % weeks !== 0
+		$header.append($("<div class='cell' align='right'></div>").text(periodName + " " + number + (inProgress ? " (so far)" : "")))
+	})
+	$.each(AIRLINE_METRICS, function(index, metric) {
+		var $row = $("<div class='table-row'></div>").appendTo($table)
+		if (metric.group) {
+			$row.addClass("metricGroup").append($("<div class='cell'></div>").text(metric.group))
+			$.each(incomes, function() { $row.append("<div class='cell'></div>") })
+			return
+		}
+		$("<div class='cell'></div>").text(metric.label).append($("<span class='figureNote'></span>").text(metric.hint)).appendTo($row)
+		$.each(metrics, function(index, values) {
+			$("<div class='cell' align='right'></div>").text(metric.format(values[metric.key])).toggleClass("negative", values[metric.key] < 0).appendTo($row)
+		})
+	})
+
+	var current = metrics[metrics.length - 1] || {}
+	var previous = metrics[metrics.length - 2] || {}
+	var changeText = function(key) {
+		if (current[key] == null || !previous[key]) return ""
+		var change = (current[key] / previous[key] - 1) * 100
+		return (change >= 0 ? "+" : "") + change.toFixed(1) + "% on the " + periodName.toLowerCase() + " before"
+	}
+	var $summary = $("#metricsSummary")
+	$summary.find(".rask").text(formatUnitAmount(current.rask))
+	$summary.find(".raskChange").text(changeText("rask"))
+	$summary.find(".cask").text(formatUnitAmount(current.cask))
+	$summary.find(".caskChange").text(changeText("cask"))
+	$summary.find(".spread").text(formatUnitAmount(current.spread)).toggleClass("negative", current.spread < 0)
+	$summary.find(".margin").text(formatPercentage(current.operatingMargin, 1) + " operating margin")
+	$summary.find(".loadFactor").text(formatPercentage(current.loadFactor, 1))
+	$summary.find(".breakEven").text(formatPercentage(current.breakEvenLoadFactor, 1) + " to break even")
 }
 
 
@@ -719,8 +884,8 @@ function setAirlineCode(airlineCode) {
 	    contentType: 'application/json; charset=utf-8',
 	    dataType: 'json',
 	    success: function(airline) {
-	    	activeAirline = airline
-	    	$('#airlineCode').text(airline.airlineCode)
+	    	activeAirline.airlineCode = airline.airlineCode
+	    	$('#airlineCode, #officeTabCode').text(airline.airlineCode)
 	    	$('#airlineCodeInputSpan').hide()
 	    	$('#airlineCodeDisplaySpan').show()
 	    },

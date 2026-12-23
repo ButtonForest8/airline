@@ -318,7 +318,7 @@ function refreshLinks(forceRedraw) {
 function drawFlightPath(link, linkColor) {
 	
    if (!linkColor) {
-	   linkColor = getLinkColor(link.profit, link.revenue) 
+	   linkColor = getLinkColor(getProfitAfterLease(link), link.revenue) 
    }
    var flightPath = new mapAdapter.Polyline({
      path: [{lat: link.fromLatitude, lng: link.fromLongitude}, {lat: link.toLatitude, lng: link.toLongitude}],
@@ -341,7 +341,7 @@ function drawFlightPath(link, linkColor) {
 	     path: [{lat: link.fromLatitude, lng: link.fromLongitude}, {lat: link.toLatitude, lng: link.toLongitude}],
 	     geodesic: true,
 	     map: map,
-	     strokeColor: getLinkColor(link.profit, link.revenue),
+	     strokeColor: getLinkColor(getProfitAfterLease(link), link.revenue),
 	     strokeOpacity: 0.001,
 	     strokeWeight: 15,
 	     zIndex: 100
@@ -368,10 +368,15 @@ function refreshFlightPath(link, forceRedraw) {
 			
 			drawFlightMarker(path, link)
 		} 
-		path.setOptions({ strokeColor : getLinkColor(link.profit, link.revenue), strokeOpacity : pathOpacityByStyle[currentStyles].normal })
+		path.setOptions({ strokeColor : getLinkColor(getProfitAfterLease(link), link.revenue), strokeOpacity : pathOpacityByStyle[currentStyles].normal })
 	
 		//flightPaths[link.id].setOptions({ strokeColor : getLinkColor(link)})
 	}
+}
+
+//a route's profit covers the depreciation of its airplanes, but the interest within the rent of leased ones is reported separately
+function getProfitAfterLease(link) {
+	return link.profit === undefined ? undefined : link.profit - (link.leaseInterest || 0)
 }
 
 function getLinkColor(profit, revenue) {
@@ -619,6 +624,7 @@ function deselectLink() {
 		unhighlightLink(selectedLink)
 		selectedLink = undefined
 	}
+	$("#linksTable .table-row").removeClass("selected")
 	removeTempPath()
 	$("#sidePanel").fadeOut(200)
 }
@@ -761,7 +767,6 @@ function refreshLinkDetails(linkId) {
 		    	$("#linkServiceSupplies").text("-")
 		    	$("#linkMaintenance").text("-")
 		    	$("#linkLeaseInterest").text("-")
-		    	$("#linkProfitAfterLease").text("-")
 		    	$("#linkOtherCosts").text("-")
 		    	$("#linkDelays").text("-")
 		    	$("#linkCancellations").text("-")
@@ -783,7 +788,7 @@ function refreshLinkDetails(linkId) {
 				if (linkConsumption.capacity.first > 0)  { loadFactor.first = parseInt(linkConsumption.soldSeats.first / linkConsumption.capacity.first * 100)}
 		    	
 	    		$("#linkLoadFactor").text(toLinkClassValueString(loadFactor, "", "%"))
-		    	$("#linkProfit").text("$" + commaSeparateNumber(linkConsumption.profit))
+		    	$("#linkProfit").text("$" + commaSeparateNumber(getProfitAfterLease(linkConsumption)))
 		    	$("#linkRevenue").text("$" + commaSeparateNumber(linkConsumption.revenue))
 		    	$("#linkFuelCost").text("$" + commaSeparateNumber(linkConsumption.fuelCost))
 		    	$("#linkCrewCost").text("$" + commaSeparateNumber(linkConsumption.crewCost))
@@ -793,13 +798,8 @@ function refreshLinkDetails(linkId) {
 		    	$("#linkLoungeCost").text("$" + commaSeparateNumber(linkConsumption.loungeCost))
 		    	$("#linkServiceSupplies").text("$" + commaSeparateNumber(linkConsumption.inflightCost))
 		    	$("#linkMaintenance").text("$" + commaSeparateNumber(linkConsumption.maintenanceCost))
-		    	if (linkConsumption.leaseInterest == null) { //week simulated before lease interest was recorded per route
-		    		$("#linkLeaseInterest").text("-")
-		    		$("#linkProfitAfterLease").text("-")
-		    	} else {
-		    		$("#linkLeaseInterest").text("$" + commaSeparateNumber(linkConsumption.leaseInterest))
-		    		$("#linkProfitAfterLease").text("$" + commaSeparateNumber(linkConsumption.profit - linkConsumption.leaseInterest))
-		    	}
+		    	//null for weeks simulated before lease interest was recorded per route
+		    	$("#linkLeaseInterest").text(linkConsumption.leaseInterest == null ? "-" : "$" + commaSeparateNumber(linkConsumption.leaseInterest))
 		    	if (linkConsumption.minorDelayCount == 0 && linkConsumption.majorDelayCount == 0) {
 		    		$("#linkDelays").removeClass("warning")
 		    		$("#linkDelays").text("-")
@@ -1810,22 +1810,7 @@ function loadLinksTable() {
 	    dataType: 'json',
 	    success: function(links) {
 	    	updateLoadedLinks(links);
-	    	$.each(links, function(key, link) {
-				link.totalCapacity = link.capacity.economy + link.capacity.business + link.capacity.first
-				link.totalCapacityHistory = link.capacityHistory.economy + link.capacityHistory.business + link.capacityHistory.first
-				link.totalPassengers = link.passengers.economy + link.passengers.business + link.passengers.first
-				link.totalLoadFactor = link.totalCapacityHistory > 0 ? Math.round(link.totalPassengers / link.totalCapacityHistory * 100) : 0
-				var assignedModel 
-				if (link.assignedAirplanes && link.assignedAirplanes.length > 0) {
-					assignedModel = link.assignedAirplanes[0].airplane.name
-				} else {
-					assignedModel = "-"
-				}
-				link.model = assignedModel //so this can be sorted
-			})
-	    	
-			var selectedSortHeader = $('#linksTableSortHeader .cell.selected') 
-		    updateLinksTable(selectedSortHeader.data('sort-property'), selectedSortHeader.data('sort-order'))
+	    	updateLinksTable()
 	    },
         error: function(jqXHR, textStatus, errorThrown) {
 	            console.log(JSON.stringify(jqXHR));
@@ -1834,6 +1819,31 @@ function loadLinksTable() {
 	});
 }
 
+//figures the flights page shows and sorts by. The results are those of the last simulated week, null if the route has not flown yet
+function addLinkFigures(link) {
+	var total = function(values) { return values.economy + values.business + values.first }
+	link.model = link.assignedAirplanes && link.assignedAirplanes.length > 0 ? link.assignedAirplanes[0].airplane.name : "-"
+	link.totalCapacity = total(link.capacity)
+	link.totalPassengers = total(link.passengers)
+	link.flownSeats = total(link.capacityHistory) - total(link.cancelledSeats)
+	link.profitAfterLease = getProfitAfterLease(link)
+	link.seatKilometers = link.flownSeats * link.distance
+	link.totalLoadFactor = link.flownSeats > 0 ? link.totalPassengers / link.flownSeats * 100 : null
+	link.margin = link.revenue > 0 ? link.profitAfterLease / link.revenue * 100 : null
+	link.rask = link.seatKilometers > 0 ? link.revenue / link.seatKilometers : null
+	link.cask = link.seatKilometers > 0 ? (link.revenue - link.profitAfterLease) / link.seatKilometers : null
+}
+
+function formatUnitAmount(dollars) { //per seat or passenger kilometer
+	return dollars == null || !isFinite(dollars) ? "-" : (dollars * 100).toFixed(2) + "¢"
+}
+
+function formatPercentage(value, digits) {
+	return value == null || !isFinite(value) ? "-" : value.toFixed(digits || 0) + "%"
+}
+
+var linksTableSort = { property : "fromAirportCode", order : "descending" }
+
 function toggleLinksTableSortOrder(sortHeader) {
 	if (sortHeader.data("sort-order") == "ascending") {
 		sortHeader.data("sort-order", "descending")
@@ -1841,33 +1851,57 @@ function toggleLinksTableSortOrder(sortHeader) {
 		sortHeader.data("sort-order", "ascending")
 	}
 	
+	$("#linksTableSortHeader .cell").removeClass("selected")
 	sortHeader.siblings().removeClass("selected")
 	sortHeader.addClass("selected")
 	
-	updateLinksTable(sortHeader.data("sort-property"), sortHeader.data("sort-order"))
+	linksTableSort = { property : sortHeader.data("sort-property"), order : sortHeader.data("sort-order") }
+	updateLinksTable()
 }
 
-function updateLinksTable(sortProperty, sortOrder) {
+function isLinkShown(link) {
+	var text = $("#linksSearch").val().trim().toLowerCase()
+	var searchable = [link.fromAirportCity, link.fromAirportCode, link.toAirportCity, link.toAirportCode, link.model].join(" ").toLowerCase()
+	if (text && searchable.indexOf(text) < 0) {
+		return false
+	}
+	switch ($("#linksFilter").val()) {
+		case "loss": return link.profitAfterLease < 0
+		case "leased": return link.leaseInterest > 0
+		default: return true
+	}
+}
+
+function updateLinksTable() {
 	var linksTable = $("#linksCanvas #linksTable")
 	linksTable.children("div.table-row").remove()
 	
-	//sort the list
-	//loadedLinks.sort(sortByProperty(sortProperty, sortOrder == "ascending"))
-	loadedLinks = sortPreserveOrder(loadedLinks, sortProperty, sortOrder == "ascending")
+	loadedLinks = sortPreserveOrder(loadedLinks, linksTableSort.property, linksTableSort.order == "ascending")
+	var shownLinks = loadedLinks.filter(isLinkShown)
 	
-	$.each(loadedLinks, function(index, link) {
+	$.each(shownLinks, function(index, link) {
 		var row = $("<div class='table-row clickable' onclick='selectLinkFromTable($(this), " + link.id + ")'></div>")
 		
 		row.append("<div class='cell'>" + getCountryFlagImg(link.fromCountryCode) + getAirportText(link.fromAirportCity, link.fromAirportCode) + "</div>")
 		row.append("<div class='cell'>" + getCountryFlagImg(link.toCountryCode) + getAirportText(link.toAirportCity, link.toAirportCode) + "</div>")
 		row.append("<div class='cell'>" + link.model + "</div>")
-		row.append("<div class='cell' align='right'>" + link.distance + "km</div>")
-		row.append("<div class='cell' align='right'>" + link.totalCapacity + "(" + link.frequency + ")</div>")
-		row.append("<div class='cell' align='right'>" + link.totalPassengers + "</div>")
-		row.append("<div class='cell' align='right'>" + link.totalLoadFactor + '%' + "</div>")
-		row.append("<div class='cell' align='right'>" + Math.round(link.satisfaction * 100) + '%' + "</div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(link.revenue) + "</div>")
-		row.append("<div class='cell' align='right'>" + '$' + commaSeparateNumber(link.profit) + "</div>")
+		row.append("<div class='cell detailColumn' align='right'>" + commaSeparateNumber(link.distance) + "km</div>")
+		row.append("<div class='cell detailColumn' align='right'>" + commaSeparateNumber(link.totalCapacity) + " (" + link.frequency + ")</div>")
+		row.append("<div class='cell detailColumn' align='right'>" + commaSeparateNumber(link.totalPassengers) + "</div>")
+		row.append("<div class='cell' align='right'>" + formatPercentage(link.totalLoadFactor) + "</div>")
+		row.append("<div class='cell detailColumn' align='right'>" + Math.round(link.satisfaction * 100) + '%' + "</div>")
+		row.append("<div class='cell detailColumn' align='right'>" + formatUnitAmount(link.rask) + "</div>")
+		row.append("<div class='cell detailColumn' align='right'>" + formatUnitAmount(link.cask) + "</div>")
+		row.append("<div class='cell detailColumn' align='right'>" + '$' + commaSeparateNumber(link.revenue) + "</div>")
+		var profitCell = $("<div class='cell' align='right'>" + '$' + commaSeparateNumber(link.profitAfterLease) + "</div>").appendTo(row)
+		if (link.leaseInterest > 0) {
+			profitCell.attr("title", "$" + commaSeparateNumber(link.profit) + " less $" + commaSeparateNumber(link.leaseInterest) + " lease interest")
+		}
+		var marginCell = $("<div class='cell' align='right'>" + formatPercentage(link.margin, 1) + "</div>").appendTo(row)
+		if (link.profitAfterLease < 0) {
+			profitCell.addClass("negative")
+			marginCell.addClass("negative")
+		}
 		
 		if (selectedLink == link.id) {
 			row.addClass("selected")
@@ -1875,13 +1909,31 @@ function updateLinksTable(sortProperty, sortOrder) {
 		
 		linksTable.append(row)
 	});
-	if (loadedLinks.length == 0) {
-        $('#linksCanvas .noLinkTips').show();
-	} else {
-	    $('#linksCanvas .noLinkTips').hide();
-    }
+	updateLinksSummary(shownLinks)
+	$('#linksCanvas .noLinkTips').toggle(loadedLinks.length == 0)
+	$('#linksCanvas .noLinkMatch').toggle(loadedLinks.length > 0 && shownLinks.length == 0)
+}
 
-
+function updateLinksSummary(links) {
+	var sum = function(property) {
+		return links.reduce(function(total, link) { return total + link[property] }, 0)
+	}
+	var revenue = sum("revenue")
+	var profit = sum("profitAfterLease")
+	var seatKilometers = sum("seatKilometers")
+	var passengerKilometers = links.reduce(function(total, link) { return total + link.totalPassengers * link.distance }, 0)
+	var losing = links.filter(function(link) { return link.profitAfterLease < 0 }).length
+	var perSeatKilometer = function(amount) { return seatKilometers > 0 ? amount / seatKilometers : null }
+	
+	$("#linksSummary .routes").text(links.length)
+	$("#linksSummary .losing").text(losing > 0 ? losing + " losing money" : "none losing money").toggleClass("negative", losing > 0)
+	$("#linksSummary .passengers").text(commaSeparateNumber(sum("totalPassengers")))
+	$("#linksSummary .loadFactor").text(formatPercentage(seatKilometers > 0 ? passengerKilometers / seatKilometers * 100 : null, 1))
+	$("#linksSummary .revenue").text("$" + commaSeparateNumber(revenue))
+	$("#linksSummary .profit").text("$" + commaSeparateNumber(profit)).toggleClass("negative", profit < 0)
+	$("#linksSummary .margin").text(formatPercentage(revenue > 0 ? profit / revenue * 100 : null, 1) + " margin")
+	$("#linksSummary .rask").text(formatUnitAmount(perSeatKilometer(revenue)))
+	$("#linksSummary .cask").text(formatUnitAmount(perSeatKilometer(revenue - profit)))
 }
 
 function selectLinkFromMap(linkId, refocus) {
@@ -1896,6 +1948,10 @@ function selectLinkFromMap(linkId, refocus) {
 
 
 function selectLinkFromTable(row, linkId) {
+	if (selectedLink == linkId && $('#sidePanel').is(':visible')) { //clicking the open route closes it
+		deselectLink()
+		return
+	}
 	selectedLink = linkId
 	//update table
 	row.siblings().removeClass("selected")
@@ -1925,6 +1981,7 @@ function removeAllLinks() {
 
 
 function updateLoadedLinks(links) {
+	$.each(links, function(index, link) { addLinkFigures(link) })
 	var previousOrder = {}
 	if (loadedLinks) {
 		$.each(loadedLinks, function(index, link) {

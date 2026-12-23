@@ -235,6 +235,9 @@ html[data-theme="dark"] .maplibregl-ctrl-group button {
 	position: fixed !important
 }
 #linksCanvas .mainPanel {
+    width: 100%;
+}
+#linksCanvas:has(> #sidePanel:not([style*="display: none"], [style*="display:none"])) .mainPanel {
     width: 55%;
 }
 #sidePanel {

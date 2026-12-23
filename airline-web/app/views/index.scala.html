@@ -607,7 +607,7 @@
 											<div class="label"><h5>Load Factor:</h5></div>
 											<div class="value" id="linkLoadFactor"></div>
 										</div>
-										<div class="table-row">
+										<div class="table-row" title="After depreciation and, for leased airplanes, the interest within the rent">
 											<div class="label"><h5>Profit:</h5></div>
 											<div class="value" id="linkProfit"></div>
 										</div>
@@ -647,13 +647,9 @@
 											<div class="label"><h5>Maintenance:</h5></div>
 											<div class="value" id="linkMaintenance"></div>
 										</div>
-										<div class="table-row" title="This route's share of the interest on leased airplanes. Not included in Profit above; it is charged to the airline as a whole.">
+										<div class="table-row" title="This route's share of the interest within the rent of leased airplanes. The rest of the rent is in Depreciation.">
 											<div class="label"><h5>Lease Interest:</h5></div>
 											<div class="value" id="linkLeaseInterest"></div>
-										</div>
-										<div class="table-row" title="Profit less lease interest. Depreciation, which covers the rest of the lease cost, is already deducted from Profit.">
-											<div class="label"><h5>Profit After Lease Costs:</h5></div>
-											<div class="value" id="linkProfitAfterLease"></div>
 										</div>
 										<div class="table-row">
 											<div class="label"><h5>Flight Delays:</h5></div>
@@ -1051,41 +1047,45 @@
 	<!--   			end world map canvas -->
 				<div id="linksCanvas"  class="canvas" style="display: none; height: 100%; min-width: 400px;">
 					<div style="float: left;" class="mainPanel">
-						<div class="section" style="height: 95% ; width : 98%; float: left;">
-							<div style="height: 20px; padding-left: 30px;">
-								<img src='@routes.Assets.versioned("images/icons/clock-frame.png")' class="button" title="Sort by last updated" onclick="toggleLinksTableSortOrder($('#hiddenLinkSortBy'))" style="vertical-align: text-bottom">
+						<div class="section linksPanel">
+							<div class="figureTiles" id="linksSummary">
+								<div class="figureTile"><span class="figureLabel">Routes</span><span class="routes figureValue">-</span><span class="losing figureNote"></span></div>
+								<div class="figureTile"><span class="figureLabel">Passengers</span><span class="passengers figureValue">-</span></div>
+								<div class="figureTile"><span class="figureLabel">Load Factor</span><span class="loadFactor figureValue">-</span></div>
+								<div class="figureTile"><span class="figureLabel">Revenue</span><span class="revenue figureValue">-</span></div>
+								<div class="figureTile" title="After depreciation and lease interest, before offices, marketing, debt interest and tax"><span class="figureLabel">Profit</span><span class="profit figureValue">-</span><span class="margin figureNote"></span></div>
+								<div class="figureTile" title="Revenue per available seat kilometer"><span class="figureLabel">RASK</span><span class="rask figureValue">-</span></div>
+								<div class="figureTile" title="Cost per available seat kilometer: the costs of the routes themselves, lease interest included"><span class="figureLabel">Route CASK</span><span class="cask figureValue">-</span></div>
 							</div>
-							<div style="width: 100%; height: 100%; overflow:auto;">
-								<div class="table data" style="height: 20px; width: 100%; min-width: 600px;">
+							<div class="panelHeader">
+								<input type="text" id="linksSearch" placeholder="Search airport or airplane" aria-label="Search routes" oninput="updateLinksTable()">
+								<select class="select-css" id="linksFilter" aria-label="Filter routes" onchange="updateLinksTable()">
+									<option value="all">All routes</option>
+									<option value="loss">Losing money</option>
+									<option value="leased">With leased airplanes</option>
+								</select>
+								<img src='@routes.Assets.versioned("images/icons/clock-frame.png")' class="button" title="Sort by last updated" data-sort-property="lastUpdate" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">
+								<div class="button" data-link="office" onclick="openAirlineMetrics()">Airline Metrics</div>
+							</div>
+							<div class="linksTableContainer">
+								<div class="table data" id="linksTable">
 									<div class="table-header" id="linksTableSortHeader">
-										<div class="cell clickable selected" style="width: 16%" data-sort-property="fromAirportCode" data-sort-order="descending" onclick="toggleLinksTableSortOrder($(this))">From Airport</div>
-										<div class="cell clickable" style="width: 0%" data-sort-property="lastUpdate" data-sort-order="ascending" id="hiddenLinkSortBy"></div> <!--hidden column for last update (cannot be first otherwise the left round corner would not work -->
-										<div class="cell clickable" style="width: 16%" data-sort-property="toAirportCode" data-sort-order="descending" onclick="toggleLinksTableSortOrder($(this))">To Airport</div>
-										<div class="cell clickable" style="width: 15%" data-sort-property="model" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Model</div>
-										<div class="cell clickable" style="width: 8%" align="right" data-sort-property="distance" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Distance</div>
-										<div class="cell clickable" style="width: 8%" align="right" data-sort-property="totalCapacity" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Capacity (Freq.)</div>
-										<div class="cell clickable" style="width: 5%" align="right" data-sort-property="totalPassengers" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Pax</div>
-										<div class="cell clickable" style="width: 5%" align="right" data-sort-property="totalLoadFactor" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Load Factor">LF</div>
-                                        <div class="cell clickable" style="width: 5%" align="right" data-sort-property="satisfaction" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Satisfaction Factor">SF</div>
-										<div class="cell clickable" style="width: 11%" align="right" data-sort-property="revenue" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Revenue</div>
-										<div class="cell clickable" style="width: 11%" align="right" data-sort-property="profit" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Profit</div>
+										<div class="cell clickable selected" data-sort-property="fromAirportCode" data-sort-order="descending" onclick="toggleLinksTableSortOrder($(this))">From</div>
+										<div class="cell clickable" data-sort-property="toAirportCode" data-sort-order="descending" onclick="toggleLinksTableSortOrder($(this))">To</div>
+										<div class="cell clickable" data-sort-property="model" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Model</div>
+										<div class="cell clickable detailColumn" align="right" data-sort-property="distance" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Distance</div>
+										<div class="cell clickable detailColumn" align="right" data-sort-property="totalCapacity" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Weekly seats and flights">Seats (Freq.)</div>
+										<div class="cell clickable detailColumn" align="right" data-sort-property="totalPassengers" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Passengers last week">Pax</div>
+										<div class="cell clickable" align="right" data-sort-property="totalLoadFactor" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Load factor: seats sold as a share of seats flown">LF</div>
+										<div class="cell clickable detailColumn" align="right" data-sort-property="satisfaction" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Satisfaction factor">SF</div>
+										<div class="cell clickable detailColumn" align="right" data-sort-property="rask" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Revenue per available seat kilometer">RASK</div>
+										<div class="cell clickable detailColumn" align="right" data-sort-property="cask" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Cost per available seat kilometer: the costs of the route itself, lease interest included, without offices, marketing or debt interest">CASK</div>
+										<div class="cell clickable detailColumn" align="right" data-sort-property="revenue" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))">Revenue</div>
+										<div class="cell clickable" align="right" data-sort-property="profitAfterLease" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="After depreciation and, for leased airplanes, the interest within the rent">Profit</div>
+										<div class="cell clickable" align="right" data-sort-property="margin" data-sort-order="ascending" onclick="toggleLinksTableSortOrder($(this))" title="Profit as a share of revenue">Margin</div>
 									</div>
 								</div>
-								<div style="height: calc(100% - 40px); width: 100%; overflow-y:auto; min-width: 600px;">
-									<div class="table data" id="linksTable" style="max-height: 100%; width: 100%">
-										<div class="table-header">
-											<div class="cell" style="width: 16%; border-bottom: none;"></div>
-											<div class="cell" style="width: 16%; border-bottom: none;"></div>
-											<div class="cell" style="width: 15%; border-bottom: none;"></div>
-											<div class="cell" style="width: 8%; border-bottom: none;"></div>
-											<div class="cell" style="width: 8%; border-bottom: none;"></div>
-											<div class="cell" style="width: 5%; border-bottom: none;"></div>
-											<div class="cell" style="width: 5%; border-bottom: none;"></div>
-                                            <div class="cell" style="width: 5%; border-bottom: none;"></div>
-											<div class="cell" style="width: 11%; border-bottom: none;"></div>
-											<div class="cell" style="width: 11%; border-bottom: none;"></div>
-										</div>
-									</div>
+								<div class="noLinkMatch" style="display: none;">No routes match.</div>
 									<div style="height: 100px; width: 100%; min-width: 600px; display:none;" class="noLinkTips">
 										<div style="height: 100%; width: 100%; display:flex; justify-content: center; align-items: center;">
 <!--											<div>-->
@@ -1102,8 +1102,6 @@
 <!--											</div>-->
 										</div>
 									</div>
-								</div>
-
 							</div>
 						</div>
 					</div>
@@ -1851,64 +1849,25 @@
 				</div>
 	<!--   			end airplane canvas -->
 				<div id="officeCanvas" class="canvas" style="height: 100%; display: none; min-width: 400px;">
-					<div style="float: left; padding-right: 10px; box-sizing: border-box;" class="verticalGroup officeCanvasLeftGroup">
-						<div class="section" style="width: 100%">
-                            <div style="float: left;" class="verticalGroup">
-                                <h4>Airline Details</h4>
-                                <div class="table verticalGroup" style="float: left;">
-									<div class="table-row">
-										<div class="cell label">Airline Name:</div>
-										<div class="cell value">
-                                            <span class="airlineNameDisplaySpan">
-                                                <span class="airlineName"></span>
-												<span class="clickable editButton">
-													<img src='@routes.Assets.versioned("images/icons/gear.png")'style="vertical-align: middle;" onclick="editAirlineName()"/>
-												</span>
-                                            </span>
-											<span class="airlineNameInputSpan" style="display: none;">
-                                                <input class="airlineNameInput" type="text" oninput="validateAirlineName($(this).val())"/>
-                                                <span class="button confirm"><img src='@routes.Assets.versioned("images/icons/tick.png")' style="vertical-align: middle;" onclick="confirmAirlineRename($('#officeCanvas .airlineNameInput').val())"/></span>
-												<img src='@routes.Assets.versioned("images/icons/cross.png")' class='button cancel' style="vertical-align: middle;" onclick="cancelAirlineRename()"/>
-                                                <div class="warning" style="display:none;"></div>
-                                            </span>
-										</div>
-									</div>
+					<div class="financeTabs" role="tablist">
+						<button type="button" class="financeTab" role="tab" data-tab="overview" onclick="showOfficeTab('overview')">Overview<span class="financeTabFigure" id="officeTabRoutes">-</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="financials" onclick="showOfficeTab('financials')">Financial Statements<span class="financeTabFigure" id="officeTabIncome">-</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="metrics" onclick="showOfficeTab('metrics')">Airline Metrics<span class="financeTabFigure" id="officeTabMetrics">-</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="markets" onclick="showOfficeTab('markets')">Markets<span class="financeTabFigure" id="officeTabCampaigns">-</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="brand" onclick="showOfficeTab('brand')">Brand &amp; Settings<span class="financeTabFigure" id="officeTabCode">-</span></button>
+					</div>
+
+					<div class="financePanel financeColumns" data-tab="overview">
+						<div>
+							<div class="section">
+								<h4>Company</h4>
+								<div class="table">
 									<div class="table-row">
 										<div class="cell label">Reputation/Level:</div>
 										<div class="cell value">
 											<span style="display: flex; align-items: center">
 												<span class="reputationDetails"></span>&nbsp;
 											</span>
-										</div>
-									</div>
-                                    <div class="table-row">
-                                        <div class="cell label">Airline Code:</div>
-                                        <div class="cell value">
-                                            <span id="airlineCodeDisplaySpan">
-                                                <span id="airlineCode"></span>
-                                                <img src='@routes.Assets.versioned("images/icons/gear.png")' class='button' style="vertical-align: middle;" onclick="editAirlineCode()"/>
-                                            </span>
-                                            <span id="airlineCodeInputSpan" style="display: none;">
-                                                <input id="airlineCodeInput" type="text" onkeyup="validateAirlineCode($(this).val())"/>
-                                                <img src='@routes.Assets.versioned("images/icons/tick.png")' class='button' style="vertical-align: middle;" onclick="setAirlineCode($('#airlineCodeInput').val())"/>
-                                                <span class="warning" style="display:none;">Code should be exactly 2 letters</span>
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div class="table-row">
-										<div class="cell label">Airline Logo:</div>
-                                        <div class="cell value">
-											<span style="display: flex; align-items: center">
-												<img class="airlineLogo" src='#'>
-												<img src='@routes.Assets.versioned("images/icons/gear.png")' class='button' style="vertical-align: middle;" onclick="editAirlineLogo()"/>
-												<img src='@routes.Assets.versioned("images/icons/picture--plus.png")' class='button' style="vertical-align: middle;" onclick="showUploadLogo()"/>
-											</span>
-                                        </div>
-                                    </div>
-                                    <div class="table-row airlineColor">
-										<div class="cell label">Airline Color:</div>
-										<div class="cell value">
-											<input type="color" class="picker">
 										</div>
 									</div>
                                     <div class="table-row">
@@ -1927,12 +1886,15 @@
                                         <div class="cell label">Assets:</div>
                                         <div id="assets" class="cell value"></div>
                                     </div>
-                                </div>
-                                <div class="table verticalGroup" style="float: left;">
-                                    <div class="table-row">
-                                        <div class="cell label" style="width: 60%">Total Routes:</div>
-                                        <div class="linkCount" class="cell value" style="width: 40%"></div>
-                                    </div>
+									<div class="table-row">
+										<div class="cell label">Routes:</div>
+										<div class="cell value linkCount"></div>
+									</div>
+								</div>
+							</div>
+							<div class="section">
+								<h4>Service &amp; Fleet Policy</h4>
+								<div class="table">
                                     <div class="table-row">
                                         <div class="cell label">Current Service Quality:</div>
                                         <div id="currentServiceQuality" class="cell value"></div>
@@ -1969,54 +1931,64 @@
                                             </span>
                                         </div>
                                     </div>
-                                    <div class="button" onclick="promptConfirm('Reset all tutorials?', setSkipTutorial, false)">Reset Tutorials</div>
+								</div>
+							</div>
+                        <div class="section">
+                            <h4>Headquarters</h4>
+							<div style="position: relative; height: 150px; width: 100%" class="headquartersMap">
+<!--								<img src='@routes.Assets.versioned("images/buildings/office-3.png")' style="position: absolute; bottom: 42px; left: 36px;  z-index: 1;  width: 72px;"/>-->
+<!--								<img src='@routes.Assets.versioned("images/buildings/office-1.png")' style="position: absolute; bottom: 21px; left: 0px; z-index: 2; width: 72px"/>-->
+<!--								<img src='@routes.Assets.versioned("images/buildings/office-2.png")' style="position: absolute; bottom: 21px; left: 72px;  z-index: 2; width: 72px;"/>-->
+<!--								<img src='@routes.Assets.versioned("images/buildings/office-1.png")' style="position: absolute; bottom: 0px; left: 36px; z-index: 3; width: 72px"/>-->
+	<!--							<img src='@routes.Assets.versioned("images/buildings/road-1.png")' style="position: absolute; bottom: 0px; left: 78px; z-index: 3; width: 60px"/>-->
+							</div>
+                        </div>
 
-                                </div>
-                            </div>
-                            <div class="table verticalGroup" style="float: left; display: flex; flex-direction: column; max-height: 200px;">
-                                <h4>Airline Bases</h4>
-								<div style="width: 100%;" class="table">
+						</div>
+						<div>
+						<div class="section">
+							<h4>Airline Bases</h4>
+							<div style="max-height: 300px; overflow-y: auto;">
+								<div class="table data bases">
 									<div class="table-header">
 										<div class="cell" style="width: 15%">Scale</div>
-										<div class="cell" style="width: 25%">Airport</div>
-										<div class="cell" style="width: 20%">Office Staff Capacity</div>
-										<div class="cell" style="width: 20%">Office Staff Required</div>
-										<div class="cell" style="width: 20%">Overtime Comp.</div>
+										<div class="cell" style="width: 31%">Airport</div>
+										<div class="cell" style="width: 18%">Staff Capacity</div>
+										<div class="cell" style="width: 18%">Staff Required</div>
+										<div class="cell" style="width: 18%">Overtime Comp.</div>
 									</div>
-								</div>
-								<div style="width: 100%;  overflow-y:auto; flex: 1;">
-									<div style="width: 100%;" class="table data bases">
-										<div class="table-header">
-											<div class="cell" style="width: 15%; border-bottom: none;"></div>
-											<div class="cell" style="width: 25%; border-bottom: none;"></div>
-											<div class="cell" style="width: 20%; border-bottom: none;"></div>
-											<div class="cell" style="width: 20%; border-bottom: none;"></div>
-											<div class="cell" style="width: 20%; border-bottom: none;"></div>
-										</div>
-									</div>
-								</div>
-                            </div>
-							<div style="clear: both;"></div>
-						</div>
-
-						<div class="section" style="width: 95%;">
-							<h4>Competition Authority Status</h4>
-							<p>Current domestic-market status under the airline-size exemption and local market-share caps.</p>
-							<div class="table data competitionAuthorityStatus" style="width: 100%;">
-								<div class="table-header">
-									<div class="cell" style="width: 32%">Country</div>
-									<div class="cell" style="width: 20%">Current share</div>
-									<div class="cell" style="width: 20%">Local cap</div>
-									<div class="cell" style="width: 28%">Status</div>
 								</div>
 							</div>
 						</div>
+						<div class="section">
+							<h4>Airport Assets</h4>
+							<div class="table data" style="width: 100%;">
+								<div class="table-header">
+									<div class="cell" style="width: 15%">Airport</div>
+									<div class="cell" style="width: 40%">Asset</div>
+									<div class="cell" style="width: 10%">Level</div>
+									<div class="cell" style="width: 20%">Profit</div>
+									<div class="cell" style="width: 15%">Margin</div>
+								</div>
+							</div>
+							<div style="max-height: 250px; overflow: auto;">
+								<div class="table data assetList" style="width: 100%; max-height: 200px; overflow-y: auto;">
+									<div class="table-header">
+										<div class="cell" style="width: 15%; border-bottom: none;"></div>
+										<div class="cell" style="width: 40%; border-bottom: none;"></div>
+										<div class="cell" style="width: 10%; border-bottom: none;"></div>
+										<div class="cell" style="width: 20%; border-bottom: none;"></div>
+										<div class="cell" style="width: 15%; border-bottom: none;"></div>
+									</div>
+								</div>
+							</div>
+						</div>
+						</div>
+					</div>
+	<!-- 				end overview -->
 
-						<div style="width : 100%;" class="section">
-<!--							<div style="float: left;" class="clickable selected selection" onclick="selectSheet($(this), $('#incomeSheet'))"><h4>Income Sheet</h4></div>-->
-<!--							<div style="float: left;"><h4>&nbsp;|&nbsp;</h4></div>-->
-<!--							<div style="float: left;" class="clickable selection" onclick="selectSheet($(this), $('#cashFlowSheet'))"><h4>Cash Flow Sheet</h4></div>-->
-<!--							<div style="clear: both;"></div>-->
+					<div class="financePanel" data-tab="financials">
+						<div class="section">
                             <div class="controllers" style="width: 95%; margin-bottom: 5px;">
                                 <div class="table" style="width: 45%; float: left;">
                                     <div class="table-header sheetOptions">
@@ -2472,59 +2444,52 @@
 							</div>
 		<!--          		end cashflow sheet -->
 						</div>
-	<!-- 					end statements -->
 					</div>
-	<!-- 				end left section  -->
-					<div style="float: left;" class="verticalGroup officeCanvasRightGroup">
-						<div class="section" style="width: 95%;">
-							<h4>Assets</h4>
-							<div class="table data" style="width: 100%;">
+	<!-- 				end statements -->
+
+					<div class="financePanel" data-tab="metrics">
+						<div class="section">
+							<div class="panelHeader">
+								<h4>Airline Metrics</h4>
+								<select class="select-css" id="metricsPeriod" aria-label="Period" onchange="updateAirlineMetrics()">
+									<option value="WEEKLY">Week</option>
+									<option value="MONTHLY">Month</option>
+									<option value="YEARLY">Year</option>
+								</select>
+							</div>
+							<div class="figureTiles" id="metricsSummary">
+								<div class="figureTile"><span class="figureLabel">RASK</span><span class="rask figureValue">-</span><span class="raskChange figureNote"></span></div>
+								<div class="figureTile"><span class="figureLabel">CASK</span><span class="cask figureValue">-</span><span class="caskChange figureNote"></span></div>
+								<div class="figureTile"><span class="figureLabel">RASK less CASK</span><span class="spread figureValue">-</span><span class="margin figureNote"></span></div>
+								<div class="figureTile"><span class="figureLabel">Load Factor</span><span class="loadFactor figureValue">-</span><span class="breakEven figureNote"></span></div>
+							</div>
+							<div style="overflow-x: auto;">
+								<div class="table data" id="airlineMetricsTable" style="width: 100%;">
+									<div class="table-header"></div>
+								</div>
+							</div>
+							<div class="accountingNote" style="font-size: 0.8em; padding: 6px 2px;">
+								Amounts are in cents per seat or passenger kilometer, and cancelled flights are not counted. The one-off cost of opening routes is left out of CASK. As in airline reports under IFRS 16, CASK includes the depreciation of leased airplanes but not the interest in their rent; "CASK including interest" adds that and your debt interest. Longer flights naturally have both lower RASK and lower CASK, so compare with airlines whose average flight length is similar.
+							</div>
+						</div>
+					</div>
+	<!-- 				end metrics -->
+
+					<div class="financePanel financeColumns" data-tab="markets">
+						<div>
+						<div class="section">
+							<h4>Competition Authority Status</h4>
+							<p>Current domestic-market status under the airline-size exemption and local market-share caps.</p>
+							<div class="table data competitionAuthorityStatus" style="width: 100%;">
 								<div class="table-header">
-									<div class="cell" style="width: 15%">Airport</div>
-									<div class="cell" style="width: 40%">Asset</div>
-									<div class="cell" style="width: 10%">Level</div>
-									<div class="cell" style="width: 20%">Profit</div>
-									<div class="cell" style="width: 15%">Margin</div>
-								</div>
-							</div>
-							<div style="max-height: 250px; overflow: auto;">
-								<div class="table data assetList" style="width: 100%; max-height: 200px; overflow-y: auto;">
-									<div class="table-header">
-										<div class="cell" style="width: 15%; border-bottom: none;"></div>
-										<div class="cell" style="width: 40%; border-bottom: none;"></div>
-										<div class="cell" style="width: 10%; border-bottom: none;"></div>
-										<div class="cell" style="width: 20%; border-bottom: none;"></div>
-										<div class="cell" style="width: 15%; border-bottom: none;"></div>
-									</div>
+									<div class="cell" style="width: 32%">Country</div>
+									<div class="cell" style="width: 20%">Current share</div>
+									<div class="cell" style="width: 20%">Local cap</div>
+									<div class="cell" style="width: 28%">Status</div>
 								</div>
 							</div>
 						</div>
-                        <div class="section" style="width: 95%;">
-                            <h4>Headquarters</h4>
-							<div style="position: relative; height: 150px; width: 100%" class="headquartersMap">
-<!--								<img src='@routes.Assets.versioned("images/buildings/office-3.png")' style="position: absolute; bottom: 42px; left: 36px;  z-index: 1;  width: 72px;"/>-->
-<!--								<img src='@routes.Assets.versioned("images/buildings/office-1.png")' style="position: absolute; bottom: 21px; left: 0px; z-index: 2; width: 72px"/>-->
-<!--								<img src='@routes.Assets.versioned("images/buildings/office-2.png")' style="position: absolute; bottom: 21px; left: 72px;  z-index: 2; width: 72px;"/>-->
-<!--								<img src='@routes.Assets.versioned("images/buildings/office-1.png")' style="position: absolute; bottom: 0px; left: 36px; z-index: 3; width: 72px"/>-->
-	<!--							<img src='@routes.Assets.versioned("images/buildings/road-1.png")' style="position: absolute; bottom: 0px; left: 78px; z-index: 3; width: 60px"/>-->
-							</div>
-                        </div>
-
-						<div class="section" style="width: 95%;">
-							<h4>Airplane Livery
-								<img src='@routes.Assets.versioned("images/icons/picture--plus.png")' class='button' style="vertical-align: middle;" onclick="showUploadLivery()">
-								<img src='@routes.Assets.versioned("images/icons/picture--minus.png")' class='button' style="vertical-align: middle;" onclick="deleteLivery()">
-							</h4>
-							<div style="position: relative; width: 100%">
-								<img class="livery" style="max-height: 300px; max-width: 100%; display: block; margin: auto;">
-							</div>
-							<h4 style="margin-top: 5px;">Company Slogan
-								<img src='@routes.Assets.versioned("images/icons/tick.png")' class='button' style="vertical-align: middle;" onclick="saveSlogan()">
-							</h4>
-							<textarea rows="3" cols="40" maxlength="200" class="slogan" style="width:95%; height: 50px;" placeholder="Your airline slogan..."></textarea>
-						</div>
-
-                        <div class="section" style="width: 95%;">
+                        <div class="section">
 							<div style="display: flex; align-items: base-line;">
 								<span><h4>Campaigns</h4></span>
 								<span><img src='@routes.Assets.versioned("images/icons/gear.png")' class='button' onclick="showCampaignModal()" title="View/Edit Campaigns"/></span>
@@ -2536,7 +2501,9 @@
 								</div>
 							</div>
 						</div>
-						<div class="section" style="width: 95%;">
+						</div>
+						<div>
+						<div class="section">
 							<h4>Championed Countries</h4>
 							<div class="table data" style="width: 100%;">
 								<div class="table-header">
@@ -2553,8 +2520,7 @@
 								</div>
 							</div>
 						</div>
-
-						<div class="section" style="width: 95%;">
+						<div class="section">
 							<h4>Championed Airports</h4>
 							<div class="table data" style="width: 100%;">
 								<div class="table-header">
@@ -2575,8 +2541,84 @@
 								</div>
 							</div>
 						</div>
+						</div>
+					</div>
+	<!-- 				end markets -->
 
-						<div class="section" style="width: 95%;">
+					<div class="financePanel financeColumns" data-tab="brand">
+						<div>
+							<div class="section">
+								<h4>Identity</h4>
+								<div class="table">
+									<div class="table-row">
+										<div class="cell label">Airline Name:</div>
+										<div class="cell value">
+                                            <span class="airlineNameDisplaySpan">
+                                                <span class="airlineName"></span>
+												<span class="clickable editButton">
+													<img src='@routes.Assets.versioned("images/icons/gear.png")'style="vertical-align: middle;" onclick="editAirlineName()"/>
+												</span>
+                                            </span>
+											<span class="airlineNameInputSpan" style="display: none;">
+                                                <input class="airlineNameInput" type="text" oninput="validateAirlineName($(this).val())"/>
+                                                <span class="button confirm"><img src='@routes.Assets.versioned("images/icons/tick.png")' style="vertical-align: middle;" onclick="confirmAirlineRename($('#officeCanvas .airlineNameInput').val())"/></span>
+												<img src='@routes.Assets.versioned("images/icons/cross.png")' class='button cancel' style="vertical-align: middle;" onclick="cancelAirlineRename()"/>
+                                                <div class="warning" style="display:none;"></div>
+                                            </span>
+										</div>
+									</div>
+                                    <div class="table-row">
+                                        <div class="cell label">Airline Code:</div>
+                                        <div class="cell value">
+                                            <span id="airlineCodeDisplaySpan">
+                                                <span id="airlineCode"></span>
+                                                <img src='@routes.Assets.versioned("images/icons/gear.png")' class='button' style="vertical-align: middle;" onclick="editAirlineCode()"/>
+                                            </span>
+                                            <span id="airlineCodeInputSpan" style="display: none;">
+                                                <input id="airlineCodeInput" type="text" onkeyup="validateAirlineCode($(this).val())"/>
+                                                <img src='@routes.Assets.versioned("images/icons/tick.png")' class='button' style="vertical-align: middle;" onclick="setAirlineCode($('#airlineCodeInput').val())"/>
+                                                <span class="warning" style="display:none;">Code should be exactly 2 letters</span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="table-row">
+										<div class="cell label">Airline Logo:</div>
+                                        <div class="cell value">
+											<span style="display: flex; align-items: center">
+												<img class="airlineLogo" src='#'>
+												<img src='@routes.Assets.versioned("images/icons/gear.png")' class='button' style="vertical-align: middle;" onclick="editAirlineLogo()"/>
+												<img src='@routes.Assets.versioned("images/icons/picture--plus.png")' class='button' style="vertical-align: middle;" onclick="showUploadLogo()"/>
+											</span>
+                                        </div>
+                                    </div>
+                                    <div class="table-row airlineColor">
+										<div class="cell label">Airline Color:</div>
+										<div class="cell value">
+											<input type="color" class="picker">
+										</div>
+									</div>
+								</div>
+							</div>
+						<div class="section">
+							<h4>Airplane Livery
+								<img src='@routes.Assets.versioned("images/icons/picture--plus.png")' class='button' style="vertical-align: middle;" onclick="showUploadLivery()">
+								<img src='@routes.Assets.versioned("images/icons/picture--minus.png")' class='button' style="vertical-align: middle;" onclick="deleteLivery()">
+							</h4>
+							<div style="position: relative; width: 100%">
+								<img class="livery" style="max-height: 300px; max-width: 100%; display: block; margin: auto;">
+							</div>
+							<h4 style="margin-top: 5px;">Company Slogan
+								<img src='@routes.Assets.versioned("images/icons/tick.png")' class='button' style="vertical-align: middle;" onclick="saveSlogan()">
+							</h4>
+							<textarea rows="3" cols="40" maxlength="200" class="slogan" style="width:95%; height: 50px;" placeholder="Your airline slogan..."></textarea>
+						</div>
+						</div>
+						<div>
+							<div class="section">
+								<h4>Tutorials</h4>
+								<div class="button" onclick="promptConfirm('Reset all tutorials?', setSkipTutorial, false)">Reset Tutorials</div>
+							</div>
+						<div class="section">
                             <h4>Rebuild airline<img src='@routes.Assets.versioned("images/icons/construction.png")'/></h4>
                             <ul>
                                 <li class="label dot">	Balance reset to&nbsp;$<span id="resetBalance"></span>
@@ -2645,8 +2687,9 @@
                             </ul>
                             <div class='button resetAirline bankrupt' onclick='promptConfirm("Declare bankruptcy?", resetAirline, false)'>Declare Bankruptcy</div>
 						</div>
+						</div>
 					</div>
-	<!-- 		    	end right section -->
+	<!-- 				end brand & settings -->
 				</div>
 	<!--   			end office canvas -->
 

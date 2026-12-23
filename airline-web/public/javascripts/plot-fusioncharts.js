@@ -370,10 +370,10 @@ function plotLinkProfit(linkConsumptions, container, plotUnit) {
 		//group in months first
 		var mark = Math.floor(linkConsumption.cycle / weeksPerMark)
 		if (profitByMark[mark] === undefined) {
-			profitByMark[mark] = linkConsumption.profit
+			profitByMark[mark] = getProfitAfterLease(linkConsumption)
 			markOrder.push(mark)
 		} else {
-			profitByMark[mark] += linkConsumption.profit
+			profitByMark[mark] += getProfitAfterLease(linkConsumption)
 		}
 	})
 	

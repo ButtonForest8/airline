@@ -10,6 +10,11 @@
  * until dragged, and nothing is drawn while a view is hidden or scrolled out of sight.
  */
 var AIRPLANE_3D_MODELS = {
+    'airbus-a220-100': 1,
+    'airbus-a220-300': 1,
+    'airbus-a300-600': 1,
+    'airbus-a310-200': 1,
+    'airbus-a310-300': 1,
     'airbus-a318': 1,
     'airbus-a319': 1,
     'airbus-a319neo': 1,
@@ -19,6 +24,21 @@ var AIRPLANE_3D_MODELS = {
     'airbus-a321neo': 1,
     'airbus-a321neolr': 'airbus-a321neo', // differs only in its fuel tanks
     'airbus-a321neoxlr': 1,
+    'airbus-a330-200': 1,
+    'airbus-a330-300': 1,
+    'airbus-a330-800neo': 1,
+    'airbus-a330-900neo': 1,
+    'airbus-a340-200': 1,
+    'airbus-a340-300': 1,
+    'airbus-a340-500': 1,
+    'airbus-a340-600': 1,
+    'airbus-a350-800': 1,
+    'airbus-a350-900': 1,
+    'airbus-a350-900ulr': 'airbus-a350-900', // differs only in its fuel system
+    'airbus-a350-1000': 1,
+    'airbus-a380-800': 1,
+    'boeing-717-200': 1,
+    'boeing-727-200': 1,
     'boeing-737-100': 1,
     'boeing-737-200': 1,
     'boeing-737-300': 1,
@@ -34,7 +54,57 @@ var AIRPLANE_3D_MODELS = {
     'boeing-737-max-7': 1,
     'boeing-737-max-8': 1,
     'boeing-737-max-9': 1,
-    'boeing-737-max-10': 1
+    'boeing-737-max-10': 1,
+    'boeing-747-8i': 1,
+    'boeing-747-100': 1,
+    'boeing-747-200': 1,
+    'boeing-747-300': 1,
+    'boeing-747-400': 1,
+    'boeing-747-400er': 'boeing-747-400', // differs only in its fuel tanks
+    'boeing-747sp': 1,
+    'boeing-757-200': 1,
+    'boeing-757-200er': 'boeing-757-200', // differs only in its weights
+    'boeing-757-300': 1,
+    'boeing-767-200': 1,
+    'boeing-767-200er': 'boeing-767-200', // differs only in its fuel tanks
+    'boeing-767-300': 1,
+    'boeing-767-300er': 'boeing-767-300', // differs only in its fuel tanks
+    'boeing-767-400er': 1,
+    'boeing-777-8': 1,
+    'boeing-777-9': 1,
+    'boeing-777-200': 1,
+    'boeing-777-200er': 'boeing-777-200', // differs only in its fuel tanks
+    'boeing-777-200lr': 1,
+    'boeing-777-300': 1,
+    'boeing-777-300er': 1,
+    'boeing-787-8-dreamliner': 1,
+    'boeing-787-9-dreamliner': 1,
+    'boeing-787-10-dreamliner': 1,
+    'bombardier-crj100': 1,
+    'bombardier-crj200': 'bombardier-crj100', // differs only in its engine version
+    'bombardier-crj700': 1,
+    'bombardier-crj900': 1,
+    'bombardier-crj1000': 1,
+    'bombardier-dhc-6-400': 1,
+    'bombardier-dhc-8-100': 1,
+    'bombardier-dhc-8-200': 'bombardier-dhc-8-100', // differs only in its engine version
+    'bombardier-dhc-8-300': 1,
+    'bombardier-dhc-8-400': 1,
+    'bombardier-global-5000': 1,
+    'bombardier-global-7500': 1,
+    'bombardier-q400': 'bombardier-dhc-8-400', // the same airplane
+    'embraer-e175-e2': 1,
+    'embraer-e190-e2': 1,
+    'embraer-e195-e2': 1,
+    'embraer-emb120-brasilia': 1,
+    'embraer-emb170-200': 1,
+    'embraer-emb190': 1,
+    'embraer-erj135': 1,
+    'embraer-erj140': 1,
+    'embraer-erj145': 1,
+    'embraer-erj145xr': 1,
+    'embraer-erj170': 1,
+    'embraer-erj175': 1
 }
 
 function getAirplaneModelSlug(model) {

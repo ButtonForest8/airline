@@ -22,7 +22,7 @@ class ComputationSpec(_system: ActorSystem) extends TestKit(_system) with Implic
  
   import FlightType._
   val smallAirplaneModel = Model.modelByName("Cessna Caravan")
-  val mediumAirplaneModel = Model.modelByName("Bombardier CS100")
+  val mediumAirplaneModel = Model.modelByName("Airbus A220-100")
   val largeAirplaneModel = Model.modelByName("Boeing 787-8 Dreamliner")
   val extraLargeAirplaneModel = Model.modelByName("Boeing 777-300")
   

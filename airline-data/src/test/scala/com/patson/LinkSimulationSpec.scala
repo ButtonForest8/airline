@@ -39,7 +39,7 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
   
   val lightModel = Model.modelByName("Cessna Caravan")
   val smallModel = Model.modelByName("Embraer ERJ140")
-  val regionalModel = Model.modelByName("Bombardier CS100")
+  val regionalModel = Model.modelByName("Airbus A220-100")
   val mediumModel = Model.modelByName("Boeing 787-8 Dreamliner")
   val largeAirplaneModel = Model.modelByName("Boeing 747-400")
                       

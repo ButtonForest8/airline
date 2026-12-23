@@ -63,7 +63,7 @@ class AirportSimulationSpec extends WordSpecLike with Matchers {
 //    }
   "getPenalty".must {
     "get penalty with delay/cancellation".in {
-      val smallAirplaneModel = Model.modelByName("Bombardier CS100")
+      val smallAirplaneModel = Model.modelByName("Airbus A220-100")
       val largeAirplaneModel = Model.modelByName("Boeing 747-400")
       
       val smallAirplane = Airplane(smallAirplaneModel, Airline.fromId(1), 0, purchasedCycle = 0, 100, AirplaneSimulation.computeDepreciationRate(smallAirplaneModel, Airplane.MAX_CONDITION.toDouble / smallAirplaneModel.lifespan), smallAirplaneModel.price)

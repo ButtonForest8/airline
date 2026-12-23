@@ -47,6 +47,51 @@ class CorporateBondSpec extends WordSpecLike with Matchers {
     }
   }
 
+  "the yield curve" should {
+    val promises = BondCovenantChoice(debtLimit = true, noNewLoans = true)
+
+    "show the yields that are on offer" in {
+      BondMarket.yieldCurve(50_000_000L, market(healthy), promises, callable = true) shouldBe BondMarket.TERMS.map(term =>
+        term -> BondMarket.estimateOffer(50_000_000L, term, market(healthy), promises, callable = true).toOption.get.annualYield)
+    }
+
+    "fall with covenants for senior bonds only, and cover the junior terms" in {
+      def curve(junior: Boolean, choice: BondCovenantChoice) =
+        BondMarket.yieldCurve(50_000_000L, market(healthy).copy(junior = junior), choice, callable = false).toMap
+      BondMarket.TERMS.foreach(term => curve(false, promises)(term) should be < curve(false, BondCovenantChoice())(term))
+      curve(true, promises) shouldBe curve(true, BondCovenantChoice())
+      JuniorDebt.TERMS.foreach(term => curve(true, promises)(term) should be > curve(false, BondCovenantChoice())(term))
+    }
+
+    "exist while the market is closed" in {
+      val closed = market(healthy.copy(bonds = 9_000_000_000L))
+      closed.maxIssueAmount shouldBe 0L
+      BondMarket.yieldCurve(1_000_000L, closed, BondCovenantChoice(), callable = false) should have size 4
+    }
+  }
+
+  "a closed bond market" should {
+    "give every reason, and none while it is open" in {
+      market(healthy).closedReasons shouldBe Nil
+      val losing = healthy.copy(cash = -1L, annualOperatingProfit = -50_000_000L, annualEbitdar = -20_000_000L,
+        bonds = 1_500_000_000L, leases = 100_000_000L)
+      val reasons = market(losing).closedReasons.mkString("; ")
+      List("You owe", "losing money", "out of cash", "CCC", "aircraft leases").foreach(reasons should include(_))
+
+      val overdue = market(losing).copy(standing = market(losing).standing.copy(hasArrears = true))
+      overdue.closedReasons.head should include("overdue")
+      overdue.closedReasons should have size (market(losing).closedReasons.size + 1)
+      overdue.copy(junior = true).closedReasons.mkString should not include "overdue"
+    }
+
+    "always have a reason" in {
+      for (debt <- 0L to 3_000_000_000L by 250_000_000L; cash <- List(-1L, 0L, 500_000_000L); profit <- List(-1L, 0L, 200_000_000L); junior <- List(true, false)) {
+        val snapshot = market(healthy.copy(bonds = debt, cash = cash, annualOperatingProfit = profit)).copy(junior = junior)
+        snapshot.closedReasons.isEmpty shouldBe snapshot.maxIssueAmount > 0
+      }
+    }
+  }
+
   "a pending bond" should {
     "settle net of fees, pay weekly coupons, and repay face value at maturity" in {
       val bond = CorporateBond(

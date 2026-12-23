@@ -257,15 +257,50 @@ class BankApplication @Inject()(cc: ControllerComponents) extends AbstractContro
         Ok(Json.obj(
           "sofr" -> market.sofr,
           "maxIssueAmount" -> market.maxIssueAmount,
-          "restriction" -> market.restriction,
-          "outstandingDebt" -> market.standing.profile.debt,
-          "assetBase" -> market.standing.profile.assetBase,
-          "annualOperatingProfit" -> market.standing.profile.annualOperatingProfit,
+          "senior" -> bondCapacityJson(market),
+          "junior" -> bondCapacityJson(market.copy(junior = true)),
           "outstandingBondCount" -> market.outstandingBondCount,
           "terms" -> BondMarket.TERMS
         ))
     }
   }
+
+  /** how much of one kind of bond the market would buy, how that follows from the airline's numbers, and why it may be nothing */
+  private def bondCapacityJson(market: BondMarketSnapshot): JsObject = {
+    val standing = market.standing
+    val profile = standing.profile
+    val advanceRate = DebtPricing.advanceRate(standing.rating)
+    Json.obj(
+      "maxIssueAmount" -> market.maxIssueAmount,
+      "closedReasons" -> market.closedReasons,
+      "rating" -> standing.rating.label,
+      "cash" -> Math.max(0L, profile.cash),
+      "ownedAssets" -> profile.collateral,
+      "leasedAssets" -> profile.leasedAssets,
+      "advanceRate" -> advanceRate,
+      "assetCredit" -> (BigDecimal(profile.assetBase) * advanceRate).toLong,
+      "profitCredit" -> DebtPricing.profitCredit(profile).toLong,
+      "annualOperatingProfit" -> profile.annualOperatingProfit,
+      "debt" -> profile.debt,
+      "room" -> DebtPricing.debtRoom(standing).toLong,
+      "debtLimitRoom" -> standing.debtHeadroom,
+      "juniorRoom" -> Option.when(market.junior)(JuniorDebt.headroom(profile))
+    )
+  }
+
+  /** what senior and junior bonds of this size would yield for every term, whether or not the market would take them now */
+  def getBondYieldCurve(airlineId: Int, requestedAmount: Long, debtLimit: Boolean, payoutLimit: Boolean, noNewLoans: Boolean, callable: Boolean) =
+    AuthenticatedAirline(airlineId) { request =>
+      Bank.getBondMarket(request.user.id, CycleSource.loadCycle()) match {
+        case Left(reason) => ServiceUnavailable(reason)
+        case Right(market) =>
+          val principal = Math.min(BondMarket.MAX_BOND_AMOUNT, Math.max(BondMarket.MIN_BOND_AMOUNT, requestedAmount))
+          val choice = BondCovenantChoice(debtLimit, payoutLimit, noNewLoans)
+          def curveJson(snapshot: BondMarketSnapshot) = BondMarket.yieldCurve(principal, snapshot, choice, callable)
+            .map { case (term, annualYield) => Json.obj("term" -> term, "annualYield" -> annualYield) }
+          Ok(Json.obj("principal" -> principal, "senior" -> curveJson(market), "junior" -> curveJson(market.copy(junior = true))))
+      }
+    }
 
   def getBondOffer(airlineId: Int, requestedAmount: Long, requestedTerm: Int, debtLimit: Boolean, payoutLimit: Boolean, noNewLoans: Boolean, callable: Boolean, junior: Boolean) =
     AuthenticatedAirline(airlineId) { request =>

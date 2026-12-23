@@ -99,9 +99,10 @@ case class CreditStanding(
 
   private def protection: Option[String] = Option.when(inProtection)("the airline is under bankruptcy protection")
 
-  private def covenantBreach: Option[String] =
-    protection.orElse(Option.when(hasArrears)("payments are overdue"))
-      .orElse(Option.when(loans.exists(_.failedTests > 0))("a loan covenant is in breach"))
+  private def breaches: List[String] =
+    protection.map(List(_)).getOrElse(List(
+      Option.when(hasArrears)("payments are overdue"),
+      Option.when(loans.exists(_.failedTests > 0))("a loan covenant is in breach")).flatten)
 
   /** new shares are welcome when money is short, but not once the creditors decide who owns the airline */
   def shareIssueRestriction: Option[String] = protection.map(reason => s"No new shares while $reason")
@@ -121,20 +122,22 @@ case class CreditStanding(
   private def debtLimitRestriction(minimum: Long): Option[String] =
     debtHeadroom.filter(_ < minimum).map(_ => s"No room for new debt: $debtLimitText")
 
-  /** lenders welcome junior money during a breach, as it stands behind them and helps to repair the damage */
-  def bondRestriction(minimum: Long, junior: Boolean = false): Option[String] =
-    if (inProtection) protection.map(reason => s"No new debt while $reason")
+  def bondRestriction(minimum: Long, junior: Boolean = false): Option[String] = bondRestrictions(minimum, junior).headOption
+
+  /** every rule that stands in the way. Lenders welcome junior money during a breach, as it stands behind them and helps to repair the damage */
+  def bondRestrictions(minimum: Long, junior: Boolean = false): List[String] =
+    if (inProtection) protection.map(reason => s"No new debt while $reason").toList
     else if (junior)
-      Option.when(JuniorDebt.headroom(profile) < minimum)(s"Junior bonds cannot exceed ${(JuniorDebt.MAX_SHARE_OF_ASSETS * 100).toInt}% of your assets")
-        .orElse(debtLimitRestriction(JuniorDebt.countedAsDebt(minimum)))
-    else covenantBreach.map(reason => s"No new debt while $reason, except junior bonds").orElse(debtLimitRestriction(minimum))
+      Option.when(JuniorDebt.headroom(profile) < minimum)(s"Junior bonds cannot exceed ${(JuniorDebt.MAX_SHARE_OF_ASSETS * 100).toInt}% of your assets").toList ++
+        debtLimitRestriction(JuniorDebt.countedAsDebt(minimum))
+    else breaches.map(reason => s"No new debt while $reason, except junior bonds") ++ debtLimitRestriction(minimum)
 
   def loanRestriction(minimum: Long): Option[String] =
     Option.when(bonds.exists(_.covenants.noNewLoans))("No new bank loans: a bond covenant rules them out until that bond is repaid")
       .orElse(bondRestriction(minimum))
 
   def payoutRestriction: Option[String] =
-    covenantBreach.map(reason => s"No dividends or buybacks while $reason").orElse {
+    breaches.headOption.map(reason => s"No dividends or buybacks while $reason").orElse {
       if (limitsSuspended) None
       else bonds.flatMap(_.covenants.payoutLimit).minOption.filterNot(profile.meetsLeverage)
         .map(limit => s"No dividends or buybacks: a bond covenant only allows them at ${limit}x leverage or less")

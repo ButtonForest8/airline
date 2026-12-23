@@ -197,12 +197,17 @@ case class BondMarketSnapshot(
   junior: Boolean = false
 ) {
   val outstandingBondCount: Int = standing.bonds.size
-  val restriction: Option[String] =
-    if (refinancing) None
-    else if (outstandingBondCount >= BondMarket.MAX_OUTSTANDING_BONDS)
-      Some(s"Only ${BondMarket.MAX_OUTSTANDING_BONDS} outstanding or pending bond issues are allowed")
-    else standing.bondRestriction(BondMarket.MIN_BOND_AMOUNT, junior)
+  val restrictions: List[String] =
+    if (refinancing) Nil
+    else Option.when(outstandingBondCount >= BondMarket.MAX_OUTSTANDING_BONDS)(
+      s"Only ${BondMarket.MAX_OUTSTANDING_BONDS} outstanding or pending bond issues are allowed").toList ++
+      standing.bondRestrictions(BondMarket.MIN_BOND_AMOUNT, junior)
+  val restriction: Option[String] = restrictions.headOption
   val maxIssueAmount: Long = if (restriction.isDefined) 0L else BondMarket.maxIssueAmount(standing, refinancing, junior)
+
+  /** everything that keeps the market closed, for the player. Empty while bonds can be issued */
+  def closedReasons: List[String] =
+    if (maxIssueAmount > 0) Nil else restrictions ++ DebtPricing.shortageReasons(standing, refinancing, junior)
 }
 
 /** What a rating means for the price and the amount of new debt */
@@ -211,6 +216,8 @@ object DebtPricing {
   val LOAN_SPREAD_FACTOR = BigDecimal("0.85")
   val LOAN_TERM_PREMIUM_PER_YEAR = BigDecimal("0.0025")
   val REFINANCING_ADVANCE_RATE = BigDecimal("1.5")
+  /** cash as a share of yearly revenue below which it is worth telling the player: about 5 weeks */
+  private val LOW_LIQUIDITY = 0.10
 
   /** share of its assets an airline can finance with debt, before counting its profits */
   def advanceRate(rating: CreditRating): BigDecimal =
@@ -221,11 +228,38 @@ object DebtPricing {
     else BigDecimal("0.50")
 
   /** total debt the market will tolerate, less what is already owed */
-  def debtCapacity(standing: CreditStanding, refinancing: Boolean): Long = {
-    val profile = standing.profile
+  def debtCapacity(standing: CreditStanding, refinancing: Boolean): Long =
+    debtRoom(standing, refinancing).max(0).min(BigDecimal(Long.MaxValue)).toLong
+
+  /** the same, but negative when the airline already owes more than the market tolerates */
+  def debtRoom(standing: CreditStanding, refinancing: Boolean = false): BigDecimal = {
     val rate = if (refinancing) REFINANCING_ADVANCE_RATE else advanceRate(standing.rating)
-    (BigDecimal(profile.assetBase) * rate + BigDecimal(Math.max(0L, profile.annualOperatingProfit)) * 2 - BigDecimal(profile.debt))
-      .max(0).min(BigDecimal(Long.MaxValue)).toLong
+    BigDecimal(standing.profile.assetBase) * rate + profitCredit(standing.profile) - BigDecimal(standing.profile.debt)
+  }
+
+  /** profits let an airline borrow beyond its assets; losses add nothing */
+  def profitCredit(profile: CreditProfile): BigDecimal = BigDecimal(Math.max(0L, profile.annualOperatingProfit)) * 2
+
+  /** why the numbers leave no room for the smallest bond. Empty if they do */
+  def shortageReasons(standing: CreditStanding, refinancing: Boolean, junior: Boolean): List[String] = {
+    val profile = standing.profile
+    val room = debtRoom(standing, refinancing)
+    val needed = if (junior) JuniorDebt.countedAsDebt(BondMarket.MIN_BOND_AMOUNT) else BondMarket.MIN_BOND_AMOUNT
+    if (room >= needed) Nil
+    else List(
+      Some(
+        if (room < 0) s"You owe ${Money.short(profile.debt)}, which is ${Money.short(-room.toLong)} more than investors accept for an airline like yours"
+        else s"You have room for only ${Money.short(room.toLong)} more debt, too little for the smallest bond of ${Money.short(BondMarket.MIN_BOND_AMOUNT)}"),
+      Option.when(profile.leases > 0)(s"${Money.short(profile.leases)} of that debt is aircraft leases, which count like any other debt"),
+      if (profile.annualOperatingProfit < 0)
+        Some(s"You are losing money (${Money.short(-profile.annualOperatingProfit)} a year before interest), so there are no profits to borrow against")
+      else Option.when(profile.annualOperatingProfit == 0)("You have no profits yet to borrow against"),
+      if (profile.cash < 0) Some("You are out of cash, which also pulls your rating down to CCC")
+      else Option.when(profile.liquidity < LOW_LIQUIDITY)(
+        s"Your cash is low (${Money.short(profile.cash)}). Cash counts as an asset to borrow against and supports your rating"),
+      Option.when(!refinancing && advanceRate(standing.rating) < advanceRate(CreditRating.LOWEST_INVESTMENT_GRADE))(
+        s"At a rating of ${standing.rating.label}, investors only accept debt of up to ${(advanceRate(standing.rating) * 100).toInt}% of your assets")
+    ).flatten
   }
 
   def round(rate: BigDecimal): BigDecimal = rate.setScale(4, BigDecimal.RoundingMode.HALF_UP)
@@ -271,52 +305,60 @@ object BondMarket {
       Left("Junior bonds must run for 5 or 7 years")
     } else if (snapshot.restriction.isDefined) {
       Left(snapshot.restriction.get)
+    } else if (snapshot.maxIssueAmount == 0) {
+      Left("The market is not buying more of your bonds right now")
     } else if (principal < MIN_BOND_AMOUNT) {
       Left(f"Bond issues must be at least $$$MIN_BOND_AMOUNT%,d")
     } else if (principal > snapshot.maxIssueAmount) {
       Left(f"The market will currently underwrite up to $$${snapshot.maxIssueAmount}%,d")
-    } else {
-      val standing = snapshot.standing
-      val junior = snapshot.junior
-      val choice = if (junior) BondCovenantChoice() else covenantChoice //junior investors get a higher yield instead of promises
-      val afterIssue = standing.profile.withBond(principal, snapshot.sofr + standing.rating.spread, snapshot.refinancing, junior)
-      val ratingAfterIssue = CreditScorecard.assess(afterIssue).rating
-      val creditSpread = standing.pricingRating(afterIssue).spread
-      val covenantDiscount = DebtPricing.round(creditSpread * List(
-        Option.when(choice.debtLimit)(Covenants.DEBT_LIMIT_DISCOUNT),
-        Option.when(choice.payoutLimit)(Covenants.PAYOUT_LIMIT_DISCOUNT),
-        Option.when(choice.noNewLoans)(Covenants.NO_NEW_LOANS_DISCOUNT)
-      ).flatten.sum)
-      val juniorExtraYield = if (junior) JuniorDebt.extraYield(creditSpread) else BigDecimal(0)
-      val callExtraYield = if (callable) CallTerms.extraYield(creditSpread + juniorExtraYield) else BigDecimal(0)
-      //investors need a concession to absorb an issue that is large for the airline
-      val sizeConcession = (BigDecimal(principal) / BigDecimal(Math.max(1L, standing.profile.assetBase)) * BigDecimal("0.01")).min(BigDecimal("0.03"))
-      val termSpread = BigDecimal(term) / 52 * BigDecimal("0.0015")
-      val marketStressSpread = (snapshot.sofr - BigDecimal("0.06")).max(BigDecimal(0)) * BigDecimal("0.25")
-      val yieldRate = DebtPricing.round((snapshot.sofr + creditSpread - covenantDiscount + juniorExtraYield + callExtraYield + sizeConcession + termSpread + marketStressSpread)
-        .min(MAX_ANNUAL_YIELD))
-      val fee = underwritingFee(principal)
+    } else Right(price(principal, term, snapshot, covenantChoice, callable))
+  }
 
-      Right(BondOffer(
-        principal = principal,
-        term = term,
-        sofr = snapshot.sofr,
-        annualYield = yieldRate,
-        underwritingFee = fee,
-        netProceeds = principal - fee,
-        weeklyCoupon = Math.ceil(principal * yieldRate.toDouble / 52).toLong,
-        covenants = BondCovenants(
-          debtLimit = Option.when(choice.debtLimit)(Covenants.debtLimit(afterIssue)),
-          payoutLimit = Option.when(choice.payoutLimit)(Covenants.PAYOUT_LEVERAGE_LIMIT),
-          noNewLoans = choice.noNewLoans),
-        covenantDiscount = covenantDiscount,
-        firstCallAfter = Option.when(callable)(CallTerms.callProtection(term)),
-        callExtraYield = callExtraYield,
-        junior = junior,
-        juniorExtraYield = juniorExtraYield,
-        ratingAfterIssue = ratingAfterIssue,
-        leverageAfterIssue = afterIssue.leverage
-      ))
-    }
+  /** yields by term at today's prices, also for an issue that the market would currently turn down */
+  def yieldCurve(principal: Long, snapshot: BondMarketSnapshot, covenantChoice: BondCovenantChoice, callable: Boolean): List[(Int, BigDecimal)] =
+    (if (snapshot.junior) JuniorDebt.TERMS else TERMS).map(term => term -> price(principal, term, snapshot, covenantChoice, callable).annualYield)
+
+  private def price(principal: Long, term: Int, snapshot: BondMarketSnapshot, covenantChoice: BondCovenantChoice, callable: Boolean): BondOffer = {
+    val standing = snapshot.standing
+    val junior = snapshot.junior
+    val choice = if (junior) BondCovenantChoice() else covenantChoice //junior investors get a higher yield instead of promises
+    val afterIssue = standing.profile.withBond(principal, snapshot.sofr + standing.rating.spread, snapshot.refinancing, junior)
+    val ratingAfterIssue = CreditScorecard.assess(afterIssue).rating
+    val creditSpread = standing.pricingRating(afterIssue).spread
+    val covenantDiscount = DebtPricing.round(creditSpread * List(
+      Option.when(choice.debtLimit)(Covenants.DEBT_LIMIT_DISCOUNT),
+      Option.when(choice.payoutLimit)(Covenants.PAYOUT_LIMIT_DISCOUNT),
+      Option.when(choice.noNewLoans)(Covenants.NO_NEW_LOANS_DISCOUNT)
+    ).flatten.sum)
+    val juniorExtraYield = if (junior) JuniorDebt.extraYield(creditSpread) else BigDecimal(0)
+    val callExtraYield = if (callable) CallTerms.extraYield(creditSpread + juniorExtraYield) else BigDecimal(0)
+    //investors need a concession to absorb an issue that is large for the airline
+    val sizeConcession = (BigDecimal(principal) / BigDecimal(Math.max(1L, standing.profile.assetBase)) * BigDecimal("0.01")).min(BigDecimal("0.03"))
+    val termSpread = BigDecimal(term) / 52 * BigDecimal("0.0015")
+    val marketStressSpread = (snapshot.sofr - BigDecimal("0.06")).max(BigDecimal(0)) * BigDecimal("0.25")
+    val yieldRate = DebtPricing.round((snapshot.sofr + creditSpread - covenantDiscount + juniorExtraYield + callExtraYield + sizeConcession + termSpread + marketStressSpread)
+      .min(MAX_ANNUAL_YIELD))
+    val fee = underwritingFee(principal)
+
+    BondOffer(
+      principal = principal,
+      term = term,
+      sofr = snapshot.sofr,
+      annualYield = yieldRate,
+      underwritingFee = fee,
+      netProceeds = principal - fee,
+      weeklyCoupon = Math.ceil(principal * yieldRate.toDouble / 52).toLong,
+      covenants = BondCovenants(
+        debtLimit = Option.when(choice.debtLimit)(Covenants.debtLimit(afterIssue)),
+        payoutLimit = Option.when(choice.payoutLimit)(Covenants.PAYOUT_LEVERAGE_LIMIT),
+        noNewLoans = choice.noNewLoans),
+      covenantDiscount = covenantDiscount,
+      firstCallAfter = Option.when(callable)(CallTerms.callProtection(term)),
+      callExtraYield = callExtraYield,
+      junior = junior,
+      juniorExtraYield = juniorExtraYield,
+      ratingAfterIssue = ratingAfterIssue,
+      leverageAfterIssue = afterIssue.leverage
+    )
   }
 }

@@ -1,5 +1,7 @@
 var loadedLoans = {}
 var loanOptionsRequestId = 0
+var bondMarket //how much senior and junior debt the market takes, and why
+var bondCurveRequestId = 0
 var activeFinanceTab = "overview"
 var activeShareAction = "issue"
 var financeCharts = {} //by tab, the charts to draw once that tab is visible
@@ -170,14 +172,18 @@ function isLatestQuote(action, id) {
 
 function showQuote(action, rows, warning) {
 	var $action = $(action)
-	var $table = $action.find('.quoteTable').empty()
+	fillQuoteTable($action.find('.quoteTable'), rows)
+	$action.find('.warning').text(warning || "")
+}
+
+function fillQuoteTable($table, rows) {
+	$table.empty()
 	$.each(rows, function(index, entry) {
 		var $row = $("<div class='table-row'></div>")
 		$row.append($("<div class='label'></div>").append($("<h5></h5>").text(entry[0] + ":")))
 		$row.append($("<div class='value'></div>").text(entry[1]))
 		$table.append($row)
 	})
-	$action.find('.warning').text(warning || "")
 }
 
 function dollars(amount) {
@@ -535,8 +541,9 @@ function loadBondMarket() {
 		url: url,
 		dataType: 'json',
 		success: function(market) {
+			bondMarket = market
 			showBondCapacity(market.maxIssueAmount)
-			$("#overviewBond").text("Up to " + dollars(market.maxIssueAmount))
+			$("#overviewBond").text(market.maxIssueAmount > 0 ? "Up to " + dollars(market.maxIssueAmount) : "Not available now")
 			var amountInput = $("#newBondAmount")
 			if (!amountInput.val() || parseInt(amountInput.val()) <= 0) {
 				amountInput.val(Math.min(market.maxIssueAmount, 10000000))
@@ -555,9 +562,74 @@ function showBondCapacity(amount) {
 	$("#bondMarketCapacity").text(dollars(amount)).toggleClass("warning", amount === 0)
 }
 
+//why the market takes this much of the selected kind of bond, and what stops it if it takes nothing
+function explainBondCapacity() {
+	if (!bondMarket) return
+	var isJunior = $("#newBondRanking").val() === "junior"
+	var capacity = isJunior ? bondMarket.junior : bondMarket.senior
+	var other = isJunior ? bondMarket.senior : bondMarket.junior
+	var isClosed = capacity.maxIssueAmount === 0
+	var kind = isJunior ? "junior" : "senior"
+
+	$("#bondCapacityTitle").text(isClosed ? "Why you cannot issue " + kind + " bonds now" : "Capacity for " + kind + " bonds")
+	$("#bondCapacity .bondClosedReasons").toggle(isClosed).empty().append($.map(capacity.closedReasons, function(reason) {
+		return $("<li></li>").text(reason + ".")[0]
+	}))
+	var help = []
+	if (isClosed && other.maxIssueAmount > 0) {
+		help.push("You can still issue " + (isJunior ? "senior" : "junior") + " bonds, up to " + dollars(other.maxIssueAmount) + ".")
+	}
+	if (isClosed && capacity.room < 1000000) help.push("Selling shares, repaying debt, returning leased aircraft or earning higher profits makes room for new bonds.")
+	$("#bondCapacityHelp").text(help.join(" ")).toggle(help.length > 0)
+
+	var rows = [
+		["Cash", dollars(capacity.cash)],
+		["Owned aircraft and facilities", dollars(capacity.ownedAssets)],
+		["Leased aircraft", dollars(capacity.leasedAssets)],
+		["Investors accept as debt", dollars(capacity.assetCredit) + " (" + percent(capacity.advanceRate, 0) + " of the above, for rating " + capacity.rating + ")"],
+		["Plus two years of operating profit", dollars(capacity.profitCredit) + (capacity.annualOperatingProfit < 0 ? " (you are making a loss)" : "")],
+		["Less what you already owe", dollars(capacity.debt) + " (with leases, and half of junior bonds)"],
+		["Room for new debt", signedDollars(capacity.room) + (isJunior ? " (junior bonds use half their amount)" : "")]
+	]
+	if (capacity.debtLimitRoom !== null) rows.push(["Room under your bond debt limits", dollars(capacity.debtLimitRoom)])
+	if (capacity.juniorRoom !== null) rows.push(["Room under the junior bond limit", dollars(capacity.juniorRoom) + " (15% of assets)"])
+	fillQuoteTable($("#bondCapacity .quoteTable"), rows)
+	$("#bondCapacity details").prop("open", isClosed)
+}
+
+function signedDollars(amount) {
+	return (amount < 0 ? "-" : "") + dollars(Math.abs(amount))
+}
+
+//what bonds of this size would cost, also while the market is closed
+function loadBondYieldCurve(amount) {
+	var requestId = ++bondCurveRequestId
+	var choice = bondChoice()
+	$.getJSON("airlines/" + activeAirline.id + "/bond-yield-curve", {
+		requestedAmount: amount || 0,
+		debtLimit: choice.debtLimit,
+		payoutLimit: choice.payoutLimit,
+		noNewLoans: choice.noNewLoans,
+		callable: choice.callable
+	}).done(function(curve) {
+		if (requestId !== bondCurveRequestId) return
+		var hasCovenants = choice.debtLimit || choice.payoutLimit || choice.noNewLoans
+		$("#bondYieldCurveNote").text("Estimated yields for a " + (choice.callable ? "callable " : "") + "bond of " + dollars(curve.principal) +
+			(hasCovenants ? ". Senior includes the covenants you ticked." : ". Senior is without covenants."))
+		setFinanceChart("bonds", "yieldCurve", function() {
+			plotBondYieldCurve(curve, $("#bondYieldCurveChart"))
+		})
+	}).fail(function(jqXHR) {
+		if (requestId !== bondCurveRequestId) return
+		$("#bondYieldCurveNote").text(errorMessage(jqXHR, "The yield curve is unavailable right now."))
+	})
+}
+
 function previewBondOffer() {
 	var quoteId = startQuote("#bondAction")
 	var amount = parseInt($("#newBondAmount").val())
+	explainBondCapacity()
+	loadBondYieldCurve(amount)
 	var term = parseInt($("#newBondTerm").val())
 	if (isNaN(amount) || isNaN(term)) {
 		showQuote("#bondAction", [], "Enter an amount and select a term to preview the market yield.")

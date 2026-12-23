@@ -1302,6 +1302,57 @@ function plotLoanInterestRatesChart(rates, container) {
 	})
 }
 
+//every year gets a place on the axis, so that the distance between maturities is right
+function plotBondYieldCurve(curve, container) {
+	container.children(':FusionCharts').each((function(i) {
+		$(this)[0].dispose()
+	}))
+	container.empty()
+
+	var years = [2, 3, 4, 5, 6, 7]
+	function toData(points) {
+		return years.map(function(year) {
+			var point = points.find(function(point) { return point.term === year * 52 })
+			return point ? { "value": (point.annualYield * 100).toFixed(2) } : {}
+		})
+	}
+	var isDark = document.documentElement.getAttribute("data-theme") === "dark"
+	var chartConfig = {
+		"xAxisName": "Maturity (years)",
+		"yAxisName": "Yearly yield",
+		"numberSuffix": "%",
+		"decimals": "2",
+		"forceDecimals": "1",
+		"yAxisValueDecimals": "1",
+		"forceYAxisValueDecimals": "1",
+		"animation": "0",
+		"showBorder": "0",
+		"showValues": "1",
+		"drawAnchors": "1",
+		"anchorRadius": "4",
+		"lineThickness": "2",
+		"connectNullData": "1",
+		"bgAlpha": "0",
+		"setAdaptiveYMin": "1"
+	}
+	checkDarkTheme(chartConfig)
+	container.insertFusionCharts({
+		type: 'msline',
+		width: '100%',
+		height: '100%',
+		dataFormat: 'json',
+		containerBackgroundOpacity: '0',
+		dataSource: {
+			"chart": chartConfig,
+			"categories": [{ "category": years.map(function(year) { return { "label": year.toString() } }) }],
+			"dataset": [
+				{ "seriesname": "Senior", "color": isDark ? "338CED" : "257DE0", "anchorBgColor": isDark ? "338CED" : "257DE0", "valuePosition": "BELOW", "data": toData(curve.senior) },
+				{ "seriesname": "Junior", "color": isDark ? "E76624" : "F47230", "anchorBgColor": isDark ? "E76624" : "F47230", "valuePosition": "ABOVE", "data": toData(curve.junior) }
+			]
+		}
+	})
+}
+
 function plotEquityPriceChart(history, container) {
 	container.children(':FusionCharts').each((function(i) {
 		$(this)[0].dispose()

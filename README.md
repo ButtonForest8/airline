@@ -100,6 +100,8 @@ Two more choices are made when issuing a bond:
 - **Callable:** adds 0.1 points plus 8% of the spread to the yield. Once two fifths of the term have passed, the bond can be redeemed for half a year's coupon, falling to nothing at maturity. Before that, and at any time for a bond that is not callable, redeeming costs a make-whole payment: the remaining interest and principal discounted at SOFR + 0.5%, less the principal.
 - **Junior:** ranks behind all other debt and adds 0.5 points plus half the spread. Only half of it (and of its coupon) counts as debt in the rating, leverage covenants and debt limits, and it may be issued while a loan covenant is in breach. Terms are 5 or 7 years, without covenants, up to 15% of the airline's assets.
 
+The Bonds tab draws the yield curve of senior and junior bonds for the amount, call right and covenants chosen, also while the market is closed. It also shows how the market arrives at its capacity: a share of the airline's assets that depends on the rating, plus two years of operating profit, less existing debt including leases. When nothing can be issued it lists every reason.
+
 A failed loan test costs 0.5% of the outstanding loan, raises its rate by 1% (up to 3%) and stops new debt (except junior bonds) and payouts until the airline meets the limit again. From the third failed test the loan is in default, and the bank takes its money back if the airline can afford it. A warning is logged 4 weeks ahead of a test. The debt and payout limits on bonds are suspended while the airline is investment grade (BBB- or better).
 
 Loans can be repaid early for at most 1%. Bonds issued before call terms were a choice stay callable at any time. Existing databases are updated on start.

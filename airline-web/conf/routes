@@ -102,6 +102,7 @@ GET		 /airlines/:airlineId/max-loan  controllers.BankApplication.getMaxLoan(airl
 GET      /airlines/:airlineId/credit controllers.BankApplication.getCredit(airlineId : Int)
 GET      /airlines/:airlineId/bond-market controllers.BankApplication.getBondMarket(airlineId : Int)
 GET      /airlines/:airlineId/bond-offer controllers.BankApplication.getBondOffer(airlineId : Int, requestedAmount : Long, requestedTerm : Int, debtLimit : Boolean ?= false, payoutLimit : Boolean ?= false, noNewLoans : Boolean ?= false, callable : Boolean ?= false, junior : Boolean ?= false)
+GET      /airlines/:airlineId/bond-yield-curve controllers.BankApplication.getBondYieldCurve(airlineId : Int, requestedAmount : Long, debtLimit : Boolean ?= false, payoutLimit : Boolean ?= false, noNewLoans : Boolean ?= false, callable : Boolean ?= false)
 GET      /airlines/:airlineId/bonds controllers.BankApplication.viewBonds(airlineId : Int)
 POST     /airlines/:airlineId/bonds controllers.BankApplication.issueBond(airlineId : Int)
 POST     /airlines/:airlineId/bonds/:bondId/auto-renew controllers.BankApplication.setBondAutoRenew(airlineId : Int, bondId : Int)

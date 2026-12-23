@@ -1373,6 +1373,19 @@ iframe.clip {
     background-color: #4f8fc0;
 }
 
+.bondClosedReasons {
+    margin: 8px 0;
+    padding-left: 18px;
+    color: var(--text-color);
+    font-size: 12px;
+}
+
+.bondClosedReasons li {
+    list-style: disc;
+    line-height: 1.4;
+    margin-bottom: 4px;
+}
+
 .covenantChoice {
     display: block;
     cursor: pointer;

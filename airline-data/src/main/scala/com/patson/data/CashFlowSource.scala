@@ -91,6 +91,20 @@ object CashFlowSource {
     }
   }
   
+  def deleteByAirline(airlineId : Int) : Unit = {
+    val connection = Meta.getConnection()
+    try {
+      List(CASH_FLOW_TABLE).foreach { table =>
+        val statement = connection.prepareStatement("DELETE FROM " + table + " WHERE airline = ?")
+        statement.setInt(1, airlineId)
+        statement.executeUpdate()
+        statement.close()
+      }
+    } finally {
+      connection.close()
+    }
+  }
+
   def loadCashFlowByAirline(airlineId : Int, cycle: Int, period : Period.Value) : Option[AirlineCashFlow] = {
     val cashFlows = loadCashFlowByCriteria(List(("airline", airlineId), ("cycle", cycle), ("period", period.id)))
     if (cashFlows.length > 0) {

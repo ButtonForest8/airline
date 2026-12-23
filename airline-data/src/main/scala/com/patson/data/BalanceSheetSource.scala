@@ -7,6 +7,7 @@ import scala.collection.mutable.ListBuffer
 
 object BalanceSheetSource {
   Meta.leaseSchema
+  Meta.insolvencySchema
   private val WEEKS_PER_YEAR = 52
   val RETAINED_WEEKS = 10 * WEEKS_PER_YEAR
 
@@ -62,13 +63,14 @@ object BalanceSheetSource {
       rightOfUseAssets = commencedLeases.map(_.rouAsset).sum,
       leaseDeposits = leases.map(_.deposit).sum, //paid at signing, so held from then on
       currentLeaseLiabilities = currentLeaseLiabilities,
-      longTermLeaseLiabilities = commencedLeases.map(_.liability).sum - currentLeaseLiabilities
+      longTermLeaseLiabilities = commencedLeases.map(_.liability).sum - currentLeaseLiabilities,
+      overduePayments = InsolvencySource.loadArrears(airlineId).map(_.amount).sum
     )
   }
 
   private val COLUMNS = List("airline", "cycle", "cash", "aircraft", "bases", "lounges", "airport_assets", "deferred_tax_asset", "hedge_asset",
     "current_loans", "long_term_loans", "current_bonds", "long_term_bonds", "hedge_liability", "share_capital", "treasury_stock", "dividends",
-    "right_of_use_assets", "lease_deposits", "current_lease_liabilities", "long_term_lease_liabilities")
+    "right_of_use_assets", "lease_deposits", "current_lease_liabilities", "long_term_lease_liabilities", "overdue_payments")
 
   /** Saves the snapshots and drops those older than the retention window */
   def save(balanceSheets: List[BalanceSheet], currentCycle: Int): Unit = {
@@ -82,7 +84,7 @@ object BalanceSheetSource {
         statement.setInt(2, sheet.cycle)
         val amounts = List(sheet.cash, sheet.aircraft, sheet.bases, sheet.lounges, sheet.airportAssets, sheet.deferredTaxAsset, sheet.hedgeAsset,
           sheet.currentLoans, sheet.longTermLoans, sheet.currentBonds, sheet.longTermBonds, sheet.hedgeLiability, sheet.shareCapital, sheet.treasuryStock, sheet.dividends,
-          sheet.rightOfUseAssets, sheet.leaseDeposits, sheet.currentLeaseLiabilities, sheet.longTermLeaseLiabilities)
+          sheet.rightOfUseAssets, sheet.leaseDeposits, sheet.currentLeaseLiabilities, sheet.longTermLeaseLiabilities, sheet.overduePayments)
         amounts.zipWithIndex.foreach { case (amount, index) => statement.setLong(index + 3, amount) }
         statement.addBatch()
       }
@@ -111,7 +113,7 @@ object BalanceSheetSource {
         sheets += BalanceSheet(airlineId, resultSet.getInt("cycle"), amount("cash"), amount("aircraft"), amount("bases"), amount("lounges"),
           amount("airport_assets"), amount("deferred_tax_asset"), amount("hedge_asset"), amount("current_loans"), amount("long_term_loans"),
           amount("current_bonds"), amount("long_term_bonds"), amount("hedge_liability"), amount("share_capital"), amount("treasury_stock"), amount("dividends"),
-          amount("right_of_use_assets"), amount("lease_deposits"), amount("current_lease_liabilities"), amount("long_term_lease_liabilities"))
+          amount("right_of_use_assets"), amount("lease_deposits"), amount("current_lease_liabilities"), amount("long_term_lease_liabilities"), amount("overdue_payments"))
       }
       statement.close()
       sheets.toList

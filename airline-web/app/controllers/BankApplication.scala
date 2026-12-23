@@ -1,6 +1,6 @@
 package controllers
 
-import com.patson.data.{AirlineSource, BankSource, CreditSource, CycleSource}
+import com.patson.data.{AirlineSource, BankSource, CreditSource, CycleSource, InsolvencySource}
 import com.patson.model.{Loan, _}
 import com.patson.model.bank._
 import controllers.AuthenticationObject.AuthenticatedAirline
@@ -217,7 +217,9 @@ class BankApplication @Inject()(cc: ControllerComponents) extends AbstractContro
           BadRequest("Cannot repay loan not owned by this airline") 
         } else {
           val balance = request.user.getBalance()
-          if (balance < loan.earlyRepayment(currentCycle)) {
+          if (InsolvencySource.isProtected(airlineId)) {
+            BadRequest("Old debts cannot be repaid under bankruptcy protection")
+          } else if (balance < loan.earlyRepayment(currentCycle)) {
             BadRequest("Not enough cash to repay this loan")
           } else {
             val repayment = loan.earlyRepayment(currentCycle)
@@ -326,6 +328,7 @@ class BankApplication @Inject()(cc: ControllerComponents) extends AbstractContro
     val currentCycle = CycleSource.loadCycle()
     BankSource.loadCorporateBondsByAirline(request.user.id).find(_.id == bondId) match {
       case None => NotFound
+      case Some(_) if InsolvencySource.isProtected(airlineId) => BadRequest("Old debts cannot be repaid under bankruptcy protection")
       case Some(bond) if currentCycle < bond.settlementCycle => BadRequest("This bond has not settled yet")
       case Some(bond) if bond.maturityCycle <= currentCycle => BadRequest("This bond has already matured")
       case Some(bond) => loadSofr(currentCycle).map(bond.redemptionPremium(currentCycle, _)) match {

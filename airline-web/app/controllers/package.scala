@@ -532,7 +532,8 @@ package object controllers {
         "totalEquity" -> sheet.totalEquity, "totalLiabilitiesAndEquity" -> (sheet.totalLiabilities + sheet.totalEquity),
         "totalDebt" -> sheet.totalDebt, "netDebt" -> sheet.netDebt,
         "rightOfUseAssets" -> sheet.rightOfUseAssets, "leaseDeposits" -> sheet.leaseDeposits,
-        "currentLeaseLiabilities" -> sheet.currentLeaseLiabilities, "longTermLeaseLiabilities" -> sheet.longTermLeaseLiabilities)
+        "currentLeaseLiabilities" -> sheet.currentLeaseLiabilities, "longTermLeaseLiabilities" -> sheet.longTermLeaseLiabilities,
+        "overduePayments" -> sheet.overduePayments)
       JsObject(("cycle" -> JsNumber(sheet.cycle)) :: amounts.map { case (name, amount) => name -> JsNumber(amount) })
     }
   }

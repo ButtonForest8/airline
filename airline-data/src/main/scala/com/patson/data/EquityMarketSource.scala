@@ -286,6 +286,24 @@ object EquityMarketSource {
       }
   }
 
+  /** hands the creditors of a restructured airline new shares, which dilute the founder and everybody else alike. A private airline gets listed that way */
+  def issueToCreditors(airlineId: Int, cycle: Int, sharePercent: Int, equityValue: Long): Either[String, Unit] =
+    if (sharePercent <= 0) Right(())
+    else withLockedAirline(airlineId, cycle, "RESTRUCTURING") { (connection, _) =>
+      val current = readListing(connection, airlineId, forUpdate = true)
+      val existingShares = current.map(_.issuedShares).getOrElse(EquityMarket.FOUNDER_SHARES)
+      val newShares = (BigDecimal(existingShares) * sharePercent / (100 - sharePercent)).setScale(0, BigDecimal.RoundingMode.HALF_UP).toLong
+      val price = (BigDecimal(equityValue) / BigDecimal(existingShares + newShares)).max(EquityMarket.MINIMUM_SHARE_PRICE)
+        .setScale(2, BigDecimal.RoundingMode.HALF_UP)
+      current match {
+        case Some(listing) => updateListing(connection, listing.copy(issuedShares = existingShares + newShares,
+          publicShares = listing.publicShares + newShares, sharePrice = price, lastUpdatedCycle = cycle))
+        case None => insertListing(connection, EquityListing(airlineId, existingShares + newShares, newShares, price, cycle, cycle))
+      }
+      insertAction(connection, EquityAction(airlineId, cycle, "RESTRUCTURING", newShares, price, (price * BigDecimal(newShares)).toLong, 0L, 0L))
+      Right(())
+    }
+
   def declareDividend(
     airlineId: Int,
     cycle: Int,

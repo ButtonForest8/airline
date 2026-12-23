@@ -295,6 +295,7 @@ object Meta {
     createEquityMarketTables(connection)
     createAirlineTaxTable(connection, resetExisting = true)
     createBalanceSheetTable(connection, resetExisting = true)
+    createInsolvencySchema(connection)
     createCountryMarketShare(connection)
     createCountryAirlineTitle(connection)
     createAirlineLogo(connection)
@@ -1028,6 +1029,40 @@ object Meta {
       updateStatement.executeUpdate()
       updateStatement.close()
     }
+  }
+
+  /** Creates what missed payments and bankruptcy protection need; safe to run repeatedly, so that existing games pick it up on start */
+  lazy val insolvencySchema: Unit = {
+    val connection = getConnection()
+    try {
+      createInsolvencySchema(connection)
+    } finally {
+      connection.close()
+    }
+  }
+
+  def createInsolvencySchema(connection: Connection): Unit = {
+    val airlineReference = "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE"
+    List(
+      "CREATE TABLE IF NOT EXISTS " + PAYMENT_ARREARS_TABLE + "(" +
+        "airline INTEGER NOT NULL, " +
+        "kind VARCHAR(16) NOT NULL, " +
+        "reference INTEGER NOT NULL, " +
+        "label VARCHAR(255) NOT NULL, " +
+        "amount BIGINT NOT NULL, " +
+        "since_cycle INTEGER NOT NULL, " +
+        "PRIMARY KEY (airline, kind, reference), " + airlineReference + ")",
+      "CREATE TABLE IF NOT EXISTS " + AIRLINE_PROTECTION_TABLE + "(" +
+        "airline INTEGER PRIMARY KEY, " +
+        "filed_cycle INTEGER NOT NULL, " +
+        "involuntary BOOLEAN NOT NULL, " +
+        "emerged_cycle INTEGER NULL, " + airlineReference + ")"
+    ).foreach { query =>
+      val statement = connection.prepareStatement(query)
+      statement.execute()
+      statement.close()
+    }
+    addColumnIfMissing(connection, AIRLINE_BALANCE_SHEET_TABLE, "overdue_payments", "BIGINT NOT NULL DEFAULT 0")
   }
 
   def createEquityMarketTables(connection: Connection): Unit = {

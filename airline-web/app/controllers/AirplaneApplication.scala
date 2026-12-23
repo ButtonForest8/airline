@@ -2,7 +2,7 @@ package controllers
 
 import scala.math.BigDecimal.int2bigDecimal
 import com.patson.LeaseSimulation
-import com.patson.data.{AirlineSource, AirplaneSource, CashFlowSource, CountrySource, CycleSource, LeaseSource, LinkSource}
+import com.patson.data.{AirlineSource, AirplaneSource, CashFlowSource, CountrySource, CreditSource, CycleSource, InsolvencySource, LeaseSource, LinkSource}
 import com.patson.data.airplane.ModelSource
 import com.patson.model.airplane.{Model, _}
 import com.patson.model._
@@ -715,6 +715,7 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
     } else {
       val relationship = AirlineCountryRelationship.getAirlineCountryRelationship(model.countryCode, airline)
       getAcquisitionRejection(model, relationship, airline)
+        .orElse(CreditSource.loadStanding(airline.id, CycleSource.loadCycle()).leaseRestriction)
     }
   }
 
@@ -796,6 +797,8 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
           val lease = airplane.lease.get
           if (!AirplaneSource.loadAirplaneLinkAssignmentsByAirplaneId(airplaneId).isEmpty) {
             BadRequest("Remove the airplane from its routes before returning it")
+          } else if (InsolvencySource.isProtected(airlineId)) {
+            BadRequest("Under bankruptcy protection you can hand airplanes back without paying the fee, on the Insolvency tab of the Financing page")
           } else if (lease.terminationFee > request.user.getBalance() + lease.deposit) {
             BadRequest("Not enough cash for the early termination fee")
           } else if (AirplaneSource.deleteAirplane(airplaneId, Some(airplane.version)) != 1) {

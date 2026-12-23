@@ -28,6 +28,11 @@ function handlePendingActions(pendingActions) {
             var $icon = $('<img src="assets/images/icons/exclamation.png">')
             $icon.attr('title', "Pending Application")
             $pendingActionDiv.append($icon)
+        } else if (category === 'PAYMENTS_OVERDUE' || category === 'BANKRUPTCY_PROTECTION') {
+            var $pendingActionDiv = $('<div style="position: absolute; right: -5px; bottom: -5px; height: 20px; width: 20px;" class="pendingAction"></div>').appendTo($('.left-tab .tab-icon[data-link="bank"]'))
+            var $icon = $('<img src="assets/images/icons/exclamation.png">')
+            $icon.attr('title', category === 'PAYMENTS_OVERDUE' ? "Payments overdue" : "Under bankruptcy protection")
+            $pendingActionDiv.append($icon)
         }
     })
 }

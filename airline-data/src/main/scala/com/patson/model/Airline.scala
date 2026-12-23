@@ -380,6 +380,7 @@ object Airline {
         TaxSource.deleteByAirline(airlineId) //a restarted airline does not keep its tax losses
         BalanceSheetSource.deleteByAirline(airlineId)
         CreditSource.deleteByAirline(airlineId)
+        InsolvencySource.deleteByAirline(airlineId)
 
         //remove all oil contract
         OilSource.deleteOilContractByCriteria(List(("airline", airlineId)))
@@ -417,6 +418,9 @@ object Airline {
           airline.setInitialized(false)
           AirportSource.deleteAirlineAppealsFromAllAirports(airlineId)
           LoyalistSource.deleteLoyalistsByAirline(airlineId)
+          //lenders and investors judge the new airline by its own results
+          IncomeSource.deleteByAirline(airlineId)
+          CashFlowSource.deleteByAirline(airlineId)
         }
 
         //reset all busy delegates

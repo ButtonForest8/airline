@@ -15,12 +15,14 @@ object CreditSimulation {
     val loansByAirline = BankSource.loadLoansByCriteria(List.empty).groupBy(_.airlineId)
     val isReviewWeek = cycle % CreditRating.REVIEW_INTERVAL == 0
     val logs = ListBuffer[Log]()
+    val protectedAirlineIds = InsolvencySource.loadAllProtections().values.filter(_.isActive).map(_.airlineId).toSet
 
     AirlineSource.loadAllAirlines(false).foreach { airline =>
       def log(message: String, severity: LogSeverity.Value): Unit =
         logs += Log(airline, message, LogCategory.FINANCE, severity, cycle)
 
       loansByAirline.getOrElse(airline.id, List.empty)
+        .filterNot(loan => protectedAirlineIds.contains(loan.airlineId)) //banks cannot enforce anything under protection
         .filter(loan => !loan.covenants.isEmpty && loan.remainingTerm(cycle) > 0)
         .foreach { loan =>
           val weeksToTest = Covenants.weeksToNextTest(loan.creationCycle, cycle)

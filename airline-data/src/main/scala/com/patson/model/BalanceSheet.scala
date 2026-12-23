@@ -27,12 +27,14 @@ case class BalanceSheet(
   rightOfUseAssets: Long = 0L,
   leaseDeposits: Long = 0L,
   currentLeaseLiabilities: Long = 0L,
-  longTermLeaseLiabilities: Long = 0L
+  longTermLeaseLiabilities: Long = 0L,
+  /** missed payments, and what former lessors and suppliers claim */
+  overduePayments: Long = 0L
 ) {
   def currentAssets: Long = cash
   def nonCurrentAssets: Long = aircraft + bases + lounges + airportAssets + deferredTaxAsset + hedgeAsset + rightOfUseAssets + leaseDeposits
   def totalAssets: Long = currentAssets + nonCurrentAssets
-  def currentLiabilities: Long = currentLoans + currentBonds + currentLeaseLiabilities
+  def currentLiabilities: Long = currentLoans + currentBonds + currentLeaseLiabilities + overduePayments
   def nonCurrentLiabilities: Long = longTermLoans + longTermBonds + hedgeLiability + longTermLeaseLiabilities
   def totalLiabilities: Long = currentLiabilities + nonCurrentLiabilities
   def totalEquity: Long = totalAssets - totalLiabilities
@@ -41,7 +43,7 @@ case class BalanceSheet(
   /** what is left of equity: founder capital plus accumulated earnings */
   def retainedEarnings: Long = totalEquity - shareCapital - treasuryStock - dividends - hedgeReserve
   def leaseLiabilities: Long = currentLeaseLiabilities + longTermLeaseLiabilities
-  def totalDebt: Long = currentLoans + longTermLoans + currentBonds + longTermBonds + leaseLiabilities
+  def totalDebt: Long = currentLoans + longTermLoans + currentBonds + longTermBonds + leaseLiabilities + overduePayments
   def netDebt: Long = totalDebt - cash
 }
 

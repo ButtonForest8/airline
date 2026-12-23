@@ -83,7 +83,9 @@ case class CreditStanding(
   profile: CreditProfile,
   published: Option[CreditRating],
   loans: List[com.patson.model.Loan],
-  bonds: List[CorporateBond]
+  bonds: List[CorporateBond],
+  hasArrears: Boolean = false,
+  inProtection: Boolean = false
 ) {
   lazy val assessment: CreditAssessment = CreditScorecard.assess(profile)
   /** until the agencies have published a rating, lenders go by the numbers */
@@ -95,8 +97,16 @@ case class CreditStanding(
   /** the weakest of the published rating and what the numbers would say after borrowing: the market moves before the agencies */
   def pricingRating(afterBorrowing: CreditProfile): CreditRating = rating.worst(CreditScorecard.assess(afterBorrowing).rating)
 
+  private def protection: Option[String] = Option.when(inProtection)("the airline is under bankruptcy protection")
+
   private def covenantBreach: Option[String] =
-    Option.when(loans.exists(_.failedTests > 0))("a loan covenant is in breach")
+    protection.orElse(Option.when(hasArrears)("payments are overdue"))
+      .orElse(Option.when(loans.exists(_.failedTests > 0))("a loan covenant is in breach"))
+
+  /** new shares are welcome when money is short, but not once the creditors decide who owns the airline */
+  def shareIssueRestriction: Option[String] = protection.map(reason => s"No new shares while $reason")
+  def leaseRestriction: Option[String] =
+    protection.orElse(Option.when(hasArrears)("payments are overdue")).map(reason => s"Lessors do not sign new leases while $reason")
 
   /** the most that can still be borrowed under the debt limits, and why. None if nothing limits it */
   def debtHeadroom: Option[Long] =
@@ -113,7 +123,8 @@ case class CreditStanding(
 
   /** lenders welcome junior money during a breach, as it stands behind them and helps to repair the damage */
   def bondRestriction(minimum: Long, junior: Boolean = false): Option[String] =
-    if (junior)
+    if (inProtection) protection.map(reason => s"No new debt while $reason")
+    else if (junior)
       Option.when(JuniorDebt.headroom(profile) < minimum)(s"Junior bonds cannot exceed ${(JuniorDebt.MAX_SHARE_OF_ASSETS * 100).toInt}% of your assets")
         .orElse(debtLimitRestriction(JuniorDebt.countedAsDebt(minimum)))
     else covenantBreach.map(reason => s"No new debt while $reason, except junior bonds").orElse(debtLimitRestriction(minimum))

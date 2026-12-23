@@ -81,6 +81,7 @@
 	<script src='@routes.Assets.versioned("javascripts/tiles.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/ranking.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/bank.js")'></script>
+    <script src='@routes.Assets.versioned("javascripts/insolvency.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/oil.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/rivals.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/alliance.js")'></script>
@@ -2264,6 +2265,7 @@
 <div class="table-row"><div class="cell">Bank loans due within 1 year</div><div class="currentLoans cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Bonds due within 1 year</div><div class="currentBonds cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Lease liabilities due within 1 year</div><div class="currentLeaseLiabilities cell" style="text-align: right;"></div></div>
+<div class="table-row"><div class="cell">Overdue payments and claims</div><div class="overduePayments cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell"><strong>Total current liabilities</strong></div><div class="currentLiabilities cell" style="text-align: right; font-weight: bold;"></div></div>
 <div class="table-row"><div class="cell">Long-term bank loans</div><div class="longTermLoans cell" style="text-align: right;"></div></div>
 <div class="table-row"><div class="cell">Long-term bonds (amortized cost)</div><div class="longTermBonds cell" style="text-align: right;"></div></div>
@@ -2681,11 +2683,12 @@
                                 <li class="label dot">Reputation and Loyalty will be kept</li>
                             </ul>
                             <div class='button resetAirline rebuild' onclick='promptConfirm("Rebuild Airline?", resetAirline, true)'>Rebuild Airline</div>
-                            <h4>Declare bankruptcy<img src='@routes.Assets.versioned("images/icons/heart-break.png")'/></h4>
+                            <h4>Liquidate airline<img src='@routes.Assets.versioned("images/icons/heart-break.png")'/></h4>
                             <ul>
-                                <li class="label dot">Reset to initial game start</li>
+                                <li class="label dot">Everything is sold for your creditors, and you start over with a new airline and fresh starting cash</li>
+                                <li class="label dot">To keep flying with less debt, file for bankruptcy protection on the Insolvency tab of the Financing page instead</li>
                             </ul>
-                            <div class='button resetAirline bankrupt' onclick='promptConfirm("Declare bankruptcy?", resetAirline, false)'>Declare Bankruptcy</div>
+                            <div class='button resetAirline bankrupt' onclick='promptConfirm("Liquidate your airline and start over?", resetAirline, false)'>Liquidate Airline</div>
 						</div>
 						</div>
 					</div>
@@ -2700,6 +2703,7 @@
 						<button type="button" class="financeTab" role="tab" data-tab="bonds" onclick="showFinanceTab('bonds')">Bonds<span class="financeTabFigure" id="financeBonds">-</span></button>
 						<button type="button" class="financeTab" role="tab" data-tab="shares" onclick="showFinanceTab('shares')">Shares<span class="financeTabFigure" id="financeShares">-</span></button>
 						<button type="button" class="financeTab" role="tab" data-tab="credit" onclick="showFinanceTab('credit')">Credit Rating<span class="financeTabFigure" id="financeCredit">-</span></button>
+						<button type="button" class="financeTab" role="tab" data-tab="insolvency" onclick="showFinanceTab('insolvency')">Insolvency<span class="financeTabFigure" id="financeInsolvency">-</span></button>
 					</div>
 
 					<div class="financePanel" role="tabpanel" data-tab="overview">
@@ -2771,6 +2775,83 @@
 									</span>
 								</h4>
 								<div id="loanInterestRateChart" style="width: 100%; height: 210px;"></div>
+							</div>
+						</div>
+					</div>
+
+					<div class="financePanel" role="tabpanel" data-tab="insolvency">
+						<div class="section">
+							<h4>Overdue Payments</h4>
+							<p id="insolvencyStatus"></p>
+							<p id="insolvencyError" class="warning"></p>
+							<div class="table data" id="arrearsTable" style="width: 100%; margin-top: 10px;">
+								<div class="table-header">
+									<div class="cell">Owed for</div>
+									<div class="cell" align="right">Amount</div>
+									<div class="cell" align="right">Overdue</div>
+									<div class="cell">What happens next</div>
+								</div>
+							</div>
+						</div>
+						<div class="section" id="filingSection">
+							<h4>Bankruptcy Protection</h4>
+							<ul>
+								<li class="label dot">Payments on loans, bonds and overdue bills stop, and no interest is added</li>
+								<li class="label dot">You can hand back leased airplanes without paying the fee</li>
+								<li class="label dot"><span>You have <span id="filingWeeks"></span> weeks to agree with your creditors on less debt in return for shares. Without a deal, the airline is liquidated</span></li>
+								<li class="label dot">Your credit rating drops to CCC, and you cannot borrow, lease or issue shares until you are out</li>
+								<li class="label dot"><span>Afterwards, the court will not protect you again for <span id="filingPause"></span> weeks</span></li>
+							</ul>
+							<div class="button" id="fileProtectionButton" onclick="promptFileProtection()">File for Protection</div>
+						</div>
+						<div class="section" id="planSection" style="display: none;">
+							<h4>Restructuring Plan</h4>
+							<div class="financeColumns">
+								<div class="table">
+									<div class="table-row"><div class="label"><h5>Old debts:</h5></div><div class="value" id="planClaims">-</div></div>
+									<div class="table-row"><div class="label"><h5>Proceeds of a liquidation:</h5></div><div class="value" id="planLiquidation">-</div></div>
+									<div class="table-row"><div class="label"><h5>Weekly cash from flying after rent, last 4 weeks:</h5></div><div class="value" id="planCashFlow">-</div></div>
+								</div>
+								<div>
+									<p id="planSuggestion"></p>
+									<div class="button" id="planSuggestionButton">Use These Terms</div>
+								</div>
+							</div>
+							<div class="financeColumns">
+								<div class="table">
+									<div class="table-row"><div class="label"><h5><label for="planDebt">Debt you keep:</label></h5></div><div class="value"><input type="range" id="planDebt" min="0" max="100" step="1" oninput="$('#planDebtValue').text(this.value + '%')" onchange="previewPlan()"> <span id="planDebtValue"></span></div></div>
+									<div class="table-row"><div class="label"><h5><label for="planShare">Shares for creditors:</label></h5></div><div class="value"><input type="range" id="planShare" min="0" max="95" step="1" oninput="$('#planShareValue').text(this.value + '%')" onchange="previewPlan()"> <span id="planShareValue"></span></div></div>
+									<div class="table-row"><div class="label"><h5><label for="planTerm">New term:</label></h5></div><div class="value"><select id="planTerm" onchange="previewPlan()"><option value="156">3 years</option><option value="260">5 years</option><option value="364" selected>7 years</option></select></div></div>
+								</div>
+								<div class="table">
+									<div class="table-row"><div class="label"><h5>New weekly payments:</h5></div><div class="value" id="planPayments">-</div></div>
+									<div class="table-row"><div class="label"><h5>Cash in 26 weeks:</h5></div><div class="value" id="planProjectedCash">-</div></div>
+								</div>
+							</div>
+							<div class="table data" id="planVotesTable" style="width: 100%; margin: 10px 0;">
+								<div class="table-header">
+									<div class="cell">Creditors</div>
+									<div class="cell" align="right">Owed</div>
+									<div class="cell" align="right">In a liquidation</div>
+									<div class="cell" align="right">New debt</div>
+									<div class="cell" align="right">Value of shares</div>
+									<div class="cell">Vote</div>
+								</div>
+							</div>
+							<div id="planObjections"></div>
+							<div class="button" id="submitPlanButton" onclick="promptSubmitPlan()">Submit Plan</div>
+						</div>
+						<div class="section" id="handBackSection" style="display: none;">
+							<h4>Leased Airplanes</h4>
+							<div class="table data" id="handBackTable" style="width: 100%;">
+								<div class="table-header">
+									<div class="cell">Model</div>
+									<div class="cell">On a route</div>
+									<div class="cell" align="right">Weekly rent</div>
+									<div class="cell" align="right">Time left</div>
+									<div class="cell" align="right">Added to old debts</div>
+									<div class="cell"></div>
+								</div>
 							</div>
 						</div>
 					</div>

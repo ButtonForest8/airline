@@ -133,6 +133,8 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
   def getIpoOffer(airlineId: Int) = AuthenticatedAirline(airlineId) { request =>
     if (EquityMarketSource.loadListing(request.user.id).isDefined) {
       BadRequest(Json.obj("error" -> "This airline is already publicly listed"))
+    } else if (shareIssueRestriction(airlineId).isDefined) {
+      BadRequest(Json.obj("error" -> shareIssueRestriction(airlineId).get))
     } else {
       val currentCycle = CycleSource.loadCycle()
       val companyValuation = valuation(request.user.id, currentCycle)
@@ -162,7 +164,8 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
         val currentCycle = CycleSource.loadCycle()
         val companyValuation = valuation(request.user.id, currentCycle)
         val offer = EquityMarket.estimateIpo(companyValuation)
-        actionResult(EquityMarketSource.issueIpo(request.user.id, currentCycle, form.ticker, offer, companyValuation))
+        actionResult(shareIssueRestriction(airlineId).toLeft(()).flatMap(_ =>
+          EquityMarketSource.issueIpo(request.user.id, currentCycle, form.ticker, offer, companyValuation)))
       }
     )
   }
@@ -171,7 +174,7 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
     EquityMarketSource.loadListing(request.user.id) match {
       case None => BadRequest(Json.obj("error" -> "An IPO must be completed before a seasoned equity offering"))
       case Some(listing) =>
-        val offer = EquityMarketSource.loadIssueRestriction(listing, CycleSource.loadCycle())
+        val offer = shareIssueRestriction(airlineId).orElse(EquityMarketSource.loadIssueRestriction(listing, CycleSource.loadCycle()))
           .toLeft(()).flatMap(_ => EquityMarket.estimateSeasonedOffer(requestedAmount, listing))
         offer match {
           case Right(offer) => Ok(offerJson(offer) + ("founderPercentAfter" -> JsNumber(listing.founderPercentAfterIssuing(offer.shares))))
@@ -185,12 +188,12 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
       formWithErrors => BadRequest(Json.obj("error" -> formWithErrors.errors.map(_.message).mkString("; "))),
       form => {
         val currentCycle = CycleSource.loadCycle()
-        actionResult(EquityMarketSource.issueSeasonedEquity(
+        actionResult(shareIssueRestriction(airlineId).toLeft(()).flatMap(_ => EquityMarketSource.issueSeasonedEquity(
           request.user.id,
           currentCycle,
           form.requestedAmount,
           valuation(request.user.id, currentCycle)
-        ))
+        )))
       }
     )
   }
@@ -263,6 +266,9 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
       }
     )
   }
+
+  private def shareIssueRestriction(airlineId: Int): Option[String] =
+    CreditSource.loadStanding(airlineId, CycleSource.loadCycle()).shareIssueRestriction
 
   /** bond and loan covenants can forbid handing cash to shareholders */
   private def unlessRestricted(airlineId: Int)(action: => Result): Result =

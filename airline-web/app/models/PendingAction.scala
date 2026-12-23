@@ -10,6 +10,8 @@ object PendingActionCategory extends Enumeration {
   val OLYMPICS_PAX_REWARD = Value
   val OLYMPICS_VOTE_REWARD = Value
   val ALLIANCE_PENDING_APPLICATION = Value
+  val PAYMENTS_OVERDUE = Value
+  val BANKRUPTCY_PROTECTION = Value
 }
 
 

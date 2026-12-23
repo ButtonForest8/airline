@@ -121,6 +121,8 @@ object MainSimulation {
     OilSimulation.simulate(currentCycle) //simulate at the beginning of a new cycle
     println("Loan simulation")
     LoanInterestRateSimulation.simulate(currentCycle) //simulate at the beginning of a new cycle
+    println("Insolvency simulation")
+    InsolvencySimulation.simulate(currentCycle)
     println("Credit simulation")
     CreditSimulation.simulate(currentCycle)
     //refresh delegates

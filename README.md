@@ -104,6 +104,25 @@ A failed loan test costs 0.5% of the outstanding loan, raises its rate by 1% (up
 
 Loans can be repaid early for at most 1%. Bonds issued before call terms were a choice stay callable at any time. Existing databases are updated on start.
 
+## Insolvency
+
+When cash does not cover the week, running costs are paid first, then rent, bank loans, bonds, claims of former lessors and junior bonds. What is not paid stays owed at 10% interest a year and is paid as soon as there is cash. The Insolvency tab of the financing page shows it with a countdown.
+
+- **Lessors** take an airplane back after 8 weeks without full rent. They keep the deposit and claim the early termination fee.
+- **Other creditors** go to court after 13 weeks. So do suppliers, once negative cash exceeds 4 weeks of revenue (at least $5M).
+- **While payments are overdue** there are no new loans, leases, dividends or buybacks. Shares and junior bonds can still be sold. After 4 weeks the airline counts as in default and heads for a CCC rating.
+
+Going to court puts the airline under **bankruptcy protection**; it can also file for it itself. Old debts then stand still without interest, negative cash becomes a debt, and leased airplanes can be handed back without paying the fee, which is added to the old debts. New rent and running costs still have to be paid.
+
+After 4 weeks creditors can vote on a **restructuring plan**: how much debt to keep, over 3, 5 or 7 years, and how many shares creditors get. Banks rank first, then bondholders, lessors and suppliers, then junior bondholders. A plan passes if
+
+- every group gets 10% more than in a liquidation, or is repaid in full,
+- creditors get at least as large a share of the airline as the share of debt written off (at most 95%),
+- cash lasts for 26 weeks at the rate of the last 4 weeks, and
+- the new debt is not more than the airline is worth (6 years of cash flow, or its liquidation value).
+
+Without a plan after 52 weeks, or if suppliers run out of patience again, the airline is **liquidated**, and the player starts over with fresh starting cash. That is the same as liquidating it from the Office. A court protects an airline only once every 104 weeks. The numbers are in `model/bank/Insolvency.scala`. Existing databases are updated on start.
+
 ## Fleet variety
 
 There is no limit on how many airplane families an airline operates. Variety costs money instead: the maintenance cost of every airplane is multiplied by 0.4 + 0.1 per family + 0.02 per model, counting everything in the fleet, leased airplanes included. A single model gives the lowest factor, 0.52. The hangar shows the weekly cost of the current variety, and the purchase and lease screens show what a new family or model would add. The factors are in `AirplaneMaintenanceUtil.scala`.

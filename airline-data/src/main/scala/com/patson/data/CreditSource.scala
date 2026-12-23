@@ -16,7 +16,14 @@ object CreditSource {
   def loadStanding(airlineId: Int, cycle: Int): CreditStanding = {
     val loans = BankSource.loadLoansByAirline(airlineId).filter(_.remainingTerm(cycle) > 0)
     val bonds = BankSource.loadCorporateBondsByAirline(airlineId).filter(_.maturityCycle > cycle)
-    CreditStanding(loadProfile(airlineId, cycle, loans, bonds), loadCurrentRating(airlineId), loans, bonds)
+    val arrears = InsolvencySource.loadArrears(airlineId)
+    val inProtection = InsolvencySource.isProtected(airlineId)
+    val profile = loadProfile(airlineId, cycle, loans, bonds)
+    CreditStanding(
+      profile.copy(
+        loans = profile.loans + arrears.map(_.amount).sum,
+        inDefault = profile.inDefault || inProtection || arrears.exists(_.weeksOverdue(cycle) >= Insolvency.WEEKS_TO_DEFAULT)),
+      loadCurrentRating(airlineId), loans, bonds, hasArrears = arrears.nonEmpty, inProtection = inProtection)
   }
 
   private def loadProfile(airlineId: Int, cycle: Int, loans: List[Loan], bonds: List[CorporateBond]): CreditProfile = {

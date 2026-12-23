@@ -1,6 +1,6 @@
 package controllers
 
-import com.patson.data.{CycleSource, EventSource}
+import com.patson.data.{CycleSource, EventSource, InsolvencySource}
 import com.patson.model.{Airline, AllianceRole}
 import com.patson.model.event.{EventType, Olympics, OlympicsStatus}
 import com.patson.util.AllianceCache
@@ -13,6 +13,7 @@ object PendingActionUtil {
     val result = ListBuffer[PendingAction]() //sorted by precedence, first one has higher precedence for now
     result.appendAll(getOlympicsPendingActions(airline))
     result.appendAll(getAlliancePendingActions(airline))
+    result.appendAll(getInsolvencyPendingActions(airline))
     result.toList
   }
 
@@ -47,6 +48,11 @@ object PendingActionUtil {
     }
     pendingActions.toList
   }
+
+  private def getInsolvencyPendingActions(airline : Airline) : Option[PendingAction] =
+    if (InsolvencySource.isProtected(airline.id)) Some(PendingAction(airline, PendingActionCategory.BANKRUPTCY_PROTECTION))
+    else if (InsolvencySource.loadArrears(airline.id).nonEmpty) Some(PendingAction(airline, PendingActionCategory.PAYMENTS_OVERDUE))
+    else None
 
   private def getAlliancePendingActions(airline : Airline) = {
     val actions = ListBuffer[PendingAction]()

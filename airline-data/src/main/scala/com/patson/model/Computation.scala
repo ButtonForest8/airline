@@ -1,6 +1,6 @@
 package com.patson.model
 
-import com.patson.data.LeaseSource
+import com.patson.data.{InsolvencySource, LeaseSource}
 
 import com.patson.PassengerSimulation.LINK_COST_TOLERANCE_FACTOR
 import com.patson.model.airplane._
@@ -271,7 +271,8 @@ object Computation {
     val amountFromAirplanes = AirplaneSource.loadAirplanesByOwner(airlineId, false).map(Computation.calculateAirplaneSellValue(_).toLong).sum
     val amountFromBases = AirlineSource.loadAirlineBasesByAirline(airlineId).map(_.getValue * 0.2).sum.toLong //only get 20% back
     val amountFromAssets = AirportAssetSource.loadAirportAssetsByAirline(airlineId).map(_.sellValue).sum
-    val amountFromLoans = BankSource.loadLoansByAirline(airlineId).map(_.earlyRepayment(currentCycle) * -1).sum //repay all loans now
+    val amountFromLoans = BankSource.loadLoansByAirline(airlineId).map(_.earlyRepayment(currentCycle) * -1).sum - //repay all loans now
+      InsolvencySource.loadArrears(airlineId).map(_.amount).sum
     val sofr = BankSource.loadLoanInterestRateByCycle(currentCycle).orElse(BankSource.loadLoanInterestRateByCycle(currentCycle - 1)).fold(BigDecimal(0))(_.annualRate)
     val amountFromBonds = BankSource.loadCorporateBondsByAirline(airlineId).map(_.earlyRepayment(currentCycle, sofr) * -1).sum
     val amountFromShareholders = EquityMarketSource.loadListing(airlineId).fold(0L)(_.publicValue * -1)

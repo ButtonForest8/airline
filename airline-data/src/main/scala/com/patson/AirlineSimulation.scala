@@ -8,12 +8,11 @@ import scala.collection.immutable
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
 import com.patson.model.airplane.{AircraftLease, Airplane}
-import com.patson.model.notice.GameOverNotice
 import com.patson.model.oil.OilPrice
 import com.patson.model.oil.OilInventoryPolicy
 import com.patson.model.oil.OilConsumptionHistory
 import com.patson.model.oil.OilConsumptionType
-import com.patson.model.bank.{BondCovenantChoice, BondMarket}
+import com.patson.model.bank.{Arrears, ArrearsKind, BondCovenantChoice, BondMarket, DuePayment, Insolvency, Money}
 import com.patson.util.{AirportChampionInfo, ChampionUtil, CountryChampionInfo}
 
 object AirlineSimulation {
@@ -21,7 +20,6 @@ object AirlineSimulation {
   val MAX_SERVICE_QUALITY_INCREMENT : Double = 0.5
   val MAX_SERVICE_QUALITY_DECREMENT : Double = 10
   val MAX_REPUTATION_DELTA = 1
-  val BANKRUPTCY_CASH_THRESHOLD = -10000000 //-10M
   val MAX_AIRPORT_CHAMPION_BOOST_ENTRIES = 120 //per airline, how many airport champ entries can it add up for reputation boost
 
   def airlineSimulation(cycle: Int, flightLinkResult : List[LinkConsumptionDetails], loungeResult : scala.collection.immutable.Map[Lounge, LoungeConsumptionDetails], airplanes : List[Airplane]) = {
@@ -72,10 +70,13 @@ object AirlineSimulation {
     val oilConsumptionEntries = ListBuffer[OilConsumptionHistory]()
 
     val leasesByAirlineId = LeaseSource.loadAllByAirline()
+    val arrearsByAirlineId = InsolvencySource.loadAllArrears()
+    val protectedAirlineIds = InsolvencySource.loadAllProtections().values.filter(_.isActive).map(_.airlineId).toSet
     val airplanesById = airplanes.map(airplane => (airplane.id, airplane)).toMap
     val leaseMarket = LeaseSimulation.loadMarket(cycle)
     val updatedLeases = ListBuffer[(Int, AircraftLease)]()
     val returnedAirplanes = ListBuffer[Int]()
+    val arrearsUpdates = ListBuffer[(Int, List[Arrears], List[Arrears])]() //airline, before, after
 
     allAirlines.foreach { airline =>
         var totalCashRevenue = 0L
@@ -206,9 +207,19 @@ object AirlineSimulation {
         val earlyLoanPrincipal = transactionalCashFlowItems.getOrElse(CashFlowType.LOAN_PRINCIPAL_REPAYMENT, 0L)
 
         val paymentCycle = currentCycle + 1 //the completed week is booked at the start of the next cycle
-        val (loanPayment, interestPayment) = updateLoans(airline, paymentCycle)
-        val (bondProceeds, bondInterest, bondPrincipal, bondInterestExpense) = updateBonds(airline, paymentCycle)
-        val interestExpense = interestPayment + bondInterestExpense - earlyLoanInterest //lease interest is reported separately
+        val isProtected = protectedAirlineIds.contains(airline.id)
+        if (isProtected) InsolvencySource.freezeDebts(airline.id)
+        val (loanPayment, interestPayment, loansDue) = if (isProtected) (0L, 0L, List.empty) else updateLoans(airline, paymentCycle)
+        val (bondProceeds, bondInterest, bondPrincipal, bondInterestExpense, bondsDue) = if (isProtected) (0L, 0L, 0L, 0L, List.empty) else updateBonds(airline, paymentCycle)
+        val rentDue = leasesByAirlineId.getOrElse(airline.id, List.empty).collect { case (airplaneId, lease) if lease.isCommenced(currentCycle) && !lease.isExpired =>
+          val (rentInterest, rentPrincipal) = lease.nextPayment
+          DuePayment(ArrearsKind.LEASE, airplaneId, airplanesById.get(airplaneId).map(InsolvencySimulation.leaseLabel).getOrElse("Airplane lease"), rentInterest + rentPrincipal)
+        }
+        //under protection only new rent has to be paid, the rest waits for the restructuring plan
+        val arrearsBefore = arrearsByAirlineId.getOrElse(airline.id, List.empty).filter(entry => !isProtected || entry.kind == ArrearsKind.LEASE)
+        val arrearsWithInterest = if (isProtected) arrearsBefore else Insolvency.withLateInterest(arrearsBefore)
+        val lateInterest = arrearsWithInterest.map(_.amount).sum - arrearsBefore.map(_.amount).sum
+        val interestExpense = interestPayment + bondInterestExpense - earlyLoanInterest + lateInterest //lease interest is reported separately
         othersSummary.put(OtherIncomeItemType.LOAN_INTEREST, -1 * interestExpense)
         totalCashExpense += loanPayment + bondInterest + bondPrincipal
 
@@ -350,7 +361,16 @@ object AirlineSimulation {
 
         val operationCashFlow = totalCashFlow + loanPayment + bondInterest + bondPrincipal - bondProceeds + incomeTax + //tax is reported on its own line
           leaseWeek.interest + leaseWeek.principal - leaseWeek.depositRefund //lease flows are financing and investing
-        cashFlows.put(airline, totalCashFlow) //this is week end flow, used for actual adjustment
+        //so far as if every payment due was made. Whatever the money does not reach for stays owed
+        val due = rentDue ++ loansDue ++ bondsDue
+        val settlement = Insolvency.settle(arrearsWithInterest, due, airline.getBalance() + totalCashFlow + due.map(_.amount).sum, paymentCycle)
+        def deferred(isLease: Boolean): Long =
+          due.filter(payment => ArrearsKind.isLease(payment.kind) == isLease).map(_.amount).sum -
+            settlement.paid.collect { case (kind, amount) if ArrearsKind.isLease(kind) == isLease => amount }.sum
+        val deferredRent = deferred(isLease = true) //negative when catching up
+        val deferredDebtService = deferred(isLease = false)
+        if (arrearsBefore.nonEmpty || settlement.arrears.nonEmpty) arrearsUpdates += ((airline.id, arrearsBefore, settlement.arrears))
+        cashFlows.put(airline, totalCashFlow + deferredRent + deferredDebtService) //this is week end flow, used for actual adjustment
 
         //below is for accounting purpose
         //cash flow item that is already applied during this week, still need to load them for accounting purpose
@@ -371,12 +391,12 @@ object AirlineSimulation {
           CashFlowType.SHARE_BUYBACK
         ).map(transactionalCashFlowItems.getOrElse(_, 0L)).sum
 
-        val loanPrincipalCashFlow = -(loanPayment - interestPayment + bondPrincipal) + earlyLoanPrincipal
+        val loanPrincipalCashFlow = -(loanPayment - interestPayment + bondPrincipal) + earlyLoanPrincipal + deferredDebtService
         val loanInterestCashFlow = -(interestPayment + bondInterest) + earlyLoanInterest
         val operatingCashFlowWithTransactions = operationCashFlow + createLink + oilContract - incomeTax
         val leaseDeposit = transactionalCashFlowItems.getOrElse(CashFlowType.LEASE_DEPOSIT, 0L) + leaseWeek.depositRefund
         //rent principal plus any early termination fee paid during the week
-        val leasePrincipal = transactionalCashFlowItems.getOrElse(CashFlowType.LEASE_PAYMENT, 0L) - leaseWeek.principal
+        val leasePrincipal = transactionalCashFlowItems.getOrElse(CashFlowType.LEASE_PAYMENT, 0L) - leaseWeek.principal + deferredRent
         val leaseInterest = -leaseWeek.interest
         val investingCashFlow = baseConstruction + buyAirplane + sellAirplane + facilityConstruction + assetTransactions + leaseDeposit
         val financingCashFlow =
@@ -472,23 +492,7 @@ object AirlineSimulation {
 
 
 
-        //check bankruptcy
-        if (airline.getBalance() < BANKRUPTCY_CASH_THRESHOLD) {
-          val shouldReset = linksIncome.profit < 0
-          if (shouldReset) {
-            var resetBalance = Computation.getResetAmount(airline.id).overall
-            if (resetBalance < 0) {
-              resetBalance = 0
-            }
-            println(s"Resetting $airline due to negative cash and unprofitable flights")
-            Airline.resetAirline(airline.id, newBalance = resetBalance)
-            updatedTaxAccounts.remove(airline.id) //do not save back the position the reset just deleted
-            NoticeSource.saveTrackingNotice(airline.id, GameOverNotice())
-          }
-        }
-
-
-        println(airline + " profit is: " + airlineProfit + " existing balance (not updated yet) " + airline.getBalance() + " reputation " +  airline.getReputation() + " cash flow " + totalCashFlow)
+        println(airline + " profit is: " + airlineProfit + " existing balance (not updated yet) " + airline.getBalance() + " reputation " +  airline.getReputation() + " cash flow " + cashFlows(airline))
     }
     
     AirlineSource.saveAirlinesInfo(allAirlines)
@@ -496,6 +500,11 @@ object AirlineSimulation {
       case(airline, cashFlow) => AirlineSource.adjustAirlineBalance(airline.id, cashFlow)
     }
     TaxSource.saveTaxAccounts(updatedTaxAccounts.values.toList)
+    //an airline that filed or emerged while this week was computed has had its debts rewritten already
+    val stillProtected = InsolvencySource.loadAllProtections().values.filter(_.isActive).map(_.airlineId).toSet
+    arrearsUpdates.foreach { case (airlineId, before, after) =>
+      if (stillProtected.contains(airlineId) == protectedAirlineIds.contains(airlineId)) InsolvencySource.updateArrears(airlineId, before, after)
+    }
     LeaseSource.saveState(updatedLeases.toList)
     returnedAirplanes.foreach(AirplaneSource.deleteAirplane(_, None)) //back to the lessor; the lease goes with it
     //taken after balances and tax positions are booked; "cycle + 1" is when the week's debt service was applied
@@ -613,12 +622,13 @@ object AirlineSimulation {
   }
   
   /**
-   * Returns a tuple of (totalLoanRepayment, totalLoanInterest)
+   * Returns a tuple of (totalLoanRepayment, totalLoanInterest, the payment due on each loan)
    */
-  def updateLoans(airline : Airline, paymentCycle : Int) : (Long, Long) = {
+  def updateLoans(airline : Airline, paymentCycle : Int) : (Long, Long, List[DuePayment]) = {
     val loans = BankSource.loadLoansByAirline(airline.id)
     var totalLoanPayment = 0L
     var totalLoanInterest = 0L
+    val due = ListBuffer[DuePayment]()
     loans.foreach { loan =>
       if (loan.lastPaymentCycle >= paymentCycle) { //something wrong with sim, avoid duplicated payment
         println(s"Skipping double payment on $loan")
@@ -627,6 +637,7 @@ object AirlineSimulation {
         val weeklyPayment = loan.weeklyPayment + stepUp
         val weeklyInterest = loan.weeklyInterest(paymentCycle) + stepUp
         totalLoanPayment = totalLoanPayment + weeklyPayment
+        due += DuePayment(ArrearsKind.LOAN, loan.id, s"${Money.short(loan.principal)} loan", weeklyPayment)
         totalLoanInterest = totalLoanInterest + weeklyInterest
       }
       if (loan.remainingTerm(paymentCycle) <= 0) {
@@ -636,14 +647,15 @@ object AirlineSimulation {
       }
     }
     
-    (totalLoanPayment, totalLoanInterest)
+    (totalLoanPayment, totalLoanInterest, due.toList)
   }
 
-  def updateBonds(airline: Airline, paymentCycle: Int): (Long, Long, Long, Long) = {
+  def updateBonds(airline: Airline, paymentCycle: Int): (Long, Long, Long, Long, List[DuePayment]) = {
     var netProceeds = 0L
     var interestPayment = 0L
     var principalPayment = 0L
     var interestExpense = 0L
+    val due = ListBuffer[DuePayment]()
 
     BankSource.loadCorporateBondsByAirline(airline.id).foreach { bond =>
       interestExpense += bond.effectiveInterestExpense(bond.lastPaymentCycle, paymentCycle)
@@ -668,6 +680,10 @@ object AirlineSimulation {
       netProceeds += cashFlows.netProceeds
       interestPayment += cashFlows.interest
       principalPayment += cashFlows.principal
+      if (cashFlows.interest + cashFlows.principal > 0) {
+        due += DuePayment(if (bond.junior) ArrearsKind.JUNIOR_BOND else ArrearsKind.BOND, bond.id,
+          s"${Money.short(bond.principal)} ${if (bond.junior) "junior bond" else "bond"}", cashFlows.interest + cashFlows.principal)
+      }
 
       if (cashFlows.matured) {
         renewalOffer match {
@@ -682,7 +698,7 @@ object AirlineSimulation {
       }
     }
 
-    (netProceeds, interestPayment, principalPayment, interestExpense)
+    (netProceeds, interestPayment, principalPayment, interestExpense, due.toList)
   }
   
 //  def getTargetQuality(serviceFunding : Int, links : List[Link]) : Double = {

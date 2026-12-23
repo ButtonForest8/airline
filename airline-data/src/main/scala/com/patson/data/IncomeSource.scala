@@ -182,6 +182,20 @@ object IncomeSource {
     }
   }
   
+  def deleteByAirline(airlineId : Int) : Unit = {
+    val connection = Meta.getConnection()
+    try {
+      List(INCOME_TABLE, LINKS_INCOME_TABLE, TRANSACTIONS_INCOME_TABLE, OTHERS_INCOME_TABLE).foreach { table =>
+        val statement = connection.prepareStatement("DELETE FROM " + table + " WHERE airline = ?")
+        statement.setInt(1, airlineId)
+        statement.executeUpdate()
+        statement.close()
+      }
+    } finally {
+      connection.close()
+    }
+  }
+
   def loadIncomeByAirline(airlineId : Int, cycle: Int, period : Period.Value) : Option[AirlineIncome] = {
     val incomes = loadIncomeByCriteria(List(("airline", airlineId), ("cycle", cycle), ("period", period.id)))
     if (incomes.length > 0) {

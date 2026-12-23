@@ -4,7 +4,7 @@ import com.patson.data.{AirportAssetSource, BankSource, CreditSource}
 import com.patson.data.CycleSource
 import com.patson.data.AirlineSource
 import com.patson.data.AirplaneSource
-import com.patson.data.LeaseSource
+import com.patson.data.{InsolvencySource, LeaseSource}
 import com.patson.model.bank._
 
 object Bank {
@@ -126,7 +126,8 @@ object Bank {
       .filter(_.maturityCycle > currentCycle)
       .map(bond => BigInt(Math.max(0L, bond.principal)))
       .foldLeft(BigInt(0))(_ + _)
-    (loanPrincipal + bondPrincipal).min(BigInt(Long.MaxValue)).toLong
+    val overdue = BigInt(InsolvencySource.loadArrears(airlineId).map(_.amount).sum)
+    (loanPrincipal + bondPrincipal + overdue).min(BigInt(Long.MaxValue)).toLong
   }
 
   def getAnnualDebtCost(airlineId: Int, currentCycle: Int): Option[BigDecimal] = {

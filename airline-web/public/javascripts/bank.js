@@ -15,6 +15,7 @@ function showBankCanvas() {
 	loadBondMarket()
 	loadOutstandingBonds()
 	loadEquityMarket()
+	loadInsolvency()
 }
 
 //for buttons elsewhere in the game that lead to the financing page
@@ -67,11 +68,11 @@ function loadEquityMarket() {
 			$("#equityMarketStatus").text(market.listed
 				? (market.ticker
 					? "Publicly listed as " + market.ticker + ". Market price and valuation update each simulation cycle."
-					: "Legacy listing without a ticker. Market price and valuation update each simulation cycle.")
+					: "Listed without a ticker. Market price and valuation update each simulation cycle.")
 				: "Privately held. The figures below are estimates.")
 			$("#equityMarketCapLabel").text(market.listed ? "Market capitalization:" : "Estimated equity value:")
 			updateShareOverview(market)
-			$("#equityTicker").text(market.ticker || (market.listed ? "Legacy listing" : "Not listed"))
+			$("#equityTicker").text(market.ticker || (market.listed ? "No ticker" : "Not listed"))
 			$("#equitySharePrice").text('$' + Number(market.sharePrice || (market.ipoOffer && market.ipoOffer.pricePerShare) || 0).toFixed(2))
 			$("#equityMarketCap").text(dollars(Math.round(market.marketCapitalization || market.estimatedEquityValue || 0)))
 			$("#equityEnterpriseValue").text('$' + commaSeparateNumber(market.enterpriseValue || market.estimatedEnterpriseValue || 0))

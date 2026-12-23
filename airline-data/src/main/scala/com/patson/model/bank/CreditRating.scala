@@ -152,7 +152,7 @@ object CreditScorecard {
 
     //some things rule out a good rating whatever the averages say; the lowest ceiling comes first
     val ceilings = List(
-      Option.when(profile.inDefault)(CreditRating.LOWEST -> "a loan is in default"),
+      Option.when(profile.inDefault)(CreditRating.LOWEST -> "it is in default"),
       Option.when(profile.cash < 0)(CreditRating.LOWEST -> "it is out of cash"),
       Option.when(profile.annualEbitdar <= 0)(CreditRating("B") -> "it does not earn enough to cover its running costs"),
       Option.when(profile.trackRecordWeeks < MIN_TRACK_RECORD_WEEKS)(

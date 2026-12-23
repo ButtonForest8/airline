@@ -1,6 +1,5 @@
 package com.patson.model.notice
 
-import com.patson.AirlineSimulation
 import com.patson.model.{Airline, HighSpeedRail}
 
 abstract class Notice(val category: NoticeCategory.Value) {
@@ -20,7 +19,7 @@ abstract class TrackingNotice(override val category: NoticeCategory.Value, track
 
 case class GameOverNotice(var trackingId : Int = 0) extends TrackingNotice(NoticeCategory.GAME_OVER, trackingId) {
   override val descriptions : Airline => String = airline => {
-    s"Unfortunately ${airline.name} is forced into bankruptcy due to balance below $$${AirlineSimulation.BANKRUPTCY_CASH_THRESHOLD / 1_000_000}M and negative flight profit!"
+    s"Unfortunately ${airline.name} could not pay its creditors and has been liquidated. Everything it owned was sold. Pick a new headquarters to start again with fresh capital."
   }
 }
 

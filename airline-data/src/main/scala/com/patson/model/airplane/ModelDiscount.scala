@@ -14,12 +14,28 @@ case class ModelDiscount(modelId : Int, discount : Double, discountType : Discou
     case DiscountReason.FAVORITE => s"${(discount * 100).toInt}% off ${DiscountType.description(discountType)} for being the favorite model"
     case DiscountReason.PREFERRED_SUPPLIER => s"${(discount * 100).toInt}% off ${DiscountType.description(discountType)} for being preferred supplier"
     case DiscountReason.LOW_DEMAND => s"${(discount * 100).toInt}% off ${DiscountType.description(discountType)} due to low demand"
+    case DiscountReason.VOLUME => f"${discount * 100}%.1f%% off ${DiscountType.description(discountType)} for a large order"
   }
 }
 
 object ModelDiscount {
   val MAKE_FAVORITE_PERCENTAGE_THRESHOLD = 5 //5%
   val MAKE_FAVORITE_RESET_THRESHOLD = 52 //1 year at least
+
+  /** off the price of the whole order, for every airplane after the first */
+  val VOLUME_DISCOUNT_PER_AIRPLANE = 0.004
+  /** reached with 51 airplanes. Lessors order in such numbers, so rents are based on it: see LeaseSimulation.lessorModel */
+  val MAX_VOLUME_DISCOUNT = 0.2
+
+  def volumeDiscount(quantity : Int) : Double =
+    Math.min(MAX_VOLUME_DISCOUNT, Math.max(0, quantity - 1) * VOLUME_DISCOUNT_PER_AIRPLANE)
+
+  /** all discounts on an order of this many airplanes of the same model */
+  def getOrderDiscounts(airlineId : Int, modelId : Int, quantity : Int) : List[ModelDiscount] =
+    getCombinedDiscountsByModelId(airlineId, modelId) ++ getVolumeDiscount(modelId, quantity)
+
+  def getVolumeDiscount(modelId : Int, quantity : Int) : Option[ModelDiscount] =
+    Some(volumeDiscount(quantity)).filter(_ > 0).map(ModelDiscount(modelId, _, DiscountType.PRICE, DiscountReason.VOLUME, None))
 
   val getFavoriteDiscounts: Model => List[ModelDiscount] = (model : Model) => {
     val constructionTimeDiscount = ModelDiscount(model.id, 0.25, DiscountType.CONSTRUCTION_TIME, DiscountReason.FAVORITE, None)
@@ -156,7 +172,7 @@ object ModelDiscount {
 
 object DiscountReason extends Enumeration {
   type Type = Value
-  val FAVORITE, LOW_DEMAND, PREFERRED_SUPPLIER = Value
+  val FAVORITE, LOW_DEMAND, PREFERRED_SUPPLIER, VOLUME = Value //stored by position, so add new ones at the end
 }
 
 object DiscountType extends Enumeration {

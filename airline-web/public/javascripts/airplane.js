@@ -237,6 +237,24 @@ function promptBuyNewAirplane(modelId, fromPlanLink, explicitHomeAirportId) {
     promptBuyAirplane(modelId, 100, loadedModelsById[modelId].price, loadedModelsById[modelId].constructionTime, explicitHomeAirportId, true, buyAirplaneFunction)
 }
 
+function getVolumeDiscount(model, quantity) {
+    return Math.min(model.maxVolumeDiscount || 0, Math.max(0, quantity - 1) * (model.volumeDiscountPerAirplane || 0))
+}
+
+//the server adds all discounts together and takes them off the undiscounted price
+function getOrderUnitPrice(model, quantity) {
+    return Math.floor(model.price - (model.originalPrice || model.price) * getVolumeDiscount(model, quantity))
+}
+
+function updateVolumeDiscountNote(model, quantity) {
+    var perAirplane = +(model.volumeDiscountPerAirplane * 100).toFixed(1)
+    var max = Math.round(model.maxVolumeDiscount * 100)
+    var discount = getVolumeDiscount(model, quantity)
+    $('#buyAirplaneModal .volumeDiscount').text(discount > 0
+        ? (discount * 100).toFixed(1) + "% volume discount: $" + commaSeparateNumber(getOrderUnitPrice(model, quantity)) + " each"
+        : perAirplane + "% off for each extra airplane in the order, up to " + max + "%")
+}
+
 function updateAirplaneTotalPrice(totalPrice) {
     $('#buyAirplaneModal .totalPrice .value').text("$" + commaSeparateNumber(totalPrice))
     if (totalPrice == 0) {
@@ -296,15 +314,20 @@ function promptBuyAirplane(modelId, condition, price, deliveryTime, explicitHome
 	$('#buyAirplaneModal .condition').text(condition + "%")
 
     var quantity = 1;
+    var getTotalPrice = function() {
+        return multipleAble ? quantity * getOrderUnitPrice(model, quantity) : price
+    }
 	if (multipleAble) {
 	    $('#buyAirplaneModal .quantity .input').val(1)
-	    $('#buyAirplaneModal .quantity .input').on('input', function(e){
+	    $('#buyAirplaneModal .quantity .input').off('input').on('input', function(e){
 	        quantity = validateAirplaneQuantity()
-            updateAirplaneTotalPrice(quantity * price)
+            updateVolumeDiscountNote(model, quantity)
+            updateAirplaneTotalPrice(getTotalPrice())
         });
+	    updateVolumeDiscountNote(model, quantity)
 	    $('#buyAirplaneModal .quantity').show()
 
-	    updateAirplaneTotalPrice(1 * price)
+	    updateAirplaneTotalPrice(getTotalPrice())
 	    $('#buyAirplaneModal .totalPrice').show()
 	} else {
 	    $('#buyAirplaneModal .quantity').hide()
@@ -394,7 +417,7 @@ function promptBuyAirplane(modelId, condition, price, deliveryTime, explicitHome
 
                 var homeAirportId = $("#buyAirplaneModal .homeOptions").find(":selected").val();
                 
-                const totalPrice = quantity * price;
+                const totalPrice = getTotalPrice();
                 var percentOfBalance = totalPrice / activeAirline.balance;
                 if (percentOfBalance >= SIGNIFICANT_AIRPLANE_PURCHASE_THRESHOLD) {
                     var confirmationMessage = `This purchase accounts for ${(percentOfBalance * 100).toFixed(1)}% of your airline's current balance. Are you sure you want to proceed?`;

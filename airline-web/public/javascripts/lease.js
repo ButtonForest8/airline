@@ -119,11 +119,11 @@ function updateLeaseSummary() {
     var quantity = Math.max(0, Math.floor(Number($modal.find('.quantity').val()) || 0))
 
     $modal.find('.weeklyRent').text(money(offer.weeklyRent * quantity))
-    $modal.find('.annualRate').text((offer.annualRate * 100).toFixed(2) + "% of market value a year")
+    $modal.find('.annualRate').text((offer.annualRate * 100).toFixed(2) + "% a year of what the lessor pays for it")
     $modal.find('.deposit').text(money(offer.deposit * quantity))
     $modal.find('.totalRent').text(money(offer.totalRent * quantity))
     $modal.find('.liability').text(money(offer.liability * quantity))
-    $modal.find('.buyPrice').text(money(loadedModelsById[$modal.data('modelId')].price * quantity))
+    $modal.find('.buyPrice').text(money(getOrderUnitPrice(loadedModelsById[$modal.data('modelId')], quantity) * quantity))
 
     var $confirm = $modal.find('.confirm')
     if (leaseQuote.rejection) {
@@ -134,7 +134,7 @@ function updateLeaseSummary() {
         disableButton($confirm, "No base with a long enough runway")
     } else if (offer.deposit * quantity > activeAirline.balance) {
         disableButton($confirm, "Not enough cash for the security deposit")
-    } else if (leaseQuote.listPrice * quantity > leaseQuote.exposureRemaining) {
+    } else if (leaseQuote.price * quantity > leaseQuote.exposureRemaining) {
         disableButton($confirm, "Lessors will not take on that much exposure to your airline")
     } else {
         enableButton($confirm)

@@ -108,11 +108,23 @@ Loans can be repaid early for at most 1%. Bonds issued before call terms were a 
 
 There is no limit on how many airplane families an airline operates. Variety costs money instead: the maintenance cost of every airplane is multiplied by 0.4 + 0.1 per family + 0.02 per model, counting everything in the fleet, leased airplanes included. A single model gives the lowest factor, 0.52. The hangar shows the weekly cost of the current variety, and the purchase and lease screens show what a new family or model would add. The factors are in `AirplaneMaintenanceUtil.scala`.
 
+## Aircraft prices
+
+Prices are based on manufacturer list prices, reduced with size to what airlines really pay: unchanged up to 45 seats, then falling towards 45% of list for the biggest jets. This is what lets leased and loan-financed aircraft make money. `AirplaneSizeEconomicsSpec` checks the margins of owned, leased and loan-financed aircraft.
+
+Ordering several aircraft of one model at once gives a volume discount on the whole order: 0.4% for every aircraft after the first, up to 20% with 51. It adds to the favorite model and preferred supplier discounts. A model in low demand is delivered faster, but no longer sold cheaper.
+
+An existing database keeps its old prices until you run this from the repository root, with the website and simulation stopped. It also revalues the aircraft that airlines already own by the same factor. Signed leases keep their rent. It is safe to run more than once:
+
+```sh
+java -jar sbt-launch.jar "project airlineData" "runMain com.patson.init.AirplanePricePatcher"
+```
+
 ## Aircraft leasing
 
 Popular Airbus and Boeing types (the A320 and A330-300 / A330-900neo / A350 families, and the 737, 787 and 777-300ER) can be leased as well as bought.
 
-- **Terms:** 2, 5 or 8 years. Annual rent is SOFR plus 6% of the aircraft's market value, with a premium of 2.25 points on 2-year and 0.75 points on 5-year leases.
+- **Terms:** 2, 5 or 8 years. Annual rent is SOFR plus 5% of what the lessor pays for the aircraft (the shop price less the full 20% volume discount), with a premium of 2.25 points on 2-year and 0.75 points on 5-year leases.
 - **Cost up front:** a refundable deposit of 13 weeks' rent. Lessors have aircraft on hand, so delivery takes only 2 to 4 weeks, depending on the type.
 - **Early termination:** 35% of the remaining rent, with a minimum of 4 weeks' rent. The aircraft must be off its routes first.
 - **Renewal:** auto renew can be toggled per aircraft or for all. It applies only while the aircraft is in good condition and the airline's cash balance is not negative.
@@ -159,7 +171,7 @@ java -jar sbt-launch.jar "project airlineData" "runMain com.patson.patch.Account
 
 The Office statements are IFRS-inspired rather than a complete IFRS implementation. Aircraft are capitalized at purchase consideration, disposal gains/losses compare proceeds with carrying value, bond issuance costs are amortized into effective interest expense, and cash flows are grouped into operating, investing, and financing activities. Previously saved periods cannot be fully reclassified where the game did not retain the underlying loan-proceeds events; complete loan financing detail is available for cycles recorded after this update.
 
-The Oil screen calls legacy fixed-volume oil contracts **jet fuel swaps** and shows an indicative maturity curve based on simulated spot, carry, and a maturity risk spread. This is a simplified in-game curve, not a live commodity-market feed.
+The Oil screen calls legacy fixed-volume oil contracts **jet fuel swaps** and shows a maturity curve. Each quote is the average spot price expected over the life of the swap, plus a risk spread, so the curve slopes down when fuel is expensive and up when it is cheap. This is a simplified in-game curve, not a live commodity-market feed.
 
 ## Banners
 Self notes, too much trouble for other people to set it up right now. Just do NOT enable the banner. (disabled by default, to enable change `bannerEnabled` in `application.conf`

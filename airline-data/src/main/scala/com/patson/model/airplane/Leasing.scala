@@ -90,7 +90,7 @@ object LeasePricing {
   val TERMS: List[Int] = TERM_PREMIUMS.map(_._1)
 
   /** lessor's margin and depreciation on top of SOFR */
-  val LESSOR_SPREAD = 0.06
+  val LESSOR_SPREAD = 0.05
   /** about three months of rent */
   val DEPOSIT_WEEKS = 13
   val TERMINATION_FEE_RATIO = 0.35
@@ -103,7 +103,7 @@ object LeasePricing {
 
   def isLeasable(model: Model): Boolean = LEASABLE_MODELS.contains(model.name)
 
-  /** annual rent as a share of list price */
+  /** annual rent as a share of what the lessor pays for the aircraft */
   def annualRentRate(termWeeks: Int, sofr: Double): Double =
     sofr + LESSOR_SPREAD + TERM_PREMIUMS.toMap.getOrElse(termWeeks, 0.0)
 

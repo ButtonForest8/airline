@@ -194,10 +194,12 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
 //      consumptionResult = simulateStandard(200, airplane, SHORT_HAUL_DOMESTIC, 1, 8)
 //      verfiyProfitMargin(consumptionResult, airplane.model, false)
       
-      //big airplanes may make money here when full, but smaller jets should remain the better choice
-      verifyInDescendingOrder(List(smallAirplane, mediumAirplane, largeAirplane).map { airplane =>
+      //big airplanes may make money here when full, but should have no real advantage over smaller jets
+      val List(small, medium, large) = List(smallAirplane, mediumAirplane, largeAirplane).map { airplane =>
         getProfitMargin(simulateStandard(200, airplane, SHORT_HAUL_DOMESTIC, 1, 8))
-      })
+      }
+      medium should be < small + 0.03
+      large should be < small
     }
     
     "Good profit with smaller jets on very short route < 200 km at small airport (max LF)".in {
@@ -524,7 +526,7 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
       assert(profitMargin2 > 0.15 && profitMargin2 < 0.3)
       assert(profitMargin3 > 0.1 && profitMargin3 < 0.25)
       assert(profitMargin4 > 0.05 && profitMargin4 < 0.2)
-      assert(profitMargin5 > -0.05 && profitMargin5 < 0.1) //hardly profitable with standard price
+      assert(profitMargin5 > -0.05 && profitMargin5 < 0.12) //hardly profitable with standard price
     }
 
     "Reasonable profit margin for each raw service level (intercontinental) ".in  {
@@ -569,11 +571,11 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
       val profitMargin4 = economyResult4.profit.toDouble / economyResult4.revenue.toDouble
       val profitMargin5 = economyResult5.profit.toDouble / economyResult5.revenue.toDouble
 
-      assert(profitMargin1 > 0.3 && profitMargin1 < 0.4)
-      assert(profitMargin2 > 0.15 && profitMargin2 < 0.3)
-      assert(profitMargin3 > 0.05 && profitMargin3 < 0.2)
-      assert(profitMargin4 > -0.1 && profitMargin4 < 0.1) //not profitable with standard price
-      assert(profitMargin5 > -0.2 && profitMargin5 < 0) //not profitable with standard price
+      assert(profitMargin1 > 0.3 && profitMargin1 < 0.45)
+      assert(profitMargin2 > 0.15 && profitMargin2 < 0.33)
+      assert(profitMargin3 > 0.05 && profitMargin3 < 0.26)
+      assert(profitMargin4 > -0.1 && profitMargin4 < 0.16) //little left with standard price
+      assert(profitMargin5 > -0.2 && profitMargin5 < 0.03) //not profitable with standard price
     }
   }
 

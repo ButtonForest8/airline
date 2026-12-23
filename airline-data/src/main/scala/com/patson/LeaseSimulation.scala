@@ -2,7 +2,7 @@ package com.patson
 
 import com.patson.data.{BankSource, EquityValuationSource}
 import com.patson.model.Bank
-import com.patson.model.airplane.{AircraftLease, Airplane, LeasePricing, Model}
+import com.patson.model.airplane.{AircraftLease, Airplane, DiscountReason, DiscountType, LeasePricing, Model, ModelDiscount}
 import com.patson.util.AirplaneModelDiscountCache
 
 object LeaseSimulation {
@@ -16,12 +16,12 @@ object LeaseSimulation {
       .getOrElse(EquityValuationSource.DEFAULT_SIMULATED_SOFR).toDouble)
 
   /**
-   * What the aircraft type trades at today: list price after market-wide discounts. Discounts an airline has earned
-   * for itself (favorite model, preferred supplier) only benefit buyers.
+   * What a lessor pays for the aircraft type, which the rent is based on: lessors order in bulk and get the full volume
+   * discount. Discounts an airline has earned for itself (favorite model, preferred supplier) only benefit buyers.
    */
-  def marketModel(model: Model): Model = {
-    val discounts = AirplaneModelDiscountCache.getModelDiscount(model.id)
-    if (discounts.isEmpty) model else model.applyDiscount(discounts)
+  def lessorModel(model: Model): Model = {
+    val bulkDiscount = ModelDiscount(model.id, ModelDiscount.MAX_VOLUME_DISCOUNT, DiscountType.PRICE, DiscountReason.VOLUME, None)
+    model.applyDiscount(bulkDiscount :: AirplaneModelDiscountCache.getModelDiscount(model.id))
   }
 
   case class LeaseWeek(
@@ -51,9 +51,9 @@ object LeaseSimulation {
       } else {
         airplanesById.get(airplaneId) match {
           case Some(airplane) if lease.autoRenew && airplane.condition >= Airplane.BAD_CONDITION && balance >= 0 =>
-            val marketPrice = marketModel(airplane.model).price
-            val currentValue = airplane.value.toLong * marketPrice / airplane.model.price
-            val renewed = LeasePricing.renew(paid, marketPrice, currentValue, market.sofr, market.discountRate, cycle + 1)
+            val lessorPrice = lessorModel(airplane.model).price
+            val currentValue = airplane.value.toLong * lessorPrice / airplane.model.price
+            val renewed = LeasePricing.renew(paid, lessorPrice, currentValue, market.sofr, market.discountRate, cycle + 1)
             booked.copy(updated = (airplaneId, renewed) :: booked.updated)
           case _ =>
             booked.copy(depositRefund = booked.depositRefund + lease.deposit, returned = airplaneId :: booked.returned)

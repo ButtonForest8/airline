@@ -37,21 +37,17 @@ object AirplaneModelSimulation {
     ModelSource.updateModelDiscounts(allModelDiscounts.toList)
   }
 
+  /** manufacturers with idle production deliver faster. They do not lower the price: see ModelDiscount.volumeDiscount for that */
   def getModelDiscountsByLowDemand(model : Model, airplaneCount : Int) = {
     val threshold = getModelLowDemandDiscountThreshold(model)
     val thresholdDelta = threshold - airplaneCount
     val discounts = ListBuffer[ModelDiscount]()
     if (thresholdDelta > 0) { //then some discounts
-      val priceDiscountPercentage = thresholdDelta * MAX_PRICE_DISCOUNT_PERCENTAGE / threshold
-      if (priceDiscountPercentage > 0) {
-        discounts.append(ModelDiscount(model.id, priceDiscountPercentage * 0.01, DiscountType.PRICE, DiscountReason.LOW_DEMAND, None))
-      }
       discounts.append(ModelDiscount(model.id, CONSTRUCTION_TIME_DISCOUNT, DiscountType.CONSTRUCTION_TIME, DiscountReason.LOW_DEMAND, None))
     }
     discounts.toList
   }
 
-  val MAX_PRICE_DISCOUNT_PERCENTAGE = 20 //kept modest, as in a small world nearly every model is in low demand
   val CONSTRUCTION_TIME_DISCOUNT = 0.5 //half the construction time
 
   val getModelLowDemandDiscountThreshold = (model: Model) => { //smaller model has higher threshold. as the volume is supposed to be higher

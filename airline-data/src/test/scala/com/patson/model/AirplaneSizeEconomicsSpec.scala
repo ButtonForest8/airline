@@ -1,18 +1,28 @@
 package com.patson.model
 
 import com.patson.{AirplaneSimulation, LinkSimulation}
-import com.patson.model.airplane.{Airplane, AirplaneMaintenanceUtil, LinkAssignments, Model}
+import com.patson.model.airplane.{Airplane, AirplaneMaintenanceUtil, LeasePricing, LinkAssignments, Model, ModelDiscount}
 import org.scalatest.{BeforeAndAfterAll, Matchers, WordSpec}
 
 /**
   * Guards the balance between airplane sizes, by running the actual link cost computation on every model.
-  * All at the standard price, economy only, before interest, overhead and tax.
+  * All at the standard price, economy only, before overhead and tax. Financing cost is only in the leased and debt margins.
   */
 class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAfterAll {
   override def beforeAll() : Unit = AirplaneMaintenanceUtil.setTestFactor(Some(1))
   override def afterAll() : Unit = AirplaneMaintenanceUtil.setTestFactor(None)
 
-  case class Outcome(model : Model, distance : Int, margin : Double, roi : Double, profit : Int)
+  case class Outcome(model : Model, distance : Int, margin : Double, roi : Double, profit : Int, revenue : Int, depreciation : Int) {
+    private val sofr = 0.04
+    private val borrowingRate = 0.08
+    private val lessorPrice = Math.round(model.price * (1 - ModelDiscount.MAX_VOLUME_DISCOUNT))
+
+    /** average over the lease; the first years are worse, as the interest is front-loaded */
+    val leasedMargin : Double =
+      (profit + depreciation - LeasePricing.weeklyRent(lessorPrice, LeasePricing.TERMS.max, sofr)).toDouble / revenue
+    /** a single one bought entirely with borrowed money, in the first year */
+    val debtMargin : Double = (profit - model.price * borrowingRate / 52) / revenue
+  }
 
   private val subsonicModels = Model.models.filter(_.airplaneType != Model.Type.SUPERSONIC)
   //lower and upper seat count
@@ -46,7 +56,7 @@ class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAft
       link.setTestingAssignedAirplanes(Map(AirplaneSimulation.decayAirplanesByAirline(Map(airplane -> LinkAssignments(Map())), airline).head -> frequency))
       link.addSoldSeats(LinkClassValues.getInstance((capacity * loadFactor).toInt, 0, 0))
       val result = LinkSimulation.computeFlightLinkConsumptionDetail(link, 0)
-      Some(Outcome(model, distance, result.profit.toDouble / result.revenue, result.profit.toDouble * 52 / model.price, result.profit))
+      Some(Outcome(model, distance, result.profit.toDouble / result.revenue, result.profit.toDouble * 52 / model.price, result.profit, result.revenue, result.depreciation))
     }
   }
 
@@ -87,7 +97,7 @@ class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAft
       medianByBand(1)(_.margin).filter(_._1._1 > 45).foreach { case (band, margin) =>
         println(f"100%% LF $band margin $margin%.3f")
         withClue(s"$band: ") {
-          margin should (be >= 0.15 and be <= 0.26)
+          margin should (be >= 0.15 and be <= 0.28)
         }
       }
     }
@@ -101,6 +111,25 @@ class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAft
     }
     "be negative for everything above commuter size at half load" in {
       medianByBand(0.5)(_.margin).filter(_._1._1 > 45).foreach { case (band, margin) => withClue(s"$band: ") { margin should be < 0.0 } }
+    }
+  }
+
+  "airplanes that are not paid for in cash".must {
+    val financing = List[(String, Outcome => Double)](("leased", _.leasedMargin), ("debt", _.debtMargin))
+    def check(loadFactor : Double, min : Double, max : Double) = financing.foreach { case (name, margin) =>
+      medianByBand(loadFactor)(margin).filter(_._1._1 > 45).foreach { case (band, value) =>
+        println(f"$name ${loadFactor * 100}%.0f%% LF $band margin $value%.3f")
+        withClue(s"$name $band: ") { value should (be >= min and be <= max) }
+      }
+    }
+    "make good money with every seat sold" in check(1, 0.10, 0.20)
+    "make a modest profit at 92% load factor" in check(0.92, 0.04, 0.17)
+    "roughly break even or better at 85% load factor" in check(0.85, -0.03, 0.12)
+    "lose money at 70% load factor" in check(0.7, -0.20, -0.02)
+    "not lose money on a full long haul flight, for any leasable wide body" in {
+      Model.models.filter(model => LeasePricing.isLeasable(model) && model.capacity > 250).foreach { model =>
+        withClue(s"$model: ") { fly(model, 8759, 1).get.leasedMargin should be > 0.08 }
+      }
     }
   }
 
@@ -128,6 +157,19 @@ class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAft
       List("Boeing 787-9 Dreamliner", "Airbus A330-300", "Boeing 747-400", "Airbus A380-800").foreach { name =>
         fly(Model.modelByName(name), 600, 0.85).get.margin should be < 0.0
       }
+    }
+  }
+
+  "price scaling".must {
+    "leave supersonic and small airplanes alone" in {
+      val base = Model.modelByName("Airbus A320")
+      Model.scalePrice(base.copy(capacity = 45)).price shouldBe base.price
+      val concorde = Model.modelByName("Concorde")
+      Model.scalePrice(concorde) shouldBe concorde
+    }
+    "never make a bigger airplane cheaper than a smaller one with the same listed price per seat" in {
+      def scaled(capacity : Int) = Model.scalePrice(Model.modelByName("Airbus A320").copy(capacity = capacity, price = capacity * 500000)).price
+      (10 to 900 by 10).map(scaled).sliding(2).foreach { case Seq(smaller, bigger) => bigger should be > smaller }
     }
   }
 

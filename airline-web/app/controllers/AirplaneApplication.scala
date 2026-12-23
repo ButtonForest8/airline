@@ -197,6 +197,8 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
           case None => //
         }
 
+        modelJson = modelJson + ("volumeDiscountPerAirplane" -> JsNumber(ModelDiscount.VOLUME_DISCOUNT_PER_AIRPLANE)) + ("maxVolumeDiscount" -> JsNumber(ModelDiscount.MAX_VOLUME_DISCOUNT))
+
         if (favoriteOption.isDefined && favoriteOption.get._1 == originalModel.id) {
           modelJson = modelJson + ("isFavorite" -> JsBoolean(true))
         }
@@ -534,7 +536,7 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
         BadRequest("unknown model or airline")
       case Some(originalModel) =>
         //now check for discounts
-        val model = originalModel.applyDiscount(ModelDiscount.getCombinedDiscountsByModelId(airlineId, originalModel.id))
+        val model = originalModel.applyDiscount(ModelDiscount.getOrderDiscounts(airlineId, originalModel.id, quantity))
 
         val airline = request.user
         val currentCycle = CycleSource.loadCycle()
@@ -721,14 +723,14 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
       case None => NotFound
       case Some(model) =>
         val market = LeaseSimulation.loadMarket(CycleSource.loadCycle())
-        val marketModel = LeaseSimulation.marketModel(model)
+        val lessorModel = LeaseSimulation.lessorModel(model)
         val offers = LeasePricing.TERMS.map { term =>
-          val lease = LeasePricing.sign(marketModel.price, term, market.sofr, market.discountRate, 0, false)
+          val lease = LeasePricing.sign(lessorModel.price, term, market.sofr, market.discountRate, 0, false)
           Json.obj("termWeeks" -> term, "weeklyRent" -> lease.weeklyRent, "deposit" -> lease.deposit,
             "annualRate" -> LeasePricing.annualRentRate(term, market.sofr), "totalRent" -> lease.weeklyRent * term,
             "liability" -> lease.liability)
         }
-        var result = Json.obj("offers" -> offers, "deliveryTime" -> leaseDeliveryTime(marketModel), "listPrice" -> model.price,
+        var result = Json.obj("offers" -> offers, "deliveryTime" -> leaseDeliveryTime(lessorModel), "price" -> model.price,
           "discountRate" -> market.discountRate, "exposureRemaining" -> leaseExposureRemaining(request.user),
           "terminationFeeRatio" -> LeasePricing.TERMINATION_FEE_RATIO, "minTerminationFeeWeeks" -> LeasePricing.MIN_TERMINATION_FEE_WEEKS)
         getLeaseRejection(model, request.user).foreach(rejection => result = result + ("rejection" -> JsString(rejection)))
@@ -757,9 +759,9 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
                 case Some(homeBase) =>
                   val currentCycle = CycleSource.loadCycle()
                   val market = LeaseSimulation.loadMarket(currentCycle)
-                  val marketModel = LeaseSimulation.marketModel(model)
-                  val deliveryCycle = currentCycle + leaseDeliveryTime(marketModel)
-                  val lease = LeasePricing.sign(marketModel.price, term, market.sofr, market.discountRate, deliveryCycle, autoRenew)
+                  val lessorModel = LeaseSimulation.lessorModel(model)
+                  val deliveryCycle = currentCycle + leaseDeliveryTime(lessorModel)
+                  val lease = LeasePricing.sign(lessorModel.price, term, market.sofr, market.discountRate, deliveryCycle, autoRenew)
                   val totalDeposit = lease.deposit * quantity
 
                   if (totalDeposit > airline.getBalance()) {

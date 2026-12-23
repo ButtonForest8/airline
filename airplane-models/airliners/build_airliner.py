@@ -1,7 +1,7 @@
-"""Builds the airliners described in specs.py: Boeing 717-787 and 747, A220, CRJ, Global, Dash 8, Twin Otter, Embraer.
+"""Builds the airliners described in specs.py and specs_more.py: every airplane in the game except the A300-A380 and the 737.
 Units are metres; x runs nose -> tail, z=0 is the ground.
 Run: blender -b --factory-startup -P build_airliner.py -- <variant> [outdir] [draft|final|web] [shot,shot,...]
-Variants are the names in specs.py, which are also the game's file names, e.g. boeing-777-300er.
+Variants are the names in the two specs files, which are also the game's file names, e.g. boeing-777-300er.
 "web" writes only <variant>.glb: fewer segments and Draco compression, for the game.
 """
 import bpy, sys, os
@@ -11,11 +11,11 @@ from functools import lru_cache
 from mathutils import Vector
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import specs
+import specs, specs_more
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 VARIANT = argv.pop(0)
-D = specs.P[VARIANT]
+D = {**specs.P, **specs_more.P}[VARIANT]
 LF, BOT, DX, HIGHWING, WG = D["L"], D["bot"], D.get("dx", 0), D.get("high", False), D["wing"]
 OUT = os.path.abspath(argv[0] if argv else os.path.dirname(__file__))
 FINAL = len(argv) > 1 and argv[1] == "final"
@@ -125,7 +125,7 @@ def swell(x, th):
     """How far the skin lies outside the plain ellipse: the 747's upper deck, or the Twin Otter's boxy section."""
     c, u, l, w, lobe = sec(x)
     if SQ:
-        p = float(np.interp(x, [1, 3.6, CONE, LF], [2.1, SQ, SQ, 2.4])); return (abs(sin(th))**p + abs(cos(th))**p)**(-1/p)
+        p = float(np.interp(x, *(zip(*D["sq"]) if "sq" in D else ([1, 3.6, CONE, LF], [2.1, SQ, SQ, 2.4])))); return (abs(sin(th))**p + abs(cos(th))**p)**(-1/p)
     if not lobe: return 1.
     d, r = lobe; el = atan2(cos(th), abs(sin(th))); a = asin((w-r)/d)      # hull of the two circles
     if el <= a: return 1.
@@ -164,10 +164,11 @@ nn = 99 if LOBE else 69
 xs[0] = .002
 if WEB: xs = np.concatenate([xs[:nn:2], xs[nn:]])
 N = 72 if WEB else 96
-loft("Fuselage", [[skin(x, t) for t in np.linspace(0, 2*pi, N, False)] for x in xs], WHITE)
+loft("Fuselage", [[skin(x, t) for t in np.linspace(0, 2*pi, N, False)] for x in xs], WHITE, caps=(True, bool(D.get("noapu"))))
 c, u, l, w, _ = sec(LF)
-loft("APU exhaust", [[(x, k*w*sin(t), c + k*u*cos(t)) for t in np.linspace(0, 2*pi, 32, False)]
-     for x, k in ((LF-.02, 1.0), (LF, .92), (LF, .72), (LF-.18*SC, .66))], DARK, caps=(False, True))
+if not D.get("noapu"): loft("APU exhaust", [[(x, k*w*sin(t), c + k*u*cos(t)) for t in np.linspace(0, 2*pi, 32, False)]
+     for x, k in ((LF-.02, 1.0), (LF, .92), *(((LF, .88), (LF-1.2*SC, .70)) if "sduct" in D else ((LF, .72), (LF-.18*SC, .66))))], DARK, caps=(False, "sduct" not in D))
+if "sduct" in D: loft("APU exhaust", [[(LF-1.15*SC, k*w*sin(t), c + k*u*cos(t)) for t in np.linspace(0, 2*pi, 32, False)] for k in (.8, .02)], TYRE, caps=(False, False))
 
 def quad(corners, u, v):
     """Bilinear map of (-1..1)^2 onto corners ordered BL, BR, TR, TL."""
@@ -222,11 +223,11 @@ def pane(name, pts, sgn, cut=.05):
         a, c, b = path[2*i], P[i], path[2*i+1]
         loop_ += [(1-t)**2*a + 2*t*(1-t)*c + t*t*b for t in np.linspace(0, 1, 3)]
         nx = path[(2*i+2) % (2*n)]
-        loop_ += [b + (nx-b)*t for t in (.5,)]
+        loop_ += [b + (nx-b)*t for t in ((.5,) if not D.get("finepane") else (.2, .4, .6, .8))]
     L = np.array(loop_); mid = L.mean(axis=0); m = len(L)
     for tag, grow, off, mt in (("frame", .028, .020, FRAME), ("glass", 0, .026, PANE)):
         d = (L-mid)*k; out = mid + (L-mid)*(1 + grow/np.hypot(d[:, 0], d[:, 1]))[:, None]
-        v = [fus(mid[0], sgn*mid[1], off)]; f = []; R = 6
+        off += .010*D.get("finepane", 0); v = [fus(mid[0], sgn*mid[1], off)]; f = []; R = 6 if not D.get("finepane") else 16
         for j in range(1, R+1):
             for q in mid + (out-mid)*j/R: v.append(fus(q[0], sgn*q[1], off))
         for j in range(m):
@@ -277,14 +278,14 @@ for s, L in ((-1, "L"), (1, "R")):
     for a, b, p, z, w, h in WIN:
         for i in range(int((b-a)/p + 1e-6) + 1):
             x = a + i*p
-            if all(abs(x-d[0]) > d[3]/2 + w/2 + .10 or not d[1] < z < d[2] for d in mine):
-                patch(f"Window {L}{i:02d}", rect(x, z, w, h), s, GLASS, 3.2, n=20, rings=3)
+            if D.get("doorwin") or all(abs(x-d[0]) > d[3]/2 + w/2 + .10 or not d[1] < z < d[2] for d in mine):
+                patch(f"Window {L}{i:02d}", rect(x, z, w, h), s, GLASS, D.get("winp", 3.2), n=20, rings=3)
     for x, z0, z1, w, _ in mine:
         ln = .035*max(min(SC, 1), .62)
         outline(f"Door {L}{x:.0f}", x, z0, z1, w, s, ln)
         zw = min((q[3] for q in WIN), key=lambda q: abs(q-(z0+z1)/2-.2))
         if z0 < zw < z1:
-            patch(f"Door window {L}{x:.0f}", rect(x, zw+.04, .17, .26), s, GLASS, 3, n=20, rings=3)
+            if not D.get("doorwin"): patch(f"Door window {L}{x:.0f}", rect(x, zw+.04, .17, .26), s, GLASS, 3, n=20, rings=3)
             patch(f"Door handle {L}{x:.0f}", rect(x+w*.22, z0+(z1-z0)*.40, .22*w, .07), s, LINE, 5, n=16, rings=2)
     # Nose cone joint
     xr = D.get("radome", .185*HIGH)
@@ -376,7 +377,7 @@ def wingtip(s, L):
     if WG.get("fold"): T.line("Flap split "+L, (WG["fold"], .02), (WG["fold"]+.001, .985), s, .05, n=10, faces=(True, True))
 
 # Tailplane: half-span, then x of the (leading, trailing) edge at the centreline and at the tip, height, dihedral
-HS, (HA, HB), (HC, HD), HZ, HG = D["ht"]; HA, HB, HC, HD = (LF+q for q in (HA, HB, HC, HD))
+HS, (HA, HB), (HC, HD), HZ, HG = D["ht"] or (1, (0, 1), (0, 1), 0, 0); HA, HB, HC, HD = (LF+q for q in (HA, HB, HC, HD))
 hl = lambda y: HA + (HC-HA)*y/HS
 ht = lambda y: HB + (HD-HB)*y/HS
 hz = lambda y: BOT + HZ + y*np.tan(radians(HG))
@@ -390,6 +391,11 @@ HT = Surface(hs)
 JET = "engines" in D
 for s, L in ((-1, "L"), (1, "R")):
     wing.build("Wing "+L, s, WING); wingtip(s, L)
+    if WG.get("delta"):                        # Concorde and Tu-144: elevons along the whole trailing edge
+        d = WG["delta"]; q = [float(k) for k in np.linspace(LEP[0][0]+.3, YT-.6, 14)]; cf = lambda y: 1-d/chord(y)
+        for a, b in zip(q, q[1:]): wing.line("Aileron line "+L, (a, cf(a)), (b, cf(b)), s, .034, n=4)
+        for y in WG["splits"]: wing.line("Flap split "+L, (y, cf(y)), (y+.001, .985), s, .034, n=6)
+        continue
     E = YT - YT*.03; AIL = YT*.70; r0 = max(Y0, RAD)+.02*YT; LW = .034*max(min(SC, 1), .6)
     if JET: wing.line("Slat line "+L, (r0+.03*YT, .10), (E, .16), s, LW)
     wing.line("Flap line in "+L, (r0, .82 if JET else .76), (KINK-.05, .74), s, LW)
@@ -407,6 +413,7 @@ for s, L in ((-1, "L"), (1, "R")):
                 zz + .04*ch*max(u-.35, 0) - .08*TK + (.34*k*sin(pi*u**.8)**.6*sin(t) if 0 < u < 1 else 0))
                for t in np.linspace(0, 2*pi, 20, False)] for u in np.linspace(.0, 1, 22)]
         loft("Flap track fairing "+L, rr, WING, caps=(False, False))
+    if not D["ht"]: continue
     HT.build("Tailplane "+L, s, WING)
     HT.line("Elevator line "+L, (HS*.12 if HZ > HIGH else HS*.17, .70), (HS*.93, .68), s, LW)
 
@@ -416,31 +423,31 @@ FZ = BOT + FB_; dorsal = pchip(*zip(*DF))
 def fin_base(h): return LF + FL[0] + (FT[0]-FL[0])*h/FH, LF + FL[1] + (FT[1]-FL[1])*h/FH
 def fin_sec(z):
     a, b = fin_base(z-FZ); return a, b-a
-fr = []; top_h = DF[-1][0]; TW = .14*min(1, max(SC, .55))
-for h in [-.8*min(SC, 1), -.02, *np.linspace(.03, top_h, 14), *np.linspace(top_h, FH-RC, 14)[1:], *(FH - RC*np.linspace(1, 0, 9)[1:]**1.5)]:
-    a, b = fin_base(h); ch = b-a; x = a
-    if h < top_h: x = min(a, LF + dorsal(max(h, 0)))
-    if h > FH-RC: x += RC*max(1-(FH-h)/RC, 0)**2.6
-    pts = []
-    for q, t in foil(.10 if h < FH-.01 else .05):   # the dorsal is a thin blade that swells into the fin
-        X = x + q*(b-x); cf = (X-a)/ch
-        thick = abs(foil_z(min(max(cf, 0), 1), .10, 0, True))*ch if cf > 0 else 0
-        thin = TW*(1-np.exp(-(X-x)/.35)) if x < a else 0
-        lim = max(thick, thin*(1 if cf < .3 else 0)) if x < a else abs(t)*(b-x)
-        pts.append((X, np.sign(t)*lim, FZ+h))
-    fr.append(pts)
-loft("Fin", fr, WHITE)
-def fin_line(p0, p1, w=.036):
-    for s in (-1, 1):
+TW = .14*min(1, max(SC, .55)); top_h = DF[-1][0]
+def fin(fy):
+    fr = []
+    for h in [-(D["finroot"] if "finroot" in D else .8*min(SC, 1)), -.02, *np.linspace(.03, top_h, 14), *np.linspace(top_h, FH-RC, 14)[1:], *(FH - RC*np.linspace(1, 0, 9)[1:]**1.5)]:
+        a, b = fin_base(h); ch = b-a; x = a
+        if h < top_h: x = min(a, LF + dorsal(max(h, 0)))
+        if h > FH-RC: x += RC*max(1-(FH-h)/RC, 0)**2.6
+        pts = []
+        for q, t in foil(.10 if h < FH-.01 else .05):   # the dorsal is a thin blade that swells into the fin
+            X = x + q*(b-x); cf = (X-a)/ch
+            thick = abs(foil_z(min(max(cf, 0), 1), .10, 0, True))*ch if cf > 0 else 0
+            thin = TW*(1-np.exp(-(X-x)/.35)) if x < a else 0
+            lim = max(thick, thin*(1 if cf < .3 else 0)) if x < a else abs(t)*(b-x)
+            pts.append((X, fy + np.sign(t)*lim, FZ+h))
+        fr.append(pts)
+    loft("Fin", fr, WHITE)
+    w = .036*max(min(SC, 1), .6)
+    for s in (-1, 1):                          # rudder hinge
         v = []
         for t in np.linspace(0, 1, 16):
-            z = p0[0]+(p1[0]-p0[0])*t; k = p0[1]+(p1[1]-p0[1])*t; x, ch = fin_sec(z)
-            q = (w/2, 0) if abs(p1[0]-p0[0]) > .1 else (0, w/2)
-            for g in (1, -1):
-                v.append((x+k*ch+g*q[0], s*(foil_z(k, .10, 0, True)*ch+.006), z+g*q[1]))
+            z = FZ + FH*(.06 + .89*t); k = .69-.02*t; x, ch = fin_sec(z)
+            for g in (1, -1): v.append((x+k*ch+g*w/2, fy + s*(foil_z(k, .10, 0, True)*ch+.006), z))
         ob = mesh("Rudder line", v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(15)], LINE, fix=False)
         if ob.data.polygons[3].normal.y*s < 0: ob.data.flip_normals()
-fin_line((FZ + .06*FH, .69), (FZ + FH*.95, .67), .036*max(min(SC, 1), .6))
+for fy in ((-D["twinfin"], D["twinfin"]) if "twinfin" in D else (0,)): fin(fy)
 if "bullet" in D:                              # fairing where a T-tail meets the fin
     a, b, z, w, h = D["bullet"]; rr = []
     for u in (1-np.cos(np.linspace(0, pi, 24)))/2:
@@ -496,6 +503,12 @@ def engine(mount, EY, EZ, EX, q, s, L):
         f += [(base+2*i, base+2*i+1, base+2*i+3, base+2*i+2) for i in range(NB-1)]
     mesh("Fan "+L, v, f, FAN, fix=False).modifiers.new("Thickness", "SOLIDIFY").thickness = .024*g_
     X0 = EX+SCARF
+    if mount == "fin":                         # DC-10 and MD-11: the middle engine stands on a pillar over the tail
+        z0, z1 = fus(X0+.45*END, 0).z - .5, EZ - .7*r_; rr = []
+        for k in np.linspace(0, 1, 5):
+            z = z0+(z1-z0)*k; a, b = X0+END*(.22-.10*k), X0+END*(1.02+.02*k)
+            rr.append([(a+u*(b-a), t*(b-a)*.9, z) for u, t in foil(.13)])
+        loft("Pylon "+L, rr, WHITE); return
     if mount == "aft":                         # stub wing from the cowl into the rear fuselage
         a, b = X0+.20*END, X0+END*(.99 if not q["core"] else 1.25); y1 = EY-.80*of(.5*END); rr = []
         for k in np.linspace(0, 1, 6):
@@ -528,41 +541,81 @@ def engine(mount, EY, EZ, EX, q, s, L):
 ENG = [(m, y, BOT+z, (DX if m == "wing" else LF)+x, q) for m, y, z, x, q in D.get("engines", ())]
 for i, q in enumerate(ENG):
     for s, L in ((-1, "L"), (1, "R")): engine(*q, s, L+str(i+1))
+if "finjet" in D:
+    y, z, x, q = D["finjet"]; engine("fin", 0, BOT+z, LF+x, q, 1, "C1")
 
-if "sduct" in D:                               # 727: the middle engine breathes through an intake at the foot of the fin
-    x, z, r = D["sduct"]; x += LF; z += BOT; T = np.linspace(0, 2*pi, 48, False)
-    crown = lambda X: fus(X, 0).z - .12
+if "sduct" in D:                               # the middle engine breathes through an intake at the foot of the fin: x, z, radius, length
+    x, z, r, ln = (*D["sduct"], 8.)[:4]; x += LF; z += BOT; T = np.linspace(0, 2*pi, 48, False); m = r/.76; n = ln/8
+    crown = lambda X: fus(min(X, LF), 0).z - .12*min(m, 1)
     def ring(X, k, hw=1., foot=0.):            # foot 0..1 stretches the lower half down into the fuselage
         q = k*r + foot*max(z - crown(X) - k*r, 0)
-        return [(X-.10*cos(t), k*r*hw*sin(t), z + (k*r if cos(t) > 0 else q)*cos(t)) for t in T]
-    loft("Duct lip", [ring(x+.22, .86), ring(x+.05, .89), ring(x, .93), ring(x+.03, .97), ring(x+.14, 1.0)], METAL, caps=(False, False))
-    loft("Duct body", [ring(x+.14, 1.0), ring(x+.6, 1.02), ring(x+1.4, 1.04, 1.0, .7), ring(x+2.4, 1.03, .94, 1), ring(x+4.2, .99, .72, 1), ring(x+6.0, .95, .44, 1), ring(x+8.0, .88, .16, 1)], WHITE, caps=(False, True))
-    loft("Duct throat", [ring(x+.22, .86), ring(x+1.4, .82)], LINER, caps=(False, False))
-    loft("Duct back", [ring(x+1.4, .83), ring(x+1.45, .01)], TYRE, caps=(False, False))
+        return [(X-.10*m*cos(t), k*r*hw*sin(t), z + (k*r if cos(t) > 0 else q)*cos(t)) for t in T]
+    loft("Duct lip", [ring(x+.22*m, .86), ring(x+.05*m, .89), ring(x, .93), ring(x+.03*m, .97), ring(x+.14*m, 1.0)], METAL, caps=(False, False))
+    f0 = D.get("ductfoot", 0)                  # 1 when the intake sits right on the fuselage
+    loft("Duct body", [ring(x+.14*m, 1.0), ring(x+.07*ln, 1.02, 1.0, f0*.5), ring(x+.175*ln, 1.04, 1.0, max(.7, f0)), ring(x+.3*ln, 1.03, .94, 1), ring(x+.525*ln, .99, .72, 1), ring(x+.75*ln, .95, .44, 1), ring(x+ln, .88, .16, 1)], WHITE, caps=(False, True))
+    loft("Duct throat", [ring(x+.22*m, .86), ring(x+1.4*m, .82)], LINER, caps=(False, False))
+    loft("Duct back", [ring(x+1.4*m, .83), ring(x+1.45*m, .01)], TYRE, caps=(False, False))
+
+# Streamlined bodies in pairs: undercarriage pods, gear bulges on the fuselage, tip tanks. y, z, x from and to, half-width,
+# half-height, then where along the length the nose ends and the tail begins, and how square the section is
+for y, z, x0, x1, hw, hh, a, b, p in D.get("bodies", ()):
+    for s, L in ((-1, "L"), (1, "R")):
+        rr = []
+        for u in (1-np.cos(np.linspace(0, pi, 30)))/2:
+            g = max(1-((a-u)/a)**2, 0)**.5 if u < a else 1 if u < b else max(1-((u-b)/(1-b))**1.9, 0)**.8
+            g = max(g, .015); rr.append([(DX+x0+u*(x1-x0), s*y + hw*g*super_xy(t, p)[0], BOT+z + hh*g*super_xy(t, p)[1]) for t in np.linspace(0, 2*pi, 36, False)])
+        loft("Pod "+L, rr, WHITE)
+
+# Small extra fins and plates, mirrored: a polygon of (x from the tail, y, z) and its thickness
+for pts, th in D.get("plates", ()):
+    for s, L in ((-1, "L"), (1, "R")):
+        mesh("Pod "+L, [(LF+x, s*y, BOT+z) for x, y, z in pts], [tuple(range(len(pts)))], WHITE, smooth=False, fix=False).modifiers.new("T", "SOLIDIFY").thickness = th
+
+# Supersonic airliners: two engines side by side in a box under each wing. y, half-width, x from and to, z of the bottom, nozzle radius
+if "boxes" in D:
+    y, hw, x0, x1, z0, nr = D["boxes"]
+    for s, L in ((-1, "L1"), (1, "R1")):
+        top_ = lambda x: wz(y) + .004*chord(y) if x < te(y)-.3 else BOT+z0+2.15*nr
+        rr = []
+        for x, k in ((x0, .0), (x0+.02, .0), (x0+(x1-x0)*.30, -.10), (x0+(x1-x0)*.7, -.06), (x1, .12)):
+            zb_, zt_ = BOT+z0-k, top_(x); zt_ -= .1 if x < x0+.03 else 0
+            rr.append([(x + (.9*(zt_-z)/max(zt_-zb_, .1)*-1 + .9 if x < x0+.03 else 0), s*y+yy, z) for yy, z in ((-hw, zb_), (-hw, zt_), (hw, zt_), (hw, zb_))])
+        loft("Nacelle "+L, rr, WHITE, smooth=False)
+        for d in (-1, 1):
+            c = s*y + d*hw*.5; z = (BOT+z0+top_(x0))/2; h = (top_(x0)-BOT-z0)/2
+            mesh("Intake "+L, [(x0-.02+(.9 if k < 0 else 0), c+j*hw*.42, z+k*h*.80-.04) for j, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)], TYRE, fix=False)
+            zc = BOT+z0+nr*1.05; ring = lambda x, r: [(x, c+r*cos(t), zc+r*sin(t)) for t in np.linspace(0, 2*pi, 36, False)]
+            loft("Exhaust "+L, [ring(x1-.6, nr*1.03), ring(x1+.55, nr*.97), ring(x1+.55, nr*.88), ring(x1-.3, nr*.7)], DARK, caps=(False, False))
+            loft("Core back "+L, [ring(x1+.03, nr*.92), ring(x1+.04, .02)], TYRE, caps=(False, False))
 
 # ---------------------------------------------------------------- turboprops
 def nacelle(EY, XP, R, blades, xtip, body, s, L):
     cy = s*EY; X_ = [b[0] for b in body]; f = [pchip(X_, [b[i] for b in body]) for i in (1, 2, 3)]
     xx = np.concatenate([np.linspace(X_[0], X_[-1], 34)])
     loft("Nacelle "+L, [[(DX+x, cy+f[1](x)*super_xy(t, 2.5)[0], BOT+f[0](x)+f[2](x)*super_xy(t, 2.5)[1]) for t in np.linspace(0, 2*pi, 40, False)] for x in xx], WHITE)
-    zc = BOT + body[0][1] + .15*body[0][3]; rs = min(body[0][2], body[0][3])*.86; ln = body[0][0]-xtip
-    loft("Spinner "+L, [[(DX+xtip+u*ln, cy+max(rs*sqrt(u)*(1.25-.25*u), .002)*sin(t), zc+max(rs*sqrt(u)*(1.25-.25*u), .002)*cos(t)) for t in np.linspace(0, 2*pi, 28, False)] for u in np.linspace(0, 1, 12)**1.6], WHITE)
+    prop(DX+XP, cy, BOT + body[0][1] + .15*body[0][3], R, blades, DX+xtip, DX+body[0][0], min(body[0][2], body[0][3])*.86, L)
+    k = body[1]                                # chin intake under the spinner, and the exhaust pipe on the outside
+    zb = f[0](X_[0]+.06)-f[2](X_[0]+.06)
+    loft("Intake "+L, [[(DX+X_[0]-.05+d, cy+w*k[2]*cos(t), BOT+zb-.02+h*k[3]*sin(t)-.10*k[3]) for t in np.linspace(0, 2*pi, 20, False)] for d, w, h in ((.45, .5, .20), (0, .52, .24), (0, .42, .17), (.10, .40, .15))], TYRE, caps=(False, True))
+    xm = X_[0] + .34*(X_[-1]-X_[0]); w = f[1](xm); hh = f[2](xm)
+    tube("Exhaust "+L, (DX+xm-.2, cy+s*w*.80, BOT+f[0](xm)+hh*.30), (DX+xm+.38, cy+s*(w+.10*k[2]/.4), BOT+f[0](xm)+hh*.36), .11*k[2]/.4, DARK)
+def prop(XP, cy, zc, R, blades, xtip, xback, rs, L):
+    ln = xback-xtip
+    loft("Spinner "+L, [[(xtip+u*ln, cy+max(rs*sqrt(u)*(1.25-.25*u), .002)*sin(t), zc+max(rs*sqrt(u)*(1.25-.25*u), .002)*cos(t)) for t in np.linspace(0, 2*pi, 28, False)] for u in np.linspace(0, 1, 12)**1.6], WHITE)
     c0 = R*(.155 if blades < 5 else .135)
     for b in range(blades):                    # each blade is a thin twisted aerofoil
         a = 2*pi*b/blades + .35; rad = Vector((0, sin(a), cos(a))); tan_ = Vector((0, cos(a), -sin(a))); rr = []
         for u in np.linspace(0, 1, 6 if WEB else 12):
             r = rs*.8 + (R-rs*.8)*u; ch = c0*(.55 + .55*sin(pi*min(u*.95+.1, 1))**.8)*(1 if u < .97 else .7); pit = radians(68-46*u)
             fwd = Vector((-sin(pit), 0, 0)) + tan_*cos(pit); nrm = Vector((cos(pit), 0, 0)) + tan_*sin(pit)
-            o = Vector((DX+XP, cy, zc)) + rad*r
+            o = Vector((XP, cy, zc)) + rad*r
             rr.append([o + fwd*(.5-q)*ch + nrm*t*ch for q, t in foil(.16-.10*u, 0, 7)])
         loft("Propeller "+L, rr, FAN)
-    k = body[1]; x1 = k[0]                     # chin intake under the spinner, and the exhaust pipe on the outside
-    zb = f[0](X_[0]+.06)-f[2](X_[0]+.06)
-    loft("Intake "+L, [[(DX+X_[0]-.05+d, cy+w*k[2]*cos(t), BOT+zb-.02+h*k[3]*sin(t)-.10*k[3]) for t in np.linspace(0, 2*pi, 20, False)] for d, w, h in ((.45, .5, .20), (0, .52, .24), (0, .42, .17), (.10, .40, .15))], TYRE, caps=(False, True))
-    xm = X_[0] + .34*(X_[-1]-X_[0]); w = f[1](xm); hh = f[2](xm)
-    tube("Exhaust "+L, (DX+xm-.2, cy+s*w*.80, BOT+f[0](xm)+hh*.30), (DX+xm+.38, cy+s*(w+.10*k[2]/.4), BOT+f[0](xm)+hh*.36), .11*k[2]/.4, DARK)
-for s, L in ((-1, "L1"), (1, "R1")):
-    for q in D.get("nacelles", ()): nacelle(*q, s, L)
+for i, q in enumerate(D.get("nacelles", ())):
+    for s, L in ((-1, "L"), (1, "R")): nacelle(*q, s, L+str(i+1))
+if "midnac" in D: nacelle(0, *D["midnac"], 1, "C1")     # Trislander: the third engine sits in the fin
+if "noseprop" in D:                            # single-engined types: x, z, radius, blades, spinner tip x, spinner back x, spinner radius
+    x, z, R, n, a, b, r = D["noseprop"]; prop(x, 0, BOT+z, R, n, a, b, r, "C1")
 
 # ---------------------------------------------------------------- landing gear
 def wheel(x, y, r, w):
@@ -576,8 +629,8 @@ def bogie(x, y, r, w, pair, axles, gap, ztop, lean=0., stay=None):
     """Bogie with pairs of wheels at y +- pair/2 on each axle, and its leg."""
     xa = [x + gap*(i-(axles-1)/2) for i in range(axles)]; k = r/.69
     for a in xa:
-        for d in (-pair/2, pair/2): wheel(a, y+d, r, w)
-        tube("Main axle", (a, y-pair/2, r), (a, y+pair/2, r), .10*k, STRUT)
+        for d in ((-pair/2, pair/2) if pair else (0,)): wheel(a, y+d, r, w)
+        tube("Main axle", (a, y-pair/2-w*.2, r), (a, y+pair/2+w*.2, r), .10*k, STRUT)
     if axles > 1: tube("Main beam", (xa[0], y, r), (xa[-1], y, r), .15*k, STRUT)
     zm = r + (ztop-r)*.45
     tube("Main oleo", (x, y, r), (x-.03, y, zm+.1*k), .13*k, METAL)
@@ -601,25 +654,28 @@ else:                                          # Twin Otter: a fork on a fixed l
 for s in (-1, 1):
     for m in D["mgear"]:
         x, y, r, w, pair, axles, gap = m[:7]; x += DX; k = r/.69
+        if y == 0 and s < 0: continue          # a single middle leg
         if D.get("fixed"):                     # fixed gear on faired legs, with fat tyres
             wheel(x, s*y, r, w); hz_ = BOT + m[7]
             tube("Main axle", (x, s*(y-.24), r), (x, s*(y+.14), r), .05, STRUT)
             loft("Main leg", [[(x+(u-.35)*c, s*Y, z+t*c) for u, t in foil(.16)] for Y, z, c in ((D["fixed"][0]-.1, hz_+.10, 1.05), (D["fixed"][0]+.35, hz_-.12, .80), (y-.17, r+.02, .42))], WHITE)
             continue
-        body = y < RAD*.8 and axles > 1        # gear under the belly, as on the 747
+        body = y < RAD*.8 and axles > 1 and len(m) < 8        # gear under the belly, as on the 747
         zt = BOT + m[7] if len(m) > 7 else BOT+.25 if body else wz(y) - .05*chord(y) + .15*k
         bogie(x, s*y, r, w, pair, axles, gap, zt, stay=None if body or len(m) > 7 else s*(y*.55))
         if body:
             for d in (-1, 1): plate("Main gear door", [(x-1.2, s*y+d*1.0, BOT-.3), (x+1.2, s*y+d*1.0, BOT-.3), (x+1.1, s*y+d*1.05, BOT-.95), (x-1.1, s*y+d*1.05, BOT-.95)], .04)
+        elif len(m) > 7 and ("nacelles" not in D or D.get("nodoors")): pass      # the leg folds into a pod or bulge
         elif len(m) > 7:                       # doors on both sides of the bay under the engine
-            zl = BOT + D["nacelles"][0][5][3][1] - D["nacelles"][0][5][3][3]*.90
+            q = min(D["nacelles"], key=lambda q: abs(q[0]-y))[5][3]; zl = BOT + q[1] - q[3]*.90
             for d in (-1, 1): plate("Main gear door", [(x-.75*k*1.6, s*y+d*.36, zl), (x+.2, s*y+d*.36, zl), (x+.15, s*y+d*.44, zl-.42), (x-.7*k*1.6, s*y+d*.44, zl-.42)], .03)
         else:
             dl = min(1.5*k, (zt-r)*.72); o = .36*k
             plate("Main gear door", [(x-.50*k, s*(y+o), zt+.02), (x+.55*k, s*(y+o), zt), (x+.45*k, s*(y+o-.05), zt-dl), (x-.40*k, s*(y+o-.05), zt-dl)], .045*min(1, k*1.2))
     for a, b in D.get("struts", ()):           # braces from the undercarriage stub to the wing
-        a, b = Vector((a[0], s*a[1], BOT+a[2])), Vector((b[0], s*b[1], BOT+b[2]))
-        loft("Wing strut "+("R" if s > 0 else "L"), [[p + Vector(((u-.4)*.30, 0, t*.30)) for u, t in foil(.30)] for p in (a, b)], WHITE)
+        a, b = Vector((DX+a[0], s*a[1], BOT+a[2])), Vector((DX+b[0], s*b[1], BOT+b[2]))
+        up = abs(b.z-a.z) > abs(b.y-a.y)
+        loft("Wing strut "+("R" if s > 0 else "L"), [[p + Vector(((u-.4)*.30, t*.30*up, t*.30*(not up))) for u, t in foil(.30)] for p in (a, b)], WHITE)
 # Antennas
 def blade(x, up, h=.30, y=0):
     z = fus(x, 0 if up else pi).z; k = 1 if up else -1; q = max(min(SC, 1), .62)
@@ -641,18 +697,18 @@ print("TRIS", sum(len(p.vertices)-2 for ob in root.children for p in ob.data.pol
 # ---------------------------------------------------------------- join by part so the file stays tidy
 def join(name, keys):
     obs = [o for o in root.children if any(o.name.startswith(k) for k in keys)]
-    dg = bpy.context.evaluated_depsgraph_get()
+    if not obs: return
     bpy.ops.object.select_all(action="DESELECT")
     for o in obs: o.select_set(True)
     bpy.context.view_layer.objects.active = obs[0]
     bpy.ops.object.convert(target="MESH"); bpy.ops.object.join()
     bpy.context.view_layer.objects.active.name = name
 join("Landing gear", ["Tyre", "Wheel hub", "Nose axle", "Nose oleo", "Nose strut", "Nose drag", "Nose gear", "Main "])
-for s in [a+str(i+1) for i in range(max(len(ENG), len(D.get("nacelles", ())))) for a in "LR"]:
+for s in [a+str(i+1) for i in range(4) for a in "LRC"]:
     join("Engine "+s, [k+" "+s for k in ("Inlet lip", "Nacelle", "Nacelle chevrons", "Inlet duct", "Bypass nozzle", "Cowl line", "Core cowl", "Exhaust plug", "Core back", "Fan back", "Spinner", "Fan", "Pylon", "Strake", "Propeller", "Intake", "Exhaust")])
 for s in "LR":
-    join("Wing assembly "+s, [k+" "+s for k in ("Wing", "Sharklet", "Slat line", "Flap line in", "Flap line out", "Aileron line", "Flap split", "Spoiler", "Flap track fairing", "Wing strut")])
-    join("Tailplane assembly "+s, ["Tailplane "+s, "Elevator line "+s])
+    join("Wing assembly "+s, [k+" "+s for k in ("Wing", "Sharklet", "Slat line", "Flap line in", "Flap line out", "Aileron line", "Flap split", "Spoiler", "Flap track fairing", "Wing strut", "Pod")])
+    if D["ht"]: join("Tailplane assembly "+s, ["Tailplane "+s, "Elevator line "+s])
 join("Fin assembly", ["Fin", "Rudder line", "Duct"])
 join("Fuselage assembly", ["Fuselage", "APU", "Windscreen", "Cockpit", "Side window", "Window", "Door", "Overwing", "Cargo", "Belly", "Antenna", "Radome"])
 
@@ -720,7 +776,9 @@ nose = cam("Nose", (-13.5*h, -19.5*h, CROWN+.4*h), (6.3*h, -1.2*h, BOT+2.8*h), N
 nose_side = cam("Nose side", (9.5*h, -60, BOT+HIGH/2), (9.5*h, 0, BOT+HIGH/2), 21*h)
 nose_front = cam("Nose front", (-40, 0, BOT+HIGH/2), (0, 0, BOT+HIGH/2), HIGH*1.5)
 if ENG: _, EY, EZ, EX, k = ENG[0]; k = k["r"]/1.4
-else: EY, EX = D["nacelles"][0][0], DX+D["nacelles"][0][4]; EZ = BOT+2; k = 1
+elif "nacelles" in D: EY, EX = D["nacelles"][0][0], DX+D["nacelles"][0][4]; EZ = BOT+2; k = 1
+elif "boxes" in D: EY, _, EX, _, EZ, _ = D["boxes"]; EZ += BOT; k = 1.6
+else: EY, EX, EZ, k = 0, -.6, BOT+1, 1
 eng = cam("Engine", (EX-9*k, -EY-9*k, EZ+1.8*k), (EX+2.6*k, -EY, EZ+.2*k), None, 50)
 yt = SPAN/2
 tip = cam("Wingtip", (te(YT)-6*h, -yt-15*h, wz(YT)+3*h), (te(YT)-1*h, -yt+1*h, wz(YT)+.4*h), None, 55)

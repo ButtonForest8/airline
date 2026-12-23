@@ -699,7 +699,7 @@ class AirplaneApplication @Inject()(cc: ControllerComponents) extends AbstractCo
 
   }
 
-  private def leaseDeliveryTime(model : Model) : Int = (model.constructionTime + 1) / 2 //lessors hold delivery slots
+  private def leaseDeliveryTime(model : Model) : Int = (model.constructionTime + 11) / 12 //lessors have airplanes on hand: only handover, paint and cabin work, 2 to 4 weeks
 
   private def leaseExposureRemaining(airline : Airline) : Long = {
     val limit = LeasePricing.BASE_EXPOSURE_LIMIT + LeasePricing.EXPOSURE_ASSET_MULTIPLE * (Math.max(0L, airline.getBalance()) + Bank.getAssets(airline.id))

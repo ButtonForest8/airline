@@ -113,7 +113,7 @@ There is no limit on how many airplane families an airline operates. Variety cos
 Popular Airbus and Boeing types (the A320 and A330-300 / A330-900neo / A350 families, and the 737, 787 and 777-300ER) can be leased as well as bought.
 
 - **Terms:** 2, 5 or 8 years. Annual rent is SOFR plus 6% of the aircraft's market value, with a premium of 2.25 points on 2-year and 0.75 points on 5-year leases.
-- **Cost up front:** a refundable deposit of 13 weeks' rent. Delivery takes half the normal build time.
+- **Cost up front:** a refundable deposit of 13 weeks' rent. Lessors have aircraft on hand, so delivery takes only 2 to 4 weeks, depending on the type.
 - **Early termination:** 35% of the remaining rent, with a minimum of 4 weeks' rent. The aircraft must be off its routes first.
 - **Renewal:** auto renew can be toggled per aircraft or for all. It applies only while the aircraft is in good condition and the airline's cash balance is not negative.
 - **Accounting:** follows IFRS 16, with a right-of-use asset and lease liability on the balance sheet, and depreciation and interest on the income statement. The income statement can also be shown the pre-IFRS 16 way. Free cash flow is after all lease payments, so lease liabilities are not deducted again as debt in the equity valuation.

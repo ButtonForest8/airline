@@ -117,7 +117,7 @@ function updateAirplaneModelTable(sortProperty, sortOrder) {
 	
 	$.each(loadedModelsOwnerInfo, function(index, modelOwnerInfo) {
 		var row = $("<div class='table-row clickable' data-model-id='" + modelOwnerInfo.id + "' onclick='selectAirplaneModel(loadedModelsById[" + modelOwnerInfo.id + "])'></div>")
-		var leaseTag = modelOwnerInfo.leasable ? "<span class='leaseTag' title='Can be leased'>LEASE</span>" : ""
+		var leaseTag = modelOwnerInfo.leasable ? "<span class='leaseTag' title='Can be leased'>LEASABLE</span>" : ""
 		if (modelOwnerInfo.isFavorite) {
 		    row.append("<div class='cell'>" + modelOwnerInfo.name + "<img src='assets/images/icons/heart.png' height='10px'>" + leaseTag + "</div>")
         } else {

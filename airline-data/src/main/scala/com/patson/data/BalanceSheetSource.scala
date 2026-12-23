@@ -29,9 +29,9 @@ object BalanceSheetSource {
       .filter(_.maturityCycle > cycle)
       .partition(_.maturityCycle - cycle <= WEEKS_PER_YEAR)
 
-    val spotPrice = OilSource.loadOilPriceByCycle(cycle).orElse(OilSource.loadOilPriceByCycle(cycle - 1)).map(_.price)
-    val swapValues = spotPrice.toList.flatMap { price =>
-      OilSource.loadOilContractsByAirline(airlineId).map(BalanceSheet.swapFairValue(_, price, cycle))
+    val fuelSpot = OilSource.loadJetFuelSpot(cycle).orElse(OilSource.loadJetFuelSpot(cycle - 1))
+    val swapValues = fuelSpot.toList.flatMap { spot =>
+      OilSource.loadOilContractsByAirline(airlineId).map(BalanceSheet.swapFairValue(_, spot, cycle))
     }
 
     val equityCash = EquityMarketSource.loadCashByActionType(airlineId)

@@ -3124,11 +3124,16 @@
 						<div style="width : 95%; float: left;" class="section">
 							<h4>Jet Fuel Swap Price Curve</h4>
 							<div id="jetFuelSwapCurveChart"></div>
-							<p>Illustrative game pricing: simulated spot + spot × 0.025% per maturity week carry + $0.01/barrel per week risk spread. Swap settlement references simulated spot fuel prices; these are simulation quotes, not external market prices.</p>
+							<p>Each quote is the average spot price expected over the life of the swap, plus a risk spread of $0.01 per barrel for each week of maturity. Spot tends to drift back toward $85, so the curve usually slopes down when fuel is expensive and up when it is cheap. These are simulated prices, not real market prices.</p>
 						</div>
 					</div>
 					<div style="float: left;" class="verticalGroup oilCanvasRightGroup">
 					<!--  new loan -->
+						<div style="width : 95%; float: left;" class="section">
+							<h4>How Fuel Is Bought</h4>
+							<p>You never have to buy fuel yourself. Your airline buys what its flights need every week, so your airplanes fly whether or not you hedge.</p>
+							<p>Fuel not covered by a swap is charged at your inventory price, which moves less than spot. To pay the spot price instead, set the inventory policy to No Inventory.</p>
+						</div>
 						<div style="width : 95%; float: left;" class="section">
 							<h4>Fuel Consumption History
 								<span class="tooltip">
@@ -3190,7 +3195,7 @@
 									<span class="tooltiptext"  style="width: 400px;">
 										Sign a fixed-price hedge for a volume of jet fuel.<br/>
 										<br/>
-										The quoted price starts from the simulated spot price and includes a maturity-dependent carry basis and risk spread.
+										Swaps are optional. The quoted price is the average spot price expected until maturity, plus a small risk spread.
 									</span>
 								</span>
 							</h4>

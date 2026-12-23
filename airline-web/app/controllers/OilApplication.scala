@@ -38,6 +38,7 @@ import com.patson.model.oil.OilConsumptionType
 import com.patson.model.oil.OilConsumptionType
 import com.patson.model.oil.OilInventoryPolicy
 import com.patson.model.oil.OilInventoryPolicyOption
+import com.patson.model.oil.JetFuelSpot
 import com.patson.model.oil.JetFuelSwapCurve
 import javax.inject.Inject
 
@@ -146,16 +147,16 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
         "inventoryPrice" -> inventoryPolicy.inventoryPrice(currentPrice)))     
   }
   
+  private def loadSpot(currentCycle : Int) : JetFuelSpot =
+    OilSource.loadJetFuelSpot(currentCycle).getOrElse(JetFuelSpot(OilPrice.DEFAULT_PRICE, OilPrice.DEFAULT_PRICE))
+
   def getContractConsideration(airlineId : Int, volume : Int, duration : Int) = AuthenticatedAirline(airlineId) { request =>
     val currentCycle = CycleSource.loadCycle()
     val existingContracts = OilSource.loadOilContractsByAirline(airlineId)
-    val currentPrice : Double = OilSource.loadOilPriceByCycle(currentCycle) match {
-      case Some(price) => price.price
-      case None => OilPrice.DEFAULT_PRICE
-    }
+    val spot = loadSpot(currentCycle)
     
     val airline = request.user
-    val newContract = OilContract.getOilContract(airline = airline, marketPrice = currentPrice, volume = volume, currentCycle = currentCycle, contractDuration = duration)
+    val newContract = OilContract.getOilContract(airline = airline, spot = spot, volume = volume, currentCycle = currentCycle, contractDuration = duration)
     val penalty = newContract.contractTerminationPenalty(currentCycle)
     val rejection = getSignContractRejection(airline, newContract, existingContracts, currentCycle)
     
@@ -165,13 +166,10 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
   def signContract(airlineId : Int, volume : Int, duration : Int) = AuthenticatedAirline(airlineId) { request =>
     val currentCycle = CycleSource.loadCycle()
     val existingContracts = OilSource.loadOilContractsByAirline(airlineId)
-    val currentPrice = OilSource.loadOilPriceByCycle(currentCycle) match {
-      case Some(price) => price.price
-      case None => OilPrice.DEFAULT_PRICE
-    }
+    val spot = loadSpot(currentCycle)
     
     val airline = request.user
-    val newContract = OilContract.getOilContract(airline = airline, marketPrice = currentPrice, volume = volume, currentCycle = currentCycle, contractDuration = duration)
+    val newContract = OilContract.getOilContract(airline = airline, spot = spot, volume = volume, currentCycle = currentCycle, contractDuration = duration)
     getSignContractRejection(airline, newContract, existingContracts, currentCycle) match {
       case Some(rejection) => BadRequest(rejection)
       case None =>
@@ -218,13 +216,12 @@ class OilApplication @Inject()(cc: ControllerComponents) extends AbstractControl
 
   def getJetFuelSwapCurve() = Action {
     val currentCycle = CycleSource.loadCycle()
-    val spotPrice = OilSource.loadOilPriceByCycle(currentCycle).map(_.price).getOrElse(OilPrice.DEFAULT_PRICE)
-    val points = JetFuelSwapCurve.curve(spotPrice).map { point =>
+    val spot = loadSpot(currentCycle)
+    val points = JetFuelSwapCurve.curve(spot).map { point =>
       Json.obj("maturityWeeks" -> point.maturityWeeks, "price" -> point.price)
     }
     Ok(Json.obj(
-      "spotPrice" -> spotPrice,
-      "carryRatePerWeek" -> JetFuelSwapCurve.CARRY_RATE_PER_WEEK,
+      "spotPrice" -> spot.price,
       "riskSpreadPerWeek" -> JetFuelSwapCurve.RISK_SPREAD_PER_WEEK,
       "points" -> points
     ))

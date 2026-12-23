@@ -1220,7 +1220,7 @@ function plotOilPriceChart(oilPrices, container) {
 	                    "thickness": "2"
 	                },
 	                {
-                        "startvalue": 70,
+                        "startvalue": 85,
                         "color": "#F5A623",
                         "displayvalue": "Long-term Average",
                         "valueOnRight": "1",

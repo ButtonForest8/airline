@@ -9,6 +9,7 @@ import java.sql.Statement
 import java.io.ByteArrayInputStream
 import java.sql.Blob
 
+import com.patson.model.oil.JetFuelSpot
 import com.patson.model.oil.OilContract
 import com.patson.model.oil.OilPrice
 import com.patson.model.oil.OilInventoryPolicy
@@ -151,6 +152,13 @@ object OilSource {
   }
   
   
+  /** The spot price of the cycle along with that of the cycle before it */
+  def loadJetFuelSpot(cycle : Int) : Option[JetFuelSpot] = {
+    loadOilPriceByCycle(cycle).map { current =>
+      JetFuelSpot(current.price, loadOilPriceByCycle(cycle - 1).map(_.price).getOrElse(current.price))
+    }
+  }
+
   def loadOilPricesByQueryString(queryString : String, parameters : List[Any]) : List[OilPrice] = {
     val connection = Meta.getConnection()
     try {

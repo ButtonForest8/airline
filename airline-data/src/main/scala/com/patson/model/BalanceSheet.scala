@@ -1,6 +1,6 @@
 package com.patson.model
 
-import com.patson.model.oil.{JetFuelSwapCurve, OilContract}
+import com.patson.model.oil.{JetFuelSpot, JetFuelSwapCurve, OilContract}
 
 /**
  * Point-in-time statement of financial position.
@@ -47,9 +47,9 @@ case class BalanceSheet(
 
 object BalanceSheet {
   /** Mark-to-market of a fuel swap against the quote for its remaining term, undiscounted. Positive is in our favor. */
-  def swapFairValue(contract: OilContract, spotPrice: Double, cycle: Int): Long = {
+  def swapFairValue(contract: OilContract, spot: JetFuelSpot, cycle: Int): Long = {
     val remainingWeeks = Math.max(0, contract.endCycle - cycle)
     if (remainingWeeks == 0) 0L
-    else Math.round((JetFuelSwapCurve.quotePrice(spotPrice, remainingWeeks) - contract.contractPrice) * contract.volume * remainingWeeks)
+    else Math.round((JetFuelSwapCurve.quotePrice(spot, remainingWeeks) - contract.contractPrice) * contract.volume * remainingWeeks)
   }
 }

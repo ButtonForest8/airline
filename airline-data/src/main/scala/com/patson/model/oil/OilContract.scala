@@ -16,8 +16,8 @@ object OilContract {
   val MIN_DURATION = 10
   
   
-  def getOilContract(airline : Airline, marketPrice : Double, volume : Int, currentCycle : Int, contractDuration : Int) : OilContract = {
-    val contractPrice = JetFuelSwapCurve.quotePrice(marketPrice, contractDuration)
+  def getOilContract(airline : Airline, spot : JetFuelSpot, volume : Int, currentCycle : Int, contractDuration : Int) : OilContract = {
+    val contractPrice = JetFuelSwapCurve.quotePrice(spot, contractDuration)
     OilContract(airline, contractPrice, volume, currentCycle, contractDuration)
   }
 }

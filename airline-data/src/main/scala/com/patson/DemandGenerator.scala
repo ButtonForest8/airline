@@ -276,6 +276,11 @@ object DemandGenerator {
       if (adjustedDemand >= 100 && distance < DIMINISHED_DEMAND_THRESHOLD) { //diminished demand for ultra short routes
         adjustedDemand = 100 + (adjustedDemand - 100) * (distance - MIN_DISTANCE) / (DIMINISHED_DEMAND_THRESHOLD - MIN_DISTANCE)
       }
+
+      //the formula is far too low for some places, so use real traffic there. Never lowers the demand
+      RealRouteDemand.weeklyDemand(fromAirport, toAirport, passengerType).foreach { realDemand =>
+        adjustedDemand = Math.max(adjustedDemand, realDemand)
+      }
       
       //compute demand composition. depends on from airport income
       val income = fromAirport.income

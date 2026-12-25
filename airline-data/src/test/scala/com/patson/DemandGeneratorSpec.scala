@@ -6,6 +6,36 @@ import org.scalatest.{Matchers, WordSpecLike}
 class DemandGeneratorSpec extends WordSpecLike with Matchers {
   val DEFAULT_RELATIONSHIP = 0
   
+  "real route demand".must {
+    def airport(iata : String, countryCode : String, latitude : Double, longitude : Double, population : Long, id : Int) =
+      Airport(iata, "", "", latitude, longitude, countryCode, "", "EU", size = 3, baseIncome = 97307, basePopulation = population, 0, id = id)
+    def demand(from : Airport, to : Airport, passengerType : PassengerType.Value) = DemandGenerator.computeDemandBetweenAirports(from, to, 5, passengerType).total
+    def totalDemand(airport1 : Airport, airport2 : Airport) =
+      List(PassengerType.BUSINESS, PassengerType.TOURIST).map(passengerType => demand(airport1, airport2, passengerType) + demand(airport2, airport1, passengerType)).sum
+
+    val oslo = airport("OSL", "NO", 60.19, 11.10, 1095315, 1)
+    val tromso = airport("TOS", "NO", 69.68, 18.92, 48589, 2)
+    val sogndal = airport("SOG", "NO", 61.16, 7.14, 4360, 3)
+
+    "be about a third of the real traffic".in {
+      totalDemand(oslo, tromso).should(be >= 3900 and be <= 4100)
+      totalDemand(oslo, sogndal).should(be >= 145 and be <= 155)
+    }
+    "be the same in both directions".in {
+      demand(oslo, tromso, PassengerType.BUSINESS) shouldBe demand(tromso, oslo, PassengerType.BUSINESS)
+    }
+    "never lower the demand of the formula".in {
+      val hugeOslo = airport("OSL", "NO", 60.19, 11.10, 500000000, 1)
+      val hugeTromso = airport("TOS", "NO", 69.68, 18.92, 50000000, 2)
+      totalDemand(hugeOslo, hugeTromso).should(be > 100000)
+    }
+    "leave routes without data and events alone".in {
+      val unlisted = airport("XXX", "NO", 69.68, 18.92, 48589, 4)
+      totalDemand(oslo, unlisted).should(be < 50)
+      RealRouteDemand.weeklyDemand(oslo, tromso, PassengerType.OLYMPICS) shouldBe None
+    }
+  }
+
   "generateDemand".must {
     "Generate more demand with higher pop to airports".in {
        val highPopulation = 10000000

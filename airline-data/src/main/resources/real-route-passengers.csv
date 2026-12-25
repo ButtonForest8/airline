@@ -1,0 +1,193 @@
+airport_1,airport_2,annual_passengers,year,source
+AAL,CPH,752856,2024,Eurostat avia_par_dk
+AAR,CPH,135211,2024,Eurostat avia_par_dk
+BLL,CPH,109317,2019,Eurostat avia_par_dk
+BLL,RNN,10072,2023,Eurostat avia_par_dk
+CPH,KRP,110981,2019,Eurostat avia_par_dk
+CPH,RNN,141477,2024,Eurostat avia_par_dk
+HEL,IVL,178261,2024,Eurostat avia_par_fi
+HEL,JOE,113567,2019,Eurostat avia_par_fi
+HEL,JYV,21869,2023,Traficom airport total
+HEL,KAJ,83902,2019,Eurostat avia_par_fi
+HEL,KAO,78930,2019,Eurostat avia_par_fi
+HEL,KEM,35614,2023,Traficom airport total
+HEL,KOK,25761,2023,Traficom airport total
+HEL,KTT,195765,2024,Eurostat avia_par_fi
+HEL,KUO,205474,2019,Eurostat avia_par_fi
+HEL,MHQ,20107,2023,Traficom airport total
+HEL,OUL,504558,2024,Eurostat avia_par_fi
+HEL,RVN,530006,2024,Eurostat avia_par_fi
+HEL,TKU,99427,2019,Eurostat avia_par_fi
+HEL,TMP,87882,2019,Eurostat avia_par_fi
+HEL,VAA,99974,2024,Eurostat avia_par_fi
+GOH,JAV,66179,2025,Estimated from Statistics Greenland airport totals
+GOH,JEG,13346,2025,Estimated from Statistics Greenland airport totals
+GOH,JFR,4746,2025,Estimated from Statistics Greenland airport totals
+GOH,JHS,28693,2025,Estimated from Statistics Greenland airport totals
+GOH,JSU,9304,2025,Estimated from Statistics Greenland airport totals
+GOH,KUS,5633,2025,Estimated from Statistics Greenland airport totals
+GOH,SFJ,15651,2025,Estimated from Statistics Greenland airport totals
+GOH,UAK,22143,2025,Estimated from Statistics Greenland airport totals
+JAV,JEG,5583,2025,Estimated from Statistics Greenland airport totals
+JAV,JHS,12002,2025,Estimated from Statistics Greenland airport totals
+JAV,JQA,3541,2025,Estimated from Statistics Greenland airport totals
+JAV,JUV,9457,2025,Estimated from Statistics Greenland airport totals
+JAV,SFJ,6547,2025,Estimated from Statistics Greenland airport totals
+AEY,RKV,166294,2024,Eurostat avia_par_is
+EGS,RKV,91372,2024,Eurostat avia_par_is
+HFN,RKV,8657,2024,Isavia airport total
+IFJ,RKV,28462,2024,Eurostat avia_par_is
+AES,BGO,131111,2019,Eurostat avia_par_no
+AES,KSU,3938,2019,Statistics Norway 08509
+AES,OSL,654853,2019,Eurostat avia_par_no
+AES,TRD,63492,2019,Eurostat avia_par_no
+ALF,HFT,2493,2019,Statistics Norway 08509
+ALF,KKN,12597,2019,Statistics Norway 08509
+ALF,OSL,172892,2019,Eurostat avia_par_no
+ALF,SOJ,3031,2019,Statistics Norway 08509
+ALF,TOS,168130,2019,Eurostat avia_par_no
+ALF,VDS,13704,2019,Statistics Norway 08509
+ANX,BOO,24479,2019,Eurostat avia_par_no
+ANX,EVE,7361,2019,Statistics Norway 08509
+ANX,OSL,5604,2019,Statistics Norway 08509
+ANX,TOS,27349,2019,Eurostat avia_par_no
+BDU,OSL,245662,2019,Eurostat avia_par_no
+BGO,BOO,61190,2019,Eurostat avia_par_no
+BGO,EVE,9279,2019,Statistics Norway 08509
+BGO,FDE,8992,2019,Statistics Norway 08509
+BGO,FRO,58853,2019,Eurostat avia_par_no
+BGO,HAU,3829,2019,Statistics Norway 08509
+BGO,HOV,14334,2019,Statistics Norway 08509
+BGO,KRS,149702,2019,Eurostat avia_par_no
+BGO,KSU,62750,2019,Eurostat avia_par_no
+BGO,MOL,52532,2019,Eurostat avia_par_no
+BGO,OSL,2003586,2019,Eurostat avia_par_no
+BGO,SOG,23511,2019,Statistics Norway 08509
+BGO,SVG,577333,2019,Eurostat avia_par_no
+BGO,TOS,110343,2019,Eurostat avia_par_no
+BGO,TRD,400094,2019,Eurostat avia_par_no
+BGO,TRF,162076,2019,Eurostat avia_par_no
+BJF,BVG,7214,2019,Statistics Norway 08509
+BJF,MEH,6567,2019,Statistics Norway 08509
+BJF,VAW,13626,2019,Statistics Norway 08509
+BJF,VDS,11588,2019,Statistics Norway 08509
+BNN,BOO,34500,2019,Eurostat avia_par_no
+BNN,OSL,11486,2019,Statistics Norway 08509
+BNN,SSJ,5691,2019,Statistics Norway 08509
+BNN,TRD,63200,2019,Eurostat avia_par_no
+BOO,EVE,41983,2019,Eurostat avia_par_no
+BOO,LKN,108650,2019,Eurostat avia_par_no
+BOO,MJF,26811,2019,Eurostat avia_par_no
+BOO,MQN,47715,2019,Eurostat avia_par_no
+BOO,OSL,837623,2019,Eurostat avia_par_no
+BOO,RET,10472,2019,Statistics Norway 08509
+BOO,SKN,78914,2019,Eurostat avia_par_no
+BOO,SSJ,25461,2019,Eurostat avia_par_no
+BOO,SVJ,78370,2019,Eurostat avia_par_no
+BOO,TOS,263428,2019,Eurostat avia_par_no
+BOO,TRD,271909,2019,Eurostat avia_par_no
+BOO,TRF,1642,2019,Statistics Norway 08509
+BVG,HFT,6516,2019,Statistics Norway 08509
+BVG,MEH,4009,2019,Statistics Norway 08509
+BVG,VDS,4124,2019,Statistics Norway 08509
+EVE,OSL,604761,2019,Eurostat avia_par_no
+EVE,TOS,28248,2019,Eurostat avia_par_no
+EVE,TRD,42923,2019,Eurostat avia_par_no
+FDE,FRO,4151,2019,Statistics Norway 08509
+FDE,OSL,72627,2019,Statistics Norway 08509
+FRO,HOV,1832,2019,Statistics Norway 08509
+FRO,OSL,52017,2019,Statistics Norway 08509
+FRO,SOG,1837,2019,Statistics Norway 08509
+HAA,HFT,20687,2019,Statistics Norway 08509
+HAA,TOS,21152,2019,Eurostat avia_par_no
+HAU,KRS,1682,2019,Statistics Norway 08509
+HAU,OSL,474092,2019,Eurostat avia_par_no
+HFT,HVG,23292,2019,Statistics Norway 08509
+HFT,MEH,5786,2019,Statistics Norway 08509
+HFT,SOJ,4961,2019,Statistics Norway 08509
+HFT,TOS,100320,2019,Eurostat avia_par_no
+HFT,VDS,6758,2019,Statistics Norway 08509
+HOV,OSL,83636,2019,Eurostat avia_par_no
+HOV,SDN,2058,2019,Statistics Norway 08509
+HOV,SOG,9595,2019,Statistics Norway 08509
+HVG,MEH,12764,2019,Statistics Norway 08509
+KKN,OSL,220675,2019,Eurostat avia_par_no
+KKN,TOS,35589,2019,Eurostat avia_par_no
+KKN,VAW,14748,2019,Statistics Norway 08509
+KKN,VDS,30299,2019,Eurostat avia_par_no
+KRS,OSL,510077,2019,Eurostat avia_par_no
+KRS,SVG,9886,2019,Statistics Norway 08509
+KRS,TRD,60808,2019,Eurostat avia_par_no
+KSU,MOL,3955,2019,Statistics Norway 08509
+KSU,OSL,185802,2019,Eurostat avia_par_no
+KSU,TRD,6765,2019,Statistics Norway 08509
+LKL,OSL,6177,2019,Statistics Norway 08509
+LKL,TOS,52554,2019,Eurostat avia_par_no
+LKN,OSL,7757,2019,Statistics Norway 08509
+LKN,TOS,17631,2019,Statistics Norway 08509
+MEH,VDS,2549,2019,Statistics Norway 08509
+MJF,MQN,1263,2019,Statistics Norway 08509
+MJF,OSL,2494,2019,Statistics Norway 08509
+MJF,TRD,45457,2019,Eurostat avia_par_no
+MOL,OSL,354012,2019,Eurostat avia_par_no
+MQN,OSL,9260,2019,Statistics Norway 08509
+MQN,TRD,51221,2019,Eurostat avia_par_no
+OLA,OSL,22081,2019,Statistics Norway 08509
+OSL,OSY,9359,2019,Statistics Norway 08509
+OSL,RRS,26061,2019,Statistics Norway 08509
+OSL,RVK,1691,2019,Statistics Norway 08509
+OSL,SDN,24788,2019,Statistics Norway 08509
+OSL,SKN,1748,2019,Statistics Norway 08509
+OSL,SOG,47768,2019,Statistics Norway 08509
+OSL,SRP,38443,2019,Statistics Norway 08509
+OSL,SSJ,10101,2019,Statistics Norway 08509
+OSL,SVG,1681335,2019,Eurostat avia_par_no
+OSL,SVJ,7360,2019,Statistics Norway 08509
+OSL,TOS,1242962,2019,Eurostat avia_par_no
+OSL,TRD,2106440,2019,Eurostat avia_par_no
+OSY,RVK,14164,2019,Statistics Norway 08509
+OSY,TRD,31894,2019,Eurostat avia_par_no
+RET,SVJ,10782,2019,Statistics Norway 08509
+RVK,SSJ,3181,2019,Statistics Norway 08509
+RVK,TRD,27233,2019,Eurostat avia_par_no
+SDN,SOG,22005,2019,Statistics Norway 08509
+SKN,SVJ,1757,2019,Statistics Norway 08509
+SKN,TOS,27981,2019,Eurostat avia_par_no
+SOJ,TOS,20776,2019,Eurostat avia_par_no
+SSJ,TRD,37326,2019,Eurostat avia_par_no
+SVG,TRD,129984,2019,Eurostat avia_par_no
+SVG,TRF,80311,2019,Eurostat avia_par_no
+TOS,TRD,12924,2019,Statistics Norway 08509
+TOS,TRF,1794,2019,Statistics Norway 08509
+TOS,VDS,38881,2019,Eurostat avia_par_no
+TRD,TRF,101041,2019,Eurostat avia_par_no
+VAW,VDS,18353,2019,Statistics Norway 08509
+AGH,ARN,81791,2024,Eurostat avia_par_se
+AGH,BMA,115489,2024,Eurostat avia_par_se
+ARN,GOT,396135,2024,Eurostat avia_par_se
+ARN,KLR,104861,2019,Eurostat avia_par_se
+ARN,KRN,216237,2024,Eurostat avia_par_se
+ARN,LLA,902451,2024,Eurostat avia_par_se
+ARN,MMX,224725,2024,Eurostat avia_par_se
+ARN,OER,82136,2019,Eurostat avia_par_se
+ARN,OSD,200122,2024,Eurostat avia_par_se
+ARN,RNB,116054,2019,Eurostat avia_par_se
+ARN,SDL,135133,2019,Eurostat avia_par_se
+ARN,SFT,282351,2024,Eurostat avia_par_se
+ARN,UME,551953,2024,Eurostat avia_par_se
+ARN,VBY,83761,2024,Eurostat avia_par_se
+BMA,GOT,102365,2024,Eurostat avia_par_se
+BMA,HAD,69461,2024,Eurostat avia_par_se
+BMA,KID,39782,2019,Eurostat avia_par_se
+BMA,KLR,83536,2019,Eurostat avia_par_se
+BMA,MMX,243212,2024,Eurostat avia_par_se
+BMA,OSD,22493,2024,Eurostat avia_par_se
+BMA,RNB,87935,2019,Eurostat avia_par_se
+BMA,SDL,58117,2019,Eurostat avia_par_se
+BMA,THN,37022,2019,Eurostat avia_par_se
+BMA,UME,81659,2024,Eurostat avia_par_se
+BMA,VBY,173024,2024,Eurostat avia_par_se
+BMA,VXO,22646,2024,Eurostat avia_par_se
+GOT,LLA,22046,2019,Eurostat avia_par_se
+GOT,VBY,15388,2024,Eurostat avia_par_se
+MMX,VBY,19108,2019,Eurostat avia_par_se

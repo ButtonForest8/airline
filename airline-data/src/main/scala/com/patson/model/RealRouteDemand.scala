@@ -3,8 +3,12 @@ package com.patson.model
 import scala.io.Source
 
 /**
-  * Real passenger numbers of domestic routes, for places where the demand formula is far off, such as the Nordics
+  * Real passenger numbers of domestic routes around the world, as the demand formula is far off in many places
   * (resources/real-route-passengers.csv, sources are listed per route).
+  *
+  * Some countries only publish a national total. Their routes are marked as an estimate: the total is spread over the routes
+  * in the shape of the demand formula, with more for big airports and less for short hops.
+  * What is still too high, too low or unchecked is in airline-data/real-route-demand-readme.md.
   *
   * The file has passengers per year in both directions. A passenger in the game takes up a seat on a round trip, so two real passengers are one in the game.
   */

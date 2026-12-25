@@ -29,6 +29,23 @@ class DemandGeneratorSpec extends WordSpecLike with Matchers {
       val hugeTromso = airport("TOS", "NO", 69.68, 18.92, 50000000, 2)
       totalDemand(hugeOslo, hugeTromso).should(be > 100000)
     }
+    "cover other countries, also those with only a national total".in {
+      def weekly(iata1 : String, iata2 : String, countryCode : String) =
+        RealRouteDemand.weeklyDemand(airport(iata1, countryCode, 0, 0, 1000000, 5), airport(iata2, countryCode, 5, 5, 1000000, 6), PassengerType.BUSINESS).getOrElse(0.0) * 4
+      weekly("MEL", "SYD", "AU").should(be >= 25000.0 and be <= 26500.0)
+      weekly("CGH", "SDU", "BR").should(be >= 8000.0 and be <= 16000.0)
+      weekly("NBO", "MBA", "KE").should(be >= 1000.0 and be <= 4500.0)
+    }
+    "list every route once with a source".in {
+      val source = scala.io.Source.fromInputStream(getClass.getResourceAsStream("/real-route-passengers.csv"), "UTF-8")
+      val routes = try source.getLines().drop(1).map(_.split(",")).toList finally source.close()
+      routes.foreach { route =>
+        route.length shouldBe 5
+        route(0) should not be route(1)
+        route(2).toInt should be > 0
+      }
+      routes.map(route => Set(route(0), route(1))).distinct.size shouldBe routes.size
+    }
     "leave routes without data and events alone".in {
       val unlisted = airport("XXX", "NO", 69.68, 18.92, 48589, 4)
       totalDemand(oslo, unlisted).should(be < 50)

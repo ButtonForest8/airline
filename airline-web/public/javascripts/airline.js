@@ -1748,14 +1748,15 @@ function getLinkStaffingInfo() {
             $('#planLinkDetails .staffRequired').text(result.staffBreakdown.total)
 
             $('#linkStaffBreakdownTooltip .flightType').text(result.flightType)
-            $('#linkStaffBreakdownTooltip .basic').text(result.staffBreakdown.basic)
+            var basicStaff = result.staffBreakdown.basic.toFixed(1)
+            $('#linkStaffBreakdownTooltip .basic').text(basicStaff)
             var frequencyStaff = result.staffBreakdown.frequency.toFixed(1)
             $('#linkStaffBreakdownTooltip .frequency').text(frequencyStaff)
             var capacityStaff = result.staffBreakdown.capacity.toFixed(1)
             $('#linkStaffBreakdownTooltip .capacity').text(capacityStaff)
             $('#linkStaffBreakdownTooltip .modifier').text(result.staffBreakdown.modifier == 1 ? "-" : result.staffBreakdown.modifier)
 
-            var totalText = result.staffBreakdown.basic + " + " + frequencyStaff + " + " + capacityStaff
+            var totalText = basicStaff + " + " + frequencyStaff + " + " + capacityStaff
             if (result.staffBreakdown.modifier != 1) {
                 totalText = "(" + totalText + ") * " + result.staffBreakdown.modifier
             }

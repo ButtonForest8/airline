@@ -44,4 +44,28 @@ class LinkSpec(_system: ActorSystem) extends TestKit(_system) with ImplicitSende
       assert(airline1Link.frequencyByClass(FIRST) == 10)
     }
   }
+
+  "computeStaffBreakdown".must {
+    def staff(flightType : FlightType.Value, frequency : Int, weeklySeats : Int) = Link.computeStaffBreakdown(flightType, frequency, weeklySeats, 1).total
+
+    "need few staff for small short domestic routes".in {
+      assert(staff(FlightType.SHORT_HAUL_DOMESTIC, 1, 14) == 2)
+      assert(staff(FlightType.SHORT_HAUL_DOMESTIC, 2, 28) == 3)
+      assert(staff(FlightType.SHORT_HAUL_DOMESTIC, 2, 156) == 4)
+      assert(staff(FlightType.SHORT_HAUL_DOMESTIC, 10, 140) == 10)
+    }
+
+    "need the full basic staff from 500 weekly seats".in {
+      assert(Link.computeStaffBreakdown(FlightType.SHORT_HAUL_DOMESTIC, 5, 499, 1).basicStaff < 8)
+      assert(Link.computeStaffBreakdown(FlightType.SHORT_HAUL_DOMESTIC, 5, 500, 1).basicStaff == 8)
+      assert(staff(FlightType.SHORT_HAUL_DOMESTIC, 7, 1260) == 16)
+    }
+
+    "keep the full basic staff for all other flight types".in {
+      FlightType.values.filter(_ != FlightType.SHORT_HAUL_DOMESTIC).foreach { flightType =>
+        assert(Link.computeStaffBreakdown(flightType, 1, 14, 1).basicStaff == Link.staffScheme(flightType).basic)
+      }
+      assert(staff(FlightType.SHORT_HAUL_INTERNATIONAL, 6, 1170) == 17)
+    }
+  }
 }

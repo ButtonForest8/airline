@@ -169,8 +169,7 @@ case class Link(from : Airport, to : Airport, airline: Airline, price : LinkClas
     if (frequency == 0) { //future flights
       StaffBreakdown(0, 0, 0, airlineBaseModifier)
     } else {
-      val StaffSchemeBreakdown(basicStaff, perFrequencyStaff, per1000PaxStaff) = Link.staffScheme(flightType)
-      StaffBreakdown(basicStaff, perFrequencyStaff * frequency, per1000PaxStaff * capacity.total / 1000, airlineBaseModifier)
+      Link.computeStaffBreakdown(flightType, frequency, capacity.total, airlineBaseModifier)
     }
   }
   override val frequencyByClass = (linkClass : LinkClass) => {
@@ -205,6 +204,20 @@ object Link {
 //      case ULTRA_LONG_HAUL_INTERCONTINENTAL => 60 + linkClassMultiplier * 15
 //    }
 //  }
+  val FULL_BASIC_STAFF_WEEKLY_SEATS = 500 //short domestic flights with fewer weekly seats need fewer basic staff
+  val MIN_BASIC_STAFF_RATIO = 0.25
+
+  def computeStaffBreakdown(flightType : FlightType.Value, frequency : Int, weeklySeats : Int, modifier : Double) : StaffBreakdown = {
+    val StaffSchemeBreakdown(basicStaff, perFrequencyStaff, per1000PaxStaff) = staffScheme(flightType)
+    val basicStaffRatio =
+      if (flightType == SHORT_HAUL_DOMESTIC) { //otherwise tiny regional routes need nearly as many staff as busy ones
+        Math.max(MIN_BASIC_STAFF_RATIO, Math.min(1.0, weeklySeats.toDouble / FULL_BASIC_STAFF_WEEKLY_SEATS))
+      } else {
+        1.0
+      }
+    StaffBreakdown(basicStaff * basicStaffRatio, perFrequencyStaff * frequency, per1000PaxStaff * weeklySeats / 1000, modifier)
+  }
+
   val staffScheme : Map[model.FlightType.Value, StaffSchemeBreakdown] = {
       val basicLookup = Map(
         SHORT_HAUL_DOMESTIC -> 8,
@@ -244,7 +257,7 @@ object Link {
   }
 }
 
-case class StaffBreakdown(basicStaff : Int, frequencyStaff : Double, capacityStaff : Double, modifier : Double) {
+case class StaffBreakdown(basicStaff : Double, frequencyStaff : Double, capacityStaff : Double, modifier : Double) {
   val total = ((basicStaff + frequencyStaff + capacityStaff) * modifier).toInt
 }
 case class StaffSchemeBreakdown(basic : Int, perFrequency : Double, per1000Pax : Double)

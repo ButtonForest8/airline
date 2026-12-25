@@ -23,11 +23,12 @@ object LinkSimulation {
 
 
   private val FUEL_UNIT_COST = 0.0052 //normalized to the $85-per-barrel benchmark
-  private val MAX_ASCEND_DISTANCE_1 = 180
-  private val MAX_ASCEND_DISTANCE_2 = 250
-  private val MAX_ASCEND_DISTANCE_3 = 1000
-  private val ASCEND_FUEL_BURN_MULTIPLIER_1 = 32
-  private val ASCEND_FUEL_BURN_MULTIPLIER_2 = 13
+  //Climb phases, tuned to avoid a dip in margins around 700 km. Long flights only depend on the total extra burn, the sum of distance * (multiplier - 1)
+  private val MAX_ASCEND_DISTANCE_1 = 140
+  private val MAX_ASCEND_DISTANCE_2 = 500
+  private val MAX_ASCEND_DISTANCE_3 = 900
+  private val ASCEND_FUEL_BURN_MULTIPLIER_1 = 38
+  private val ASCEND_FUEL_BURN_MULTIPLIER_2 = 8
   private val ASCEND_FUEL_BURN_MULTIPLIER_3 = 2
 
   private val FUEL_UNIT_COST_OLD = 0.08

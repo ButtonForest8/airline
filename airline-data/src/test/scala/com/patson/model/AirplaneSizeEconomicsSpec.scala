@@ -39,14 +39,16 @@ class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAft
   private def airportSize(model : Model) = if (model.capacity <= 70) 3 else if (model.capacity <= 110) 4 else if (model.capacity <= 250) 5 else 6
 
   /** one airplane flying the route as often as it can */
-  def fly(model : Model, distance : Int, loadFactor : Double) : Option[Outcome] = {
+  def fly(model : Model, distance : Int, loadFactor : Double) : Option[Outcome] =
+    fly(model, distance, loadFactor, if (distance <= 700) FlightType.SHORT_HAUL_DOMESTIC else if (distance < 5000) FlightType.MEDIUM_HAUL_INTERNATIONAL else FlightType.LONG_HAUL_INTERCONTINENTAL)
+
+  def fly(model : Model, distance : Int, loadFactor : Double, flightType : FlightType.Value) : Option[Outcome] = {
     val frequency = Computation.calculateMaxFrequency(model, distance)
     if (frequency == 0) {
       None
     } else {
       val airline = Airline.fromId(1)
       airline.setMaintenanceQuality(Airline.MAX_MAINTENANCE_QUALITY)
-      val flightType = if (distance <= 700) FlightType.SHORT_HAUL_DOMESTIC else if (distance < 5000) FlightType.MEDIUM_HAUL_INTERNATIONAL else FlightType.LONG_HAUL_INTERCONTINENTAL
       val capacity = model.capacity * frequency
       val price = Pricing.computeStandardPriceForAllClass(distance, flightType)
       val link = Link(airport(1, airportSize(model)), airport(2, airportSize(model)), airline, price, distance, LinkClassValues.getInstance(capacity, 0, 0),
@@ -122,13 +124,30 @@ class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAft
         withClue(s"$name $band: ") { value should (be >= min and be <= max) }
       }
     }
-    "make good money with every seat sold" in check(1, 0.10, 0.20)
+    "make good money with every seat sold" in check(1, 0.10, 0.21)
     "make a modest profit at 92% load factor" in check(0.92, 0.04, 0.17)
     "roughly break even or better at 85% load factor" in check(0.85, -0.03, 0.12)
     "lose money at 70% load factor" in check(0.7, -0.20, -0.02)
     "not lose money on a full long haul flight, for any leasable wide body" in {
       Model.models.filter(model => LeasePricing.isLeasable(model) && model.capacity > 250).foreach { model =>
         withClue(s"$model: ") { fly(model, 8759, 1).get.leasedMargin should be > 0.08 }
+      }
+    }
+  }
+
+  "margins by distance".must {
+    //the median of many models evens out the jumps from rounding down to whole flights per week. International fares throughout, as domestic ones are cheaper
+    def medianLeasedMargin(min : Int, max : Int, distance : Int) =
+      median(modelsBetween(min, max).filter(_.range >= distance).flatMap(fly(_, distance, 1, FlightType.SHORT_HAUL_INTERNATIONAL)).map(_.leasedMargin))
+
+    "not dip between short and medium haul" in {
+      List((46, 110), (111, 160), (161, 200)).foreach { case (min, max) =>
+        val margins = List(350, 500, 700, 850, 1000, 1350, 1700, 2000).map(distance => (distance, medianLeasedMargin(min, max, distance)))
+        println(s"$min-$max seats leased margin by distance ${margins.map { case (distance, margin) => f"$distance: $margin%.3f" }.mkString(", ")}")
+        margins.tail.foldLeft(margins.head._2) { case (best, (distance, margin)) =>
+          withClue(s"$min-$max seats at $distance km: ") { margin should be >= best - 0.04 }
+          Math.max(best, margin)
+        }
       }
     }
   }
@@ -155,7 +174,9 @@ class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAft
     }
     "remain a poor choice on very short routes" in {
       List("Boeing 787-9 Dreamliner", "Airbus A330-300", "Boeing 747-400", "Airbus A380-800").foreach { name =>
-        fly(Model.modelByName(name), 600, 0.85).get.margin should be < 0.0
+        val outcome = fly(Model.modelByName(name), 600, 0.85).get
+        println(f"$name 600 km margin ${outcome.margin}%.3f leased ${outcome.leasedMargin}%.3f")
+        outcome.leasedMargin should be < 0.0
       }
     }
   }

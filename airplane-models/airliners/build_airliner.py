@@ -223,11 +223,11 @@ def pane(name, pts, sgn, cut=.05):
         a, c, b = path[2*i], P[i], path[2*i+1]
         loop_ += [(1-t)**2*a + 2*t*(1-t)*c + t*t*b for t in np.linspace(0, 1, 3)]
         nx = path[(2*i+2) % (2*n)]
-        loop_ += [b + (nx-b)*t for t in ((.5,) if not D.get("finepane") else (.2, .4, .6, .8))]
+        loop_ += [b + (nx-b)*t for t in ((.5,) if not (D.get("finepane") or POST) else (.2, .4, .6, .8))]
     L = np.array(loop_); mid = L.mean(axis=0); m = len(L)
     for tag, grow, off, mt in (("frame", .028, .020, FRAME), ("glass", 0, .026, PANE)):
         d = (L-mid)*k; out = mid + (L-mid)*(1 + grow/np.hypot(d[:, 0], d[:, 1]))[:, None]
-        off += .010*D.get("finepane", 0); v = [fus(mid[0], sgn*mid[1], off)]; f = []; R = 6 if not D.get("finepane") else 16
+        off += .010*D.get("finepane", 0) + (.004 if POST else 0); v = [fus(mid[0], sgn*mid[1], off)]; f = []; R = 16 if D.get("finepane") else 10 if POST else 6
         for j in range(1, R+1):
             for q in mid + (out-mid)*j/R: v.append(fus(q[0], sgn*q[1], off))
         for j in range(m):
@@ -257,8 +257,30 @@ if MASKED: FRAME = MASK
 cut = .05*min(1, SC*1.15)
 WIN = [(a, b, p, BOT+z*ZS, w, h) for a, b, p, z, w, h in D["win"]]
 DOORS = [(x, BOT+a*ZS, BOT+b*ZS, w, k) for x, a, b, w, k in D["doors"]]
+# The windscreen's outer edge runs along the first side pane, a slim post away from it. Boeings, whose corners were
+# measured from Boeing's own drawings, keep them (post 0), as do cockpits behind a mask.
+POST = 0 if MASKED or not PANES else D.get("post", 0 if VARIANT.startswith("boeing") else .13*max(min(SC, 1), .65))
+def beside(a, b, n=7):
+    """Points on the skin, POST in front of the pane edge a-b (straight in the side view)."""
+    A, B = fus(*a), fus(*b); q = [side(*A.lerp(B, t).xz) for t in np.linspace(0, 1, n)]; out = []
+    for k, (x, t) in enumerate(q):
+        e = (fus(*q[min(k+1, n-1)]) - fus(*q[max(k-1, 0)])).normalized()
+        nrm = (skin(x+.02, t)-skin(x-.02, t)).cross(skin(x, t+.01)-skin(x, t-.01)).normalized()
+        d = nrm.cross(e).normalized(); d = d if d.x < 0 else -d
+        g = fus(x, t) + d*POST; out.append(front(g.x, g.y) if t < pi/4 else side(g.x, g.z))
+    return out
+lo_, hi_ = front(WS[0][0], .04), front(WS[0][1], .04)
+if POST:
+    edge = beside(S(*PANES[0][0]), S(*PANES[0][-1]))
+    zt = fus(*edge[-1]).z + .03*HIGH           # the top edge rises towards the middle, never dips
+    if fus(hi_[0], 0).z < zt: hi_ = front(bis(lambda x: fus(x, 0).z < zt, hi_[0], hi_[0]+2), .04)
+    screen = straight([lo_, edge[0]], "front")[:5] + edge + straight([edge[-1], hi_], "front")[:5][1:] + straight([hi_, lo_], "front")[:5]
+elif D.get("swept"):                           # edges sweep back around a flat-sided body instead of following its nose
+    q = [lo_, S(*WS[1][0]), S(*WS[1][1]), hi_]
+    screen = [(a[0]+(b[0]-a[0])*(t**D["swept"] if i == 0 else t), a[1]+(b[1]-a[1])*t) for i, (a, b) in enumerate(zip(q, q[1:]+q[:1])) for t in np.linspace(0, 1, 9)[:-1]]
+else: screen = straight([lo_, S(*WS[1][0]), S(*WS[1][1]), hi_], "front")
 for s, L in ((-1, "L"), (1, "R")):
-    pane("Windscreen "+L, straight([front(WS[0][0], .04), S(*WS[1][0]), S(*WS[1][1]), front(WS[0][1], .04)], "front"), s, cut)
+    pane("Windscreen "+L, screen, s, cut)
     for i, q in enumerate(PANES): pane(f"Side window {i} "+L, straight([S(*k) for k in q], "side"), s, cut)
     if MASKED:                                 # a band from the centre post to a rounded end behind the last pane
         def edge(pts, n=12):
@@ -287,6 +309,16 @@ for s, L in ((-1, "L"), (1, "R")):
         if z0 < zw < z1:
             if not D.get("doorwin"): patch(f"Door window {L}{x:.0f}", rect(x, zw+.04, .17, .26), s, GLASS, 3, n=20, rings=3)
             patch(f"Door handle {L}{x:.0f}", rect(x+w*.22, z0+(z1-z0)*.40, .22*w, .07), s, LINE, 5, n=16, rings=2)
+    if "pdoor" in D:                           # cockpit door with a slanted front: corners (x, z), rounded
+        P = [np.array((x, BOT+z*ZS)) for x, z in D["pdoor"]]; m = len(P); mid = sum(P)/m; ln = .022; v = []
+        lp = [(1-t)**2*(c+(a-c)*.16) + 2*t*(1-t)*c + t*t*(c+(b-c)*.16) for a, c, b in zip(P[-1:]+P, P, P[1:]+P[:1]) for t in np.linspace(0, 1, 6)]
+        lp = [a+(b-a)*t for a, b in zip(lp, lp[1:]+lp[:1]) for t in (0, .2, .4, .6, .8)]; m = len(lp)
+        for k in (0, ln):
+            for q in lp:
+                i_ = min(range(m), key=lambda i: abs(lp[i]-q).sum()); e = lp[(i_+1) % m]-lp[i_-1]; e = np.array((-e[1], e[0]))/np.hypot(*e)
+                u = q + e*k*(1 if e.dot(mid-q) > 0 else -1); a = side(*u); v.append(fus(a[0], s*a[1], .014))
+        outward(mesh("Cockpit door "+L, v, [(j, (j+1) % m, m+(j+1) % m, m+j) for j in range(m)], LINE, fix=False))
+        hx, hz = D["pdoor"][2]; patch("Cockpit door handle "+L, rect(hx-.17, BOT+(hz*.5+D["pdoor"][3][1]*.5)*ZS, .15, .06), s, LINE, 5, n=16, rings=2)
     # Nose cone joint
     xr = D.get("radome", .185*HIGH)
     v = [fus(xr+d, s*t, .004) for t in np.linspace(0, pi, 49) for d in (-.01, .01)]
@@ -680,7 +712,7 @@ for s in (-1, 1):
 def blade(x, up, h=.30, y=0):
     z = fus(x, 0 if up else pi).z; k = 1 if up else -1; q = max(min(SC, 1), .62)
     plate("Antenna", [(x, y, z-.05*k), (x+.40*q, y, z-.05*k), (x+.44*q, y, z+h*k*q), (x+.24*q, y, z+h*k*q)], .035*q)
-blade(.145*LF, True); blade(LF*(.40 if not HIGHWING else .62), True); blade(.16*LF, False, .28); blade(CONE-.5, False, .26)
+blade(max(.145*LF, WS[0][1]+.5), True); blade(LF*(.40 if not HIGHWING else .62), True); blade(.16*LF, False, .28); blade(CONE-.5, False, .26)
 if "hump" in D or HIGH > 5.9 and not LOBE:     # satellite antenna hump
     x0 = DX + D["hump"][0] if "hump" in D else LF*.52; rr = []
     for u in np.linspace(0, 1, 16):

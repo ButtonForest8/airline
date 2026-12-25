@@ -1,7 +1,7 @@
 package controllers
 
 import com.patson.data._
-import com.patson.model.Airline
+import com.patson.model.{Airline, Bank}
 import com.patson.model.bank._
 import controllers.AuthenticationObject.AuthenticatedAirline
 import javax.inject.Inject
@@ -90,6 +90,7 @@ class EquityMarketApplication @Inject()(cc: ControllerComponents) extends Abstra
       "cash" -> companyValuation.cash,
       "assets" -> companyValuation.assets,
       "debt" -> companyValuation.debt,
+      "leaseLiability" -> Bank.getLeaseLiability(request.user.id, currentCycle),
       "bookEquity" -> companyValuation.bookEquity,
       "annualOperatingProfit" -> companyValuation.annualOperatingProfit,
       "annualFreeCashFlow" -> companyValuation.annualFreeCashFlow,

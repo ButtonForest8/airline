@@ -1396,16 +1396,19 @@ function plotEquityPriceChart(history, container) {
 	})
 }
 
-function plotCapitalStructureChart(equityValue, debtValue, container) {
+//the equity value is already net of future rent, so leases are a slice of their own and not taken out of equity
+function plotCapitalStructureChart(equityValue, debtValue, leaseValue, container) {
 	container.children(':FusionCharts').each((function(i) {
 		$(this)[0].dispose()
 	}))
 	container.empty()
 	var equity = Math.max(0, Number(equityValue) || 0)
 	var debt = Math.max(0, Number(debtValue) || 0)
+	var leases = Math.max(0, Number(leaseValue) || 0)
 	var data = []
 	if (equity > 0) data.push({ label: "Market equity", value: equity })
 	if (debt > 0) data.push({ label: "Debt", value: debt })
+	if (leases > 0) data.push({ label: "Leases", value: leases })
 	if (data.length === 0) {
 		container.text("No market capital structure is available yet.")
 		return

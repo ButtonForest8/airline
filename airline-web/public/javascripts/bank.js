@@ -114,6 +114,7 @@ function loadEquityMarket() {
 				plotCapitalStructureChart(
 					market.listed ? market.marketCapitalization : market.estimatedEquityValue,
 					market.debt,
+					market.leaseLiability,
 					$("#capitalStructureChart")
 				)
 			})

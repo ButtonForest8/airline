@@ -10,7 +10,7 @@ import org.scalatest.{BeforeAndAfterAll, Matchers, WordSpec}
   */
 class AirplaneSizeEconomicsSpec extends WordSpec with Matchers with BeforeAndAfterAll {
   override def beforeAll() : Unit = AirplaneMaintenanceUtil.setTestFactor(Some(1))
-  override def afterAll() : Unit = AirplaneMaintenanceUtil.setTestFactor(None)
+  //suites run at the same time and all use the same factor, so do not reset it: that would make the others use the fleet in the real database
 
   case class Outcome(model : Model, distance : Int, margin : Double, roi : Double, profit : Int, revenue : Int, depreciation : Int) {
     private val sofr = 0.04

@@ -11,23 +11,23 @@ class AirplaneModelSpec extends WordSpecLike with Matchers with BeforeAndAfterAl
 
   override protected def beforeAll() : Unit = {
     super.beforeAll()
-//    AirplaneMaintenanceUtil.setTestFactor(Some(1))
+    AirplaneMaintenanceUtil.setTestFactor(Some(1))
   }
 
   override protected def afterAll() : Unit = {
-//    AirplaneMaintenanceUtil.setTestFactor(None)
+    //suites run at the same time and all use the same factor, so do not reset it: that would make the others use the fleet in the real database
     super.afterAll()
   }
 
   
   "all airplane models".must {
     "Generate good profit at MAX LF at suitable range".in {
-      Model.models.foreach { airplaneModel =>
+      val outliers = Model.models.flatMap { airplaneModel =>
         val margin = simulateProfitMargin(airplaneModel, 1)
         println(airplaneModel.name + " => " + margin)
-        assert(margin > GOOD_PROFIT_MARGIN(airplaneModel.airplaneType))
-        assert(margin < MAX_PROFIT_MARGIN(airplaneModel.airplaneType))
+        if (margin > GOOD_PROFIT_MARGIN(airplaneModel.airplaneType) && margin < MAX_PROFIT_MARGIN(airplaneModel.airplaneType)) None else Some((airplaneModel.name, margin))
       }
+      outliers shouldBe empty
     }
   }
   

@@ -23,7 +23,7 @@ class LinkSimulationSpec(_system: ActorSystem) extends TestKit(_system) with Imp
   }
 
   override protected def afterAll() : Unit = {
-    AirplaneMaintenanceUtil.setTestFactor(None)
+    //suites run at the same time and all use the same factor, so do not reset it: that would make the others use the fleet in the real database
     TestKit.shutdownActorSystem(system)
     super.afterAll()
   }

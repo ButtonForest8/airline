@@ -87,7 +87,4 @@ table still have no traffic between them.
 ## Next steps
 
 1. Add Australian international routes when data.gov.au is back.
-2. Make it easier to scale a route up to 10-20 weekly flights. That is very difficult in one negotiation now, but almost necessary with
-   this demand. See [NegotiationUtil.scala](../../airline-web/app/controllers/NegotiationUtil.scala): every 3 extra flights add 1 to the difficulty,
-   and every flight above the threshold of the base level adds 1.5 to 2 more. Low base levels have low thresholds (short domestic: 4 + 2.5 per level).
-3. Check the profits of an airline based in a boosted country, such as Vietnam or New Zealand. Only an Oslo airline was simulated.
+2. Check the profits of an airline based in a boosted country, such as Vietnam or New Zealand. Only an Oslo airline was simulated.

@@ -21,6 +21,7 @@ object NegotiationUtil {
   val FREE_LINK_THRESHOLD = 5 //for newbie
   val FREE_LINK_FREQUENCY_THRESHOLD = 5
   val FREE_LINK_DIFFICULTY_THRESHOLD = 10
+  val ADDED_FLIGHTS_PER_DIFFICULTY = 6 //this many extra weekly flights add 1 to the difficulty
   val GREAT_SUCCESS_THRESHOLD = 0.95 // 5%
   val RANKED_BASE_DISCOUNT_CYCLE_THRESHOLD = 52 * 5 //how long a ranked alliance base should be built at least this many weeks before for bonus
   val BASE_SCALE_REQUIREMENT = 5 //ranked allliance base min scale for bonus
@@ -73,11 +74,12 @@ object NegotiationUtil {
     getMaxFrequencyByGroup(baseScale, getFlightTypeGroup(flightType))
   }
 
+  /** Weekly flights on a route that a base of this level can have without extra difficulty. A level 1 base should manage about two flights a day on domestic routes */
   def getMaxFrequencyByGroup(baseScale : Int, flightTypeGroup : FlightTypeGroup.Value) : Int = {
     var maxFrequency = flightTypeGroup match {
-      case FlightTypeGroup.GROUP_1 => 4 + (baseScale * 2.5).toInt
-      case FlightTypeGroup.GROUP_2 => 5 + (baseScale * 2).toInt
-      case FlightTypeGroup.GROUP_3 => 6 + (baseScale * 1.5).toInt
+      case FlightTypeGroup.GROUP_1 => 10 + baseScale * 3
+      case FlightTypeGroup.GROUP_2 => 8 + (baseScale * 2.5).toInt
+      case FlightTypeGroup.GROUP_3 => 7 + baseScale * 2
     }
     if (baseScale >= 8) {
       maxFrequency += (baseScale - 7) * 1
@@ -89,11 +91,11 @@ object NegotiationUtil {
     maxFrequency
   }
 
+  /** Extra difficulty for every weekly flight above getMaxFrequencyByFlightType */
   def getRequirementMultiplier(flightType : FlightType.Value) = {
     flightType match {
-      case SHORT_HAUL_DOMESTIC => 1.5
-      case MEDIUM_HAUL_DOMESTIC | LONG_HAUL_DOMESTIC | SHORT_HAUL_INTERNATIONAL | SHORT_HAUL_INTERCONTINENTAL => 1.5
-      case MEDIUM_HAUL_INTERNATIONAL | LONG_HAUL_INTERNATIONAL | MEDIUM_HAUL_INTERCONTINENTAL | LONG_HAUL_INTERCONTINENTAL | ULTRA_LONG_HAUL_INTERCONTINENTAL => 2
+      case SHORT_HAUL_DOMESTIC | MEDIUM_HAUL_DOMESTIC | LONG_HAUL_DOMESTIC | SHORT_HAUL_INTERNATIONAL | SHORT_HAUL_INTERCONTINENTAL => 0.75
+      case MEDIUM_HAUL_INTERNATIONAL | LONG_HAUL_INTERNATIONAL | MEDIUM_HAUL_INTERCONTINENTAL | LONG_HAUL_INTERCONTINENTAL | ULTRA_LONG_HAUL_INTERCONTINENTAL => 1
     }
   }
 
@@ -209,7 +211,7 @@ object NegotiationUtil {
     }
 
     if (frequencyDelta > 0) {
-      val frequencyChangeCost = frequencyDelta.toDouble / 3
+      val frequencyChangeCost = frequencyDelta.toDouble / ADDED_FLIGHTS_PER_DIFFICULTY
       requirements.append(NegotiationRequirement(INCREASE_FREQUENCY, frequencyChangeCost, s"Frequency increment : $frequencyDelta"))
     }
 

@@ -7,7 +7,6 @@ import com.patson.model.airplane.{AircraftLease, LeasePricing}
 import com.patson.model.{AirlineBaseSpecialization, AirlineCashFlow, AirlineIncome, Computation, _}
 import com.patson.model.airplane._
 import com.patson.model.alliance.{AllianceMission, AllianceMissionReward, AllianceMissionStatus}
-import com.patson.model.event.EventReward
 import com.patson.util.{AirlineCache, AirportCache, AirportChampionInfo, ChampionUtil, CountryChampionInfo}
 import models.{AirportFacility, AirportWithChampion, FacilityType}
 import play.api.libs.json._
@@ -777,14 +776,6 @@ package object controllers {
       }
       result
     }
-  }
-
-  implicit object EventRewardWrite extends Writes[EventReward] {
-    def writes(reward : EventReward): JsValue = JsObject(List(
-      "description" -> JsString(reward.description),
-      "optionId" -> JsNumber(reward.rewardOption.id),
-      "categoryId" -> JsNumber(reward.rewardCategory.id)
-    ))
   }
 
   implicit object NegotiationRequirementWrites extends Writes[NegotiationRequirement] {

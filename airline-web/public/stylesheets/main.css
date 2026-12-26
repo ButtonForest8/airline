@@ -276,12 +276,61 @@ a {
     margin: 0 auto;
 }
 
-#eventCanvas .firstColumn {
-    width: 30%;
+.worldEconomyLeftGroup {
+    width: 58%;
 }
 
-#eventCanvas .secondColumn {
-    width: 70%;
+.worldEconomyRightGroup {
+    width: 42%;
+}
+
+#worldEconomyCanvas .weeklyChart {
+    height: 190px;
+    margin-bottom: 10px;
+}
+
+#worldEconomyCanvas #travelDemandChart {
+    height: 230px;
+}
+
+#worldEconomyCanvas .economySmallCharts {
+    display: flex;
+    gap: 2%;
+}
+
+#worldEconomyCanvas .economySmallCharts > div {
+    width: 49%;
+}
+
+#worldEconomyCanvas .note {
+    font-size: 0.9em;
+    opacity: 0.75;
+}
+
+#worldEconomyCanvas .effects .note {
+    margin-left: 6px;
+}
+
+#worldEconomyCanvas .bulletinWeek {
+    margin-bottom: 14px;
+}
+
+#worldEconomyCanvas .news {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    padding: 5px 0;
+    text-align: left;
+}
+
+#worldEconomyCanvas .news.important .headline {
+    font-weight: bold;
+}
+
+#worldEconomyCanvas .news .detail {
+    font-size: 0.9em;
+    opacity: 0.85;
+    margin-top: 2px;
 }
 
 body.christmas {
@@ -990,10 +1039,6 @@ img.flag {
     top:9px;
 }
 
-#olympicsCityVoteTable span {
-    font-size: 1.2em;
-    font-weight: bold;
-}
 .number-button {
     margin: 5px;
 }

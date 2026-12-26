@@ -1,4 +1,3 @@
-var loadedOlympicsEvents = []
 var loadedAlerts = []
 
 //historyObj (optional) : an airline (from loadedRivalsById) or an alliance (from loadedAlliancesById) to show recent activities of

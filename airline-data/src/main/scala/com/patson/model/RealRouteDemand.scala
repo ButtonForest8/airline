@@ -33,7 +33,7 @@ object RealRouteDemand {
 
   /** Weekly demand of one passenger type from one airport to the other. Travelers are split evenly over both home airports, and over business and tourists */
   def weeklyDemand(fromAirport : Airport, toAirport : Airport, passengerType : PassengerType.Value) : Option[Double] = {
-    if (fromAirport.countryCode != toAirport.countryCode || passengerType == PassengerType.OLYMPICS) { //checked first, as this is called for every airport pair in the world
+    if (fromAirport.countryCode != toAirport.countryCode) { //checked first, as this is called for every airport pair in the world
       None
     } else {
       annualPassengersByRoute.get(fromAirport.iata).flatMap(_.get(toAirport.iata)).map(_ / 52.0 / 2 * TRAFFIC_SHARE / 4)

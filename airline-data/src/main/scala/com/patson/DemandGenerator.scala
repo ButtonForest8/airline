@@ -1,7 +1,7 @@
 package com.patson
 
-import com.patson.data.{AirportSource, CountrySource, EventSource}
-import com.patson.model.event.{EventType, Olympics}
+import com.patson.data.{AirportSource, CountrySource, WorldEconomySource}
+import com.patson.model.economy.WorldEconomy
 import com.patson.model.{PassengerType, _}
 
 import java.util
@@ -58,9 +58,9 @@ object DemandGenerator {
 //  implicit val materializer = FlowMaterializer()
 //  private[this] val FIRST_CLASS_INCOME_MIN = 15000
   private[this] val FIRST_CLASS_INCOME_MAX = 100_000
-  private[this] val FIRST_CLASS_PERCENTAGE_MAX = Map(PassengerType.BUSINESS -> 0.08, PassengerType.TOURIST -> 0.02, PassengerType.OLYMPICS -> 0.03) //max 8% first (Business passenger), 2% first (Tourist)
+  private[this] val FIRST_CLASS_PERCENTAGE_MAX = Map(PassengerType.BUSINESS -> 0.08, PassengerType.TOURIST -> 0.02) //max 8% first (Business passenger), 2% first (Tourist)
   private[this] val BUSINESS_CLASS_INCOME_MAX = 100_000
-  private[this] val BUSINESS_CLASS_PERCENTAGE_MAX = Map(PassengerType.BUSINESS -> 0.3, PassengerType.TOURIST -> 0.10, PassengerType.OLYMPICS -> 0.15) //max 30% business (Business passenger), 10% business (Tourist)
+  private[this] val BUSINESS_CLASS_PERCENTAGE_MAX = Map(PassengerType.BUSINESS -> 0.3, PassengerType.TOURIST -> 0.10) //max 30% business (Business passenger), 10% business (Tourist)
 
   private val DROP_DEMAND_THRESHOLDS = new Array[Int](FlightType.values.size)
 //  FlightType.values.foreach {  flightType =>
@@ -90,14 +90,18 @@ object DemandGenerator {
 //  }
   /**
     * @param servedAirportIds if defined, leave out the demand from or to any other airport, as nobody can travel there. That is most of the demand.
-    *                         Event demand is always complete, as the statistics of the Olympics include passengers without any route
     */
   def computeDemand(cycle: Int, airports : List[Airport], servedAirportIds : Option[collection.Set[Int]] = None) : List[(PassengerGroup, Airport, Int)] = {
     val servedAirports = servedAirportIds match {
       case Some(airportIds) => airports.filter(airport => airportIds.contains(airport.id))
       case None => airports
     }
-    val allDemands = computeBaseDemand(servedAirports) ++ generateEventDemand(cycle, airports)
+    val economy = WorldEconomySource.loadForCycle(cycle)
+    val allDemands = computeBaseDemand(servedAirports).map {
+      case (fromAirport, toAirportsWithDemand) => (fromAirport, toAirportsWithDemand.map {
+        case (toAirport, (passengerType, demand)) => (toAirport, (passengerType, adjustToEconomy(demand, passengerType, economy)))
+      })
+    }
 
     //for each city generate different preferences. Not in parallel, as the ids of the preferences come from a shared counter
     val allDemandsWithPreferences = allDemands.map {
@@ -178,6 +182,13 @@ object DemandGenerator {
     }.toList
   }
 
+  /** what the state of the world economy and the time of the year make of the normal demand */
+  def adjustToEconomy(demand : LinkClassValues, passengerType : PassengerType.Value, economy : WorldEconomy) : LinkClassValues = {
+    val factor = economy.demandFactor(passengerType)
+    def adjust(passengers : Int) = Math.round(passengers * factor).toInt
+    LinkClassValues.getInstance(adjust(demand(ECONOMY)), adjust(demand(BUSINESS)), adjust(demand(FIRST)))
+  }
+
   private[this] val BASE_DEMAND_CHUNK_SIZE = 10
 
   /**
@@ -245,7 +256,7 @@ object DemandGenerator {
 
       var baseDemand: Double = (fromAirportAdjustedPower.doubleValue() / 1000000 / 50000) * (toAirport.population.doubleValue() / 1000000 * toAirportIncomeLevel / 10) * (passengerType match {
         case PassengerType.BUSINESS => 6
-        case PassengerType.TOURIST | PassengerType.OLYMPICS =>
+        case PassengerType.TOURIST =>
           if (fromAirport.incomeLevel > 25) {
             1 + (fromAirport.incomeLevel - 25) / 10
           } else {
@@ -372,76 +383,6 @@ object DemandGenerator {
   }
 
 
-  def generateEventDemand(cycle : Int, airports : List[Airport]) : List[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])] = {
-    val eventDemand = ListBuffer[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])]()
-    EventSource.loadEvents().filter(_.isActive(cycle)).foreach { event =>
-      event match {
-        case olympics : Olympics => eventDemand.appendAll(generateOlympicsDemand(cycle, olympics, airports))
-        case _ => //
-      }
-
-    }
-    eventDemand.toList
-  }
-
-
-  val OLYMPICS_DEMAND_BASE = 50000
-  def generateOlympicsDemand(cycle: Int, olympics : Olympics, airports : List[Airport]) : List[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])]  = {
-    if (olympics.currentYear(cycle) == 4) { //only has special demand on 4th year
-      val week = (cycle - olympics.startCycle) % Olympics.WEEKS_PER_YEAR //which week is this
-      val demandMultiplier = Olympics.getDemandMultiplier(week)
-      Olympics.getSelectedAirport(olympics.id) match {
-        case Some(selectedAirport) => generateOlympicsDemand(cycle, demandMultiplier, Olympics.getAffectedAirport(olympics.id, selectedAirport), airports)
-        case None => List.empty
-      }
-    } else {
-      List.empty
-    }
-
-  }
-
-  def generateOlympicsDemand(cycle: Int, demandMultiplier : Int, olympicsAirports : List[Airport], allAirports : List[Airport]) : List[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])]  = {
-    val totalDemand = OLYMPICS_DEMAND_BASE * demandMultiplier
-
-    val countryRelationships = CountrySource.getCountryMutualRelationships()
-    //use existing logic, just scale the total back to totalDemand at the end
-    val unscaledDemands = ListBuffer[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])]()
-    val otherAirports = allAirports.filter(airport => !olympicsAirports.map(_.id).contains(airport.id))
-
-    otherAirports.foreach { airport =>
-      val unscaledDemandsOfThisFromAirport = ListBuffer[(Airport, (PassengerType.Value, LinkClassValues))]()
-      val fromAirport = airport
-      olympicsAirports.foreach {  olympicsAirport =>
-        val toAirport = olympicsAirport
-        val relationship = countryRelationships.getOrElse((fromAirport.countryCode, toAirport.countryCode), 0)
-        val computedDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.OLYMPICS)
-        if (computedDemand.total > 0) {
-          unscaledDemandsOfThisFromAirport.append((toAirport, (PassengerType.OLYMPICS, computedDemand)))
-        }
-      }
-      unscaledDemands.append((fromAirport, unscaledDemandsOfThisFromAirport.toList))
-    }
-
-    //now scale all the demands based on the totalDemand
-    val unscaledTotalDemands = unscaledDemands.map {
-      case (toAirport, unscaledDemandsOfThisToAirport) => unscaledDemandsOfThisToAirport.map {
-        case (fromAirport, (passengerType, demand)) => demand.total
-      }.sum
-    }.sum
-    val multiplier = totalDemand.toDouble / unscaledTotalDemands
-    println(s"olympics scale multiplier is $multiplier")
-    val scaledDemands = unscaledDemands.map {
-      case (toAirport, unscaledDemandsOfThisToAirport) =>
-        (toAirport, unscaledDemandsOfThisToAirport.map {
-          case (fromAirport, (passengerType, unscaledDemand)) =>
-            (fromAirport, (passengerType, unscaledDemand * multiplier))
-        })
-    }.toList
-
-    scaledDemands
-
-  }
-  
   def getFlightPreferencePoolOnAirport(homeAirport : Airport) : FlightPreferencePool = {
     val flightPreferences = ListBuffer[(FlightPreference, Int)]()
     //ECONOMY prefs

@@ -1882,6 +1882,10 @@ function showLinkForecast() {
 	if ($('#planLinkEconomyPrice').val() > planLinkInfo.suggestedPrice.economy || $('#planLinkBusinessPrice').val() > planLinkInfo.suggestedPrice.business || $('#planLinkFirstPrice').val() > planLinkInfo.suggestedPrice.first) {
 		addNote("Your prices are above the default, so expect to fill fewer seats.")
 	}
+	var fareChange = Math.round((planLinkInfo.fareLevel - 1) * 100)
+	if (fareChange != 0) {
+		addNote("Because of the world economy you now earn " + Math.abs(fareChange) + "% " + (fareChange < 0 ? "less" : "more") + " on every ticket than its price says. That is included above, and will change with the economy.")
+	}
 	if (linkForecast.bought && !isLeased) {
 		addNote("Interest on a loan for the aircraft is not included.")
 	}

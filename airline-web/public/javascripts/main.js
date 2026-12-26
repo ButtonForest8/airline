@@ -466,6 +466,7 @@ function refreshPanels(airlineId) {
 	    success: function(airline) {
 	    	activeAirline = airline
 	    	refreshTopBar(airline)
+	    	checkWorldNews()
 	    	if ($("#worldMapCanvas").is(":visible")) {
 	    		refreshLinks()
 	    	}

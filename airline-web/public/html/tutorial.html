@@ -271,8 +271,8 @@
 		<h4>Fuel Inventory</h4>
 		<ul>
 			<li class="label">The oil price moves around $85 a barrel over the long run. It can stay above or below that for a while.</li>
-			<li class="label">You start with the "conservative" policy, which takes away 90% of the difference. At a market price of $95 you pay only $86.</li>
-			<li class="label">It works both ways: at $75 you pay $84. The other policies follow the market more closely.</li>
+			<li class="label">You start with the "conservative" policy, which takes away 60% of the difference. At a market price of $95 you pay $89.</li>
+			<li class="label">It works both ways: at $75 you pay $81. The other policies follow the market more closely.</li>
 			<li class="label">After a change you have to wait 50 weeks before you can change again.</li>
 		</ul>
 		<div class="clickable footer" onclick='promptSkipTutorial(event)'>Disable Tutorials</div>
@@ -287,6 +287,19 @@
 			<li class="label">It is insurance, not a way to get cheap fuel: the price is the average the market expects, plus a little extra.</li>
 			<li class="label">It costs a fee at the start, and ending it early costs money too.</li>
 			<li class="label">Do not sign for more fuel than you use. The rest is sold at half the market price.</li>
+		</ul>
+		<div class="clickable footer" onclick='promptSkipTutorial(event)'>Disable Tutorials</div>
+	</div>
+</div>
+
+<div class="tutorial modal" data-category="world" id="tutorialWorldEconomy">
+	<div class="modal-content" style="width: 500px;" onclick="closeModal($(this).closest('.modal'))">
+		<h4>World Economy</h4>
+		<ul>
+			<li class="label">Good and bad times take turns every few years. In a recession fewer people fly, and you earn a bit less on every ticket. In a boom it is the other way round.</li>
+			<li class="label">Now and then something unexpected happens, such as an oil shortage.</li>
+			<li class="label">You cannot stop any of this, but you can prepare: keep some cash, do not borrow all you can in good times, and use fuel swaps if expensive fuel would hurt you.</li>
+			<li class="label">The Weekly Bulletin tells you what is going on. Most of it is nonsense. <b>Bold headlines</b> matter to airlines.</li>
 		</ul>
 		<div class="clickable footer" onclick='promptSkipTutorial(event)'>Disable Tutorials</div>
 	</div>

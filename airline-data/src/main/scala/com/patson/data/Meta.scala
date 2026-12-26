@@ -304,7 +304,6 @@ object Meta {
     createAirlineNameHistory(connection)
     createUserWallpaper(connection)
     createAirplaneRenewal(connection)
-    createLeaseSchema(connection)
     createAirplaneConfiguration(connection)
     createAlliance(connection)
     createAllianceMissionTables(connection)
@@ -318,6 +317,7 @@ object Meta {
     createLogProperty(connection)
     createAlert(connection)
     createEvent(connection)
+    createEconomySchema(connection, resetExisting = true)
     createSantaClaus(connection)
     createAirportAirlineBonus(connection)
     createAirplaneModelFavorite(connection)
@@ -486,6 +486,8 @@ object Meta {
     statement = connection.prepareStatement("CREATE INDEX " + LINK_CONSUMPTION_INDEX_4 + " ON " + LINK_CONSUMPTION_TABLE + "(from_airport, to_airport)")
     statement.execute()
     statement.close()
+
+    createLeaseSchema(connection) //adds a column to link consumption, so that has to exist
 
 
 //    statement = connection.prepareStatement("CREATE TABLE " + WATCHED_LINK_TABLE + "(" +
@@ -1447,7 +1449,48 @@ object Meta {
     statement.close()
   }
 
+  /** Creates what the world economy and its news need; safe to run repeatedly, so that existing games pick it up on start */
+  lazy val economySchema: Unit = {
+    val connection = getConnection()
+    try {
+      createEconomySchema(connection)
+    } finally {
+      connection.close()
+    }
+  }
+
+  def createEconomySchema(connection: Connection, resetExisting: Boolean = false): Unit = {
+    val drops = if (resetExisting) List(NEWS_TABLE, WORLD_ECONOMY_TABLE).map("DROP TABLE IF EXISTS " + _) else Nil
+    (drops ++ List(
+      "CREATE TABLE IF NOT EXISTS " + WORLD_ECONOMY_TABLE + "(" +
+        "cycle INTEGER PRIMARY KEY, " +
+        "phase VARCHAR(16) NOT NULL, " +
+        "phase_end_cycle INTEGER NOT NULL, " +
+        "trend DOUBLE NOT NULL, " +
+        "activity DOUBLE NOT NULL, " +
+        "shock VARCHAR(16) NULL, " +
+        "shock_severity DOUBLE NULL, " +
+        "shock_start_cycle INTEGER NULL, " +
+        "shock_end_cycle INTEGER NULL)",
+      "CREATE TABLE IF NOT EXISTS " + NEWS_TABLE + "(" +
+        "id INTEGER PRIMARY KEY AUTO_INCREMENT, " +
+        "cycle INTEGER NOT NULL, " +
+        "category VARCHAR(16) NOT NULL, " +
+        "headline VARCHAR(512) NOT NULL, " +
+        "detail VARCHAR(512) NULL, " +
+        "source VARCHAR(64) NOT NULL, " +
+        "airline INTEGER NULL, " +
+        "INDEX news_cycle_index (cycle), " +
+        "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE SET NULL ON UPDATE CASCADE)"
+    )).foreach { query =>
+      val statement = connection.prepareStatement(query)
+      statement.execute()
+      statement.close()
+    }
+  }
+
   def createEvent(connection : Connection) {
+    //the Olympics no longer exist, but the tables of an older game would keep the event table from being dropped
     var statement = connection.prepareStatement("DROP TABLE IF EXISTS " + OLYMPIC_CANDIDATE_TABLE)
     statement.execute()
     statement.close()
@@ -1485,103 +1528,6 @@ object Meta {
       "event_type INTEGER," +
       "start_cycle INTEGER, " +
       "duration INTEGER" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + OLYMPIC_CANDIDATE_TABLE + "(" +
-      "event INTEGER," +
-      "airport INTEGER," +
-      "PRIMARY KEY (event, airport), " +
-      "FOREIGN KEY(airport) REFERENCES " + AIRPORT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(event) REFERENCES " + EVENT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + OLYMPIC_AFFECTED_AIRPORT_TABLE + "(" +
-      "event INTEGER," +
-      "principal_airport INTEGER," +
-      "affected_airport INTEGER," +
-      "PRIMARY KEY (event, principal_airport, affected_airport), " +
-      "FOREIGN KEY(principal_airport) REFERENCES " + AIRPORT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(affected_airport) REFERENCES " + AIRPORT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(event) REFERENCES " + EVENT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + OLYMPIC_AIRLINE_VOTE_TABLE + "(" +
-      "event INTEGER," +
-      "airline INTEGER," +
-      "airport INTEGER," +
-      "vote_weight INTEGER," +
-      "precedence INTEGER," +
-      "PRIMARY KEY (event, airport, airline), " +
-      "FOREIGN KEY(airport) REFERENCES " + AIRPORT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(event) REFERENCES " + EVENT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-
-    statement = connection.prepareStatement("CREATE TABLE " + OLYMPIC_VOTE_ROUND_TABLE + "(" +
-      "event INTEGER," +
-      "airport INTEGER," +
-      "round INTEGER," +
-      "vote INTEGER," +
-      "PRIMARY KEY (event, airport, round), " +
-      "FOREIGN KEY(airport) REFERENCES " + AIRPORT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(event) REFERENCES " + EVENT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + OLYMPIC_COUNTRY_STATS_TABLE + "(" +
-      "event INTEGER," +
-      "cycle INTEGER," +
-      "country_code CHAR(2)," +
-      "transported INTEGER," +
-      "total INTEGER," +
-      "PRIMARY KEY (event, cycle, country_code), " +
-      "FOREIGN KEY(country_code) REFERENCES " + COUNTRY_TABLE + "(code) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(event) REFERENCES " + EVENT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + OLYMPIC_AIRLINE_STATS_TABLE + "(" +
-      "event INTEGER," +
-      "cycle INTEGER," +
-      "airline INTEGER," +
-      "score DECIMAL(15,2)," +
-      "PRIMARY KEY (event, cycle, airline), " +
-      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(event) REFERENCES " + EVENT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + OLYMPIC_AIRLINE_GOAL_TABLE + "(" +
-      "event INTEGER," +
-      "airline INTEGER," +
-      "goal INTEGER," +
-      "PRIMARY KEY (event, airline), " +
-      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(event) REFERENCES " + EVENT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
-      ")")
-    statement.execute()
-    statement.close()
-
-    statement = connection.prepareStatement("CREATE TABLE " + EVENT_PICKED_REWARD_TABLE + "(" +
-      "event INTEGER," +
-      "airline INTEGER," +
-      "reward_category INTEGER," +
-      "reward_option INTEGER," +
-      "PRIMARY KEY (event, airline, reward_category), " +
-      "FOREIGN KEY(airline) REFERENCES " + AIRLINE_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE," +
-      "FOREIGN KEY(event) REFERENCES " + EVENT_TABLE + "(id) ON DELETE CASCADE ON UPDATE CASCADE" +
       ")")
     statement.execute()
     statement.close()

@@ -198,6 +198,20 @@ The Oil screen calls legacy fixed-volume oil contracts **jet fuel swaps** and sh
 
 The planning panel shows a weekly forecast with 70%, 85% and 100% of the seats filled. `LinkForecast.scala` in `airline-web` gets the amounts from `LinkSimulation` itself, so a change to the cost formulas there shows up in the forecast after `publishLocal`. Two things differ from a route's weekly result: delays are an average instead of a draw, and overtime pay at the base is included. Demand is not predicted. Without an assigned aircraft it shows one new aircraft, bought or leased.
 
+## World economy and news
+
+The World page replaces the Olympics. `WorldEconomy.scala` in `airline-data` holds the state of a week and everything that follows from it:
+
+- **Phases:** growth, sometimes a boom, a slowdown, usually a recession (rarely a financial crisis), and recovery. A round takes four to five years on average. New worlds start in normal growth.
+- **Demand and fares:** 1% of activity moves business demand by 1.4%, tourist demand by 1% and the income per ticket by 0.45%. The latter (`fareLevel`) stands for discounts, so nobody has to reprice routes. It matters most, as popular routes have far more demand than seats.
+- **Oil and interest:** the price that oil returns to follows activity. So does the rate that SOFR heads for. Lenders ask for an extra margin in bad times, and investors for a higher return on shares.
+- **Surprises:** oil shortage, oil glut, health scare or travel fever, together about four in ten years, never two at once and never in the first half year of a world. Oil shortages and health scares do not start during a recession or crisis.
+- **Seasons:** at most 4% up or down, and they average out over a year.
+
+`NewsSimulation.scala` writes one or two headlines a week. Real events come first, including late payments, bankruptcies, liquidations, share listings and big rating changes of players' airlines with at least $100 million in yearly revenue. No airline is ever made up. Harmless filler comes from `airline-data/src/main/resources/news-headlines.txt`, one headline per line.
+
+Existing games get the tables `world_economy` and `news` when the updated simulation or website starts. The old Olympics tables are no longer used, and are left as they are. The fuel inventory policies now shield from 60%, 40% or 15% of price changes instead of 90%, 50% or 20%, so that oil prices and fuel swaps matter. Older policies get the new share of the same option.
+
 ## Tutorials and finance terms
 
 The tutorial cards are in `airline-web/public/html/tutorial.html`, and `checkTutorial` in `prompt.js` decides when each one appears. A card is shown once per airline; "Reset Tutorials" in the Office shows them again.

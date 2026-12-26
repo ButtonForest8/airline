@@ -253,6 +253,8 @@ function checkTutorial(flowId) {
         } else if (flowId == "negotiation") {
             queueTutorial("tutorialLobbying1")
             queueTutorial("tutorialLobbying2")
+        } else if (flowId == "world") {
+            queueTutorial("tutorialWorldEconomy")
         } else if (flowId == "search") {
             queueTutorial("tutorialSearch1")
         }

@@ -155,7 +155,7 @@ object OilSource {
   /** The spot price of the cycle along with that of the cycle before it */
   def loadJetFuelSpot(cycle : Int) : Option[JetFuelSpot] = {
     loadOilPriceByCycle(cycle).map { current =>
-      JetFuelSpot(current.price, loadOilPriceByCycle(cycle - 1).map(_.price).getOrElse(current.price))
+      JetFuelSpot(current.price, loadOilPriceByCycle(cycle - 1).map(_.price).getOrElse(current.price), WorldEconomySource.loadForCycle(cycle).oilMarket)
     }
   }
 
@@ -258,7 +258,7 @@ object OilSource {
           val airline = airlines.getOrElseUpdate(airlineId, AirlineCache.getAirline(airlineId, false).getOrElse(Airline.fromId(airlineId)))
           
           //airline : Airline, contractPrice : OilPrice, volume : Int, contractCost : Long, startCycle : Int, contractDuration : Int
-          result += OilInventoryPolicy(airline = airline, factor = resultSet.getDouble("factor"), startCycle = resultSet.getInt("start_cycle"))
+          result += OilInventoryPolicy(airline = airline, factor = resultSet.getDouble("factor"), startCycle = resultSet.getInt("start_cycle")).withCurrentTerms
         }
         
         resultSet.close()

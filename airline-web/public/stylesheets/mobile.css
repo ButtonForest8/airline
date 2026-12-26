@@ -18,7 +18,15 @@ and (max-device-width : 640px) {
         width: auto !important;
     }
 
-    .verticalGroup, .sidePanel, #airportDetails>.verticalGroup, #officeCanvas .sheet .verticalGroup, #rankingCanvas .verticalGroup, #eventCanvas .verticalGroup, .campaignDetails .verticalGroup,
+    #worldEconomyCanvas .economySmallCharts {
+        display: block;
+    }
+
+    #worldEconomyCanvas .economySmallCharts > div {
+        width: 100%;
+    }
+
+    .verticalGroup, .sidePanel, #airportDetails>.verticalGroup, #officeCanvas .sheet .verticalGroup, #rankingCanvas .verticalGroup, #worldEconomyCanvas .verticalGroup, .campaignDetails .verticalGroup,
     #allianceCanvas .verticalGroup {
         width: 100%
     }

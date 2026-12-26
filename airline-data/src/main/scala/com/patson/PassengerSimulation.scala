@@ -49,15 +49,14 @@ object PassengerSimulation {
     println("Remove demand that is not covered by active airports, before " + demand.size);
 
     //randomize the demand chunks so later on it's consumed in a random (relatively even) manner
-    val (olympicsDemandChunks, otherDemandChunks) = Random.shuffle(demand.filter { demandChunk =>
+    var demandChunks = Random.shuffle(demand.filter { demandChunk =>
       val (passengerGroup, toAirport, chunkSize) = demandChunk
       val isConnected = activeAirportIds.contains(passengerGroup.fromAirport.id) && activeAirportIds.contains(toAirport.id)
       if (!isConnected) {
         missedDemandChunks.add(demandChunk)
       }
       isConnected
-    }).partition(_._1.passengerType == PassengerType.OLYMPICS)
-    var demandChunks = olympicsDemandChunks ::: otherDemandChunks //olympics always come first
+    })
 
     println("After pruning : " + demandChunks.size);
 

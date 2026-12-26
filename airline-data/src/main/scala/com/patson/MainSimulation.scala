@@ -56,6 +56,7 @@ object MainSimulation {
         OilSimulation.simulate(0)
         LoanInterestRateSimulation.simulate(0)
       }
+      WorldEconomySimulation.simulate(cycle) //only does something in the first week of a game, or of an older game without an economy
 
       SimulationEventStream.publish(CycleStart(cycle, cycleStartTime))
       invalidateCaches()
@@ -65,9 +66,6 @@ object MainSimulation {
       println("Loaded " + airports.size + " airports")
 
       UserSimulation.simulate(cycle)
-      println("Event simulation")
-      EventSimulation.simulate(cycle, airports)
-
       val (flightLinkResult, loungeResult, linkRidershipDetails) = LinkSimulation.linkSimulation(cycle, airports)
       println("Airport simulation")
       val (airportChampionInfo, directDemand) = AirportSimulation.airportSimulation(cycle, airports, flightLinkResult, linkRidershipDetails)
@@ -117,6 +115,8 @@ object MainSimulation {
     * @param currentCycle
     */
   def postCycle(currentCycle : Int) = {
+    println("World economy simulation")
+    WorldEconomySimulation.simulate(currentCycle) //first, as oil and interest rates follow it
     println("Oil simulation")
     OilSimulation.simulate(currentCycle) //simulate at the beginning of a new cycle
     println("Loan simulation")
@@ -125,6 +125,8 @@ object MainSimulation {
     InsolvencySimulation.simulate(currentCycle)
     println("Credit simulation")
     CreditSimulation.simulate(currentCycle)
+    println("News simulation")
+    NewsSimulation.simulate(currentCycle) //after everything that is worth reporting
     //refresh delegates
     println("Delegate simulation")
     DelegateSimulation.simulate(currentCycle)

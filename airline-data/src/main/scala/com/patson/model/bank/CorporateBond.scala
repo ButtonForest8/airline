@@ -194,7 +194,9 @@ case class BondMarketSnapshot(
   /** replacing a maturing bond: allowed under every covenant, and lenders are more lenient about the amount */
   refinancing: Boolean = false,
   /** the market for junior bonds, which has its own limits */
-  junior: Boolean = false
+  junior: Boolean = false,
+  /** extra yield that investors want from every borrower while the economy is weak */
+  economyStress: BigDecimal = BigDecimal(0)
 ) {
   val outstandingBondCount: Int = standing.bonds.size
   val restrictions: List[String] =
@@ -335,7 +337,7 @@ object BondMarket {
     //investors need a concession to absorb an issue that is large for the airline
     val sizeConcession = (BigDecimal(principal) / BigDecimal(Math.max(1L, standing.profile.assetBase)) * BigDecimal("0.01")).min(BigDecimal("0.03"))
     val termSpread = BigDecimal(term) / 52 * BigDecimal("0.0015")
-    val marketStressSpread = (snapshot.sofr - BigDecimal("0.06")).max(BigDecimal(0)) * BigDecimal("0.25")
+    val marketStressSpread = (snapshot.sofr - BigDecimal("0.06")).max(BigDecimal(0)) * BigDecimal("0.25") + snapshot.economyStress
     val yieldRate = DebtPricing.round((snapshot.sofr + creditSpread - covenantDiscount + juniorExtraYield + callExtraYield + sizeConcession + termSpread + marketStressSpread)
       .min(MAX_ANNUAL_YIELD))
     val fee = underwritingFee(principal)

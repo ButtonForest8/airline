@@ -348,9 +348,13 @@ object AirportSource {
     }
   }
 
+  /** older games may have features that no longer exist, such as those of the Olympics */
+  private[this] def readFeature(resultSet : java.sql.ResultSet) : Option[AirportFeature] =
+    AirportFeatureType.values.find(_.toString == resultSet.getString("feature_type")).map(AirportFeature(_, resultSet.getInt("strength")))
+
   private[this] def loadFeaturesByAirportIds(airportIds : List[Int]) : Map[Int, List[AirportFeature]] = {
-    loadByAirportIds(AIRPORT_FEATURE_TABLE, airportIds, "airport, feature_type") { resultSet =>
-      AirportFeature(AirportFeatureType.withName(resultSet.getString("feature_type")), resultSet.getInt("strength"))
+    loadByAirportIds(AIRPORT_FEATURE_TABLE, airportIds, "airport, feature_type")(readFeature).map {
+      case (airportId, features) => (airportId, features.flatten)
     }
   }
 
@@ -896,10 +900,7 @@ object AirportSource {
       val featureResultSet = featureStatement.executeQuery()
       val features = ListBuffer[AirportFeature]()
       while (featureResultSet.next()) {
-        val featureType = AirportFeatureType.withName(featureResultSet.getString("feature_type"))
-        val strength = featureResultSet.getInt("strength")
-
-        features += AirportFeature(featureType, strength)
+        features ++= readFeature(featureResultSet)
       }
       featureResultSet.close()
       featureStatement.close()

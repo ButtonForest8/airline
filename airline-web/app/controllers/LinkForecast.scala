@@ -26,8 +26,9 @@ object LinkForecast {
     * @param plannedLink    airplanes still on order count as delivered
     * @param allAssignments what the airplanes fly at the moment, by airplane id
     * @param extraOvertime  overtime pay the route would add at its base
+    * @param fareLevel      what passengers pay at the moment compared to the prices of the route, see WorldEconomy
     */
-  def forecast(plannedLink : Link, allAssignments : Map[Int, LinkAssignments], ownershipInfo : AirplaneOwnershipInfo, extraOvertime : Long) : Forecast = {
+  def forecast(plannedLink : Link, allAssignments : Map[Int, LinkAssignments], ownershipInfo : AirplaneOwnershipInfo, extraOvertime : Long, fareLevel : Double) : Forecast = {
     val plannedAssignments = plannedLink.getAssignedAirplanes().toList.filter(_._2.frequency > 0)
     val assignmentsByAirplaneId : Map[Int, LinkAssignments] = plannedAssignments.map {
       case (airplane, assignment) =>
@@ -51,7 +52,7 @@ object LinkForecast {
         link.capacity(ECONOMY) * loadPercentage / 100,
         link.capacity(BUSINESS) * loadPercentage / 100,
         link.capacity(FIRST) * loadPercentage / 100))
-      val (result, _) = LinkSimulation.computeLinkAndLoungeConsumptionDetail(link, 0, assignmentsByAirplaneId, List.empty)
+      val (result, _) = LinkSimulation.computeLinkAndLoungeConsumptionDetail(link, 0, assignmentsByAirplaneId, List.empty, fareLevel)
       val maintenanceCost = (result.maintenanceCost / currentFactor * plannedFactor).toInt
       val adjustedResult = result.copy(maintenanceCost = maintenanceCost, profit = result.profit + result.maintenanceCost - maintenanceCost)
       Week(loadPercentage, adjustedResult, expectedDelayCompensation(link), extraOvertime)

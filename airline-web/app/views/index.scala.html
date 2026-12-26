@@ -86,7 +86,7 @@
     <script src='@routes.Assets.versioned("javascripts/rivals.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/alliance.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/log.js")'></script>
-	<script src='@routes.Assets.versioned("javascripts/event.js")'></script>
+	<script src='@routes.Assets.versioned("javascripts/world-economy.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/search.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/facility.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/high-speed-rail.js")'></script>
@@ -489,12 +489,12 @@
                             <span class="label floatLabel">Log</span>
                         </div>
                     </li>
-                    <li class="button left-tab user-specific-tab eventCanvasTab">
+                    <li class="button left-tab user-specific-tab worldEconomyCanvasTab">
                         <div style="display:flex; align-items: center;">
-                            <div class="tab-icon" data-link="event" onclick="showEventCanvas();">
-                                <img src='@routes.Assets.versioned("images/icons/olympics-medal.png")' style="margin: auto;">
+                            <div class="tab-icon" data-link="world" onclick="showWorldEconomyCanvas();">
+                                <img src='@routes.Assets.versioned("images/icons/chart-up.png")' style="margin: auto;">
                             </div>
-                            <span class="label floatLabel">Event</span>
+                            <span class="label floatLabel">World</span>
                         </div>
                     </li>
                     <li class="button left-tab searchCanvasTab">
@@ -3235,7 +3235,7 @@
 						<div style="width : 95%; float: left;" class="section">
 							<h4>Jet Fuel Swap Price Curve</h4>
 							<div id="jetFuelSwapCurveChart"></div>
-							<p>Each quote is the average spot price expected over the life of the swap, plus a risk spread of $0.01 per barrel for each week of maturity. Spot tends to drift back toward $85, so the curve usually slopes down when fuel is expensive and up when it is cheap. These are simulated prices, not real market prices.</p>
+							<p>Each quote is the average spot price expected over the life of the swap, plus a risk spread of $0.01 per barrel for each week of maturity. Spot tends to drift back toward $85, a little more in good times and less in a recession (see the World page), so the curve usually slopes down when fuel is expensive and up when it is cheap. These are simulated prices, not real market prices.</p>
 						</div>
 					</div>
 					<div style="float: left;" class="verticalGroup oilCanvasRightGroup">
@@ -4061,94 +4061,53 @@
 				<!-- end log canvas -->
 
 
-				<div id="eventCanvas" class="canvas" style="height: 100%; display: none;">
-					<div class="verticalGroup firstColumn" style="min-height: 200px; float:left;">
-						<div style="width : 90%" class="section">
-							<h4>Olympics</h4>
-							<div id = "olympicsTableSortHeader" class="table data" style="width: 100%; height: 20px;">
-								<div class="table-header">
-									<div class="cell clickable selected" style="width: 15%" data-sort-property="startCycle" data-sort-order="descending" onclick="toggleOlympicTableSortOrder($(this))">Start Week</div>
-									<div class="cell clickable" style="width: 30%" data-sort-property="hostCity" data-sort-order="descending" onclick="toggleOlympicTableSortOrder($(this))">Host City</div>
-									<div class="cell" style="width: 15%">Weeks Left</div>
-									<div class="cell" style="width: 40%">Status</div>
+				<div id="worldEconomyCanvas" class="canvas" style="height: 100%; display: none;">
+					<div class="verticalGroup worldEconomyLeftGroup" style="float: left;">
+						<div style="width: 95%; float: left;" class="section economyState">
+							<h4>World Economy: <span class="phase"></span> <img class="phaseWarning" src='@routes.Assets.versioned("images/icons/exclamation.png")' alt="Warning" title="The economy is weak" style="display: none; vertical-align: middle;"></h4>
+							<p class="phaseDescription"></p>
+							<p class="shock" style="display: none;"><b class="shockLabel"></b>: <span class="shockDescription"></span></p>
+							<div class="table effects" style="width: 100%;"></div>
+							<p class="advice"></p>
+						</div>
+						<div style="width: 95%; float: left;" class="section">
+							<h4>Economic Activity
+								<span class="tooltip">
+									<img src='@routes.Assets.versioned("images/icons/information.png")'>
+									<span class="tooltiptext below" style="width: 300px;">How much people and companies earn and spend. 100 is normal. Good and bad times take turns every few years.</span>
+								</span>
+							</h4>
+							<div id="economyIndexChart" class="weeklyChart"></div>
+							<h4>Passengers and Ticket Income
+								<span class="tooltip">
+									<img src='@routes.Assets.versioned("images/icons/information.png")'>
+									<span class="tooltiptext below" style="width: 300px;">100 is normal. Demand also moves a little with the seasons: tourists like the summer, business travelers do not.</span>
+								</span>
+							</h4>
+							<div id="travelDemandChart" class="weeklyChart"></div>
+							<div class="economySmallCharts">
+								<div>
+									<h4>Oil Price per Barrel</h4>
+									<div id="economyOilChart" class="weeklyChart"></div>
 								</div>
-							</div>
-							<div style="height: calc(100% - 20px); width: 100%; overflow: auto;">
-								<div class="table data" id="olympicsTable" style="width: 100%; max-height: 100%">
-									<div class="table-header">
-										<div class="cell" style="width: 15%; border-bottom: none;"></div>
-										<div class="cell" style="width: 30%; border-bottom: none;"></div>
-										<div class="cell" style="width: 15%; border-bottom: none;"></div>
-										<div class="cell" style="width: 40%; border-bottom: none;"></div>
-									</div>
+								<div>
+									<h4>Interest Rate (SOFR)</h4>
+									<div id="economyRateChart" class="weeklyChart"></div>
 								</div>
 							</div>
 						</div>
 					</div>
-					<div class="verticalGroup secondColumn" style="float:left;">
-						<div id="olympicsDetails" style="width : 90%; display: none;" class="section">
-							<h4><img class="year1 yearStatus">Year 1 - Host City Voting</h4>
-							<div class="table data" id="olympicsCandidatesTable" style="width: 100%; max-height: 100%">
-								<div class="table-header">
-									<div class="cell" style="width: 100%">City</div>
-								</div>
-							</div>
-							<div class="button vote">Vote</div>
-							<h4 style="margin-top: 15px"><img class="year2 yearStatus">Year 2 - Winning City Bid Announcement</h4>
-							<div class="table data" id="olympicsVotingRoundsTable" style="width: 100%; max-height: 100%">
-
-							</div>
-							<div class="table">
-								<div class="table-row">
-									<div class="label">Host City: </div>
-									<div class="value hostCity"></div>
-								</div>
-								<div class="table-row">
-									<div class="label">Voted City: </div>
-									<div class="value votedCity"></div>
-								</div>
-								<div class="table-row claimedVoteRewardRow" style="display: none;">
-									<div class="label">Claimed Reward: </div>
-									<div class="value claimedVoteReward"></div>
-								</div>
-							</div>
-
-							<div class="button glow votedCityReward" onclick="showOlympicsVoteRewardModal()">Claim Reward</div>
-							<h4 style="margin-top: 15px"><img class="year3 yearStatus">Year 3 - Games Preparation</h4>
-							<h4 style="margin-top: 15px"><img class="year4 yearStatus">Year 4 - Year of Summer Olympics</h4>
-							<div class="table">
-								<div class="table-row">
-									<div class="label">Olympics Passenger Score from previous week: </div>
-									<div class="value previousCycleScore"></div>
-								</div>
-								<div class="table-row">
-									<div class="label">Current Olympics Passenger Score: </div>
-									<div class="value totalScore"></div>
-								</div>
-								<div class="table-row">
-									<div class="label">Target Olympics Passenger Score of this week: </div>
-									<div class="value currentCycleGoal"></div>
-								</div>
-								<div class="table-row">
-									<div class="label">Olympics Passenger Score Goal: </div>
-									<div class="value goal"></div>
-								</div>
-								<div class="table-row claimedPassengerRewardRow" style="display: none;">
-									<div class="label">Claimed Reward: </div>
-									<div class="value claimedPassengerReward"></div>
-								</div>
-								<div class="table-row">
-									<div class="label">Total Olympics Passengers (all airlines): </div>
-									<div class="value totalPassengers"></div>
-								</div>
-							</div>
-							<div class="button" onclick="showOlympicsRankingModal()">Ranking</div>
-							<div class="button glow passengerReward" onclick="showOlympicsPassengerRewardModal()">Claim Reward</div>
+					<div class="verticalGroup worldEconomyRightGroup" style="float: left;">
+						<div style="width: 95%; float: left;" class="section">
+							<h4>The Weekly Bulletin</h4>
+							<div class="bulletin"></div>
+							<div class="button olderNews" onclick="showOlderNews()" style="display: none;">Older news</div>
+							<p class="note">Airline news is about real airlines in the game that earn at least $100 million a year. Most of the rest is nonsense.</p>
 						</div>
-  					</div>
-	  				<div style="clear: both;"></div>
+					</div>
+					<div style="clear: both;"></div>
 				</div>
-				<!-- end event canvas -->
+				<!-- end world economy canvas -->
 
 			  <div id="searchCanvas" class="canvas" style="height: 100%; display: none; justify-content: center;">
 				  <div style="width : 90%; max-width: 800px; height: 95%; display: flex; flex-flow: column;" class="section mainSection">
@@ -4557,9 +4516,6 @@
 		</div>
     </div>
 
-	  <div style="display: none; width: 100%;" id="olympicAirportPopup" class="mapPopup">
-		  <h5 class="airportName"></h5>
-	  </div>
 	  <div style="display: none; width: 100%;" id="campaignAirportPopup" class="mapPopup">
 		  <h4><div class="airportName"></div></h4>
 		  <div>pop:&nbsp;<span class="airportPopulation"></span></div>
@@ -5800,71 +5756,6 @@
 			  <div class="button" onclick="closeModal($('#setFavoriteModal'))")>Cancel</div>
 		  </div>
 	  </div>
-
-	<div id="olympicsVoteModal" class="modal">
-		<div class="modal-content"  style="width : 900px; height: 800px; margin: 5% auto; overflow-y: auto;">
-			<span class="close" onclick="closeModal($('#olympicsVoteModal'))">&times;</span>
-			<h4 style="margin-bottom: 10px;">Olympics Host City Voting (1 : highest precedence)</h4>
-			<div class="table data" id="olympicsCityVoteTable" style="width: 100%; min-width: 500px;">
-			</div>
-			<div class="button confirm" onclick="confirmOlympicsVotes()">Confirm</div>
-			<div class="button revert" onclick="revertOlympicsVotes()">Revert</div>
-	  	</div>
-  	</div>
-
-      <div id="eventRewardModal" class="modal" aria-hidden="true">
-          <div class="modal-content"  style="width : 500px;">
-              <span class="close" onclick="closeEventRewardModal()">&times;</span>
-
-			  <div style="float:left"><img src='@routes.Assets.versioned("images/icons/rubber-balloons.png")'></div>
-			  <div style="float:left"> <h4 class="rewardTitle"></h4></div>
-			  <div style="float:left"><img src='@routes.Assets.versioned("images/icons/rubber-balloons.png")'></div>
-			  <div style="clear:both; margin-bottom: 15px"></div>
-
-			  <div class="rewardOptions" style="width: 100%">
-				  <h4> Please pick your reward as below: </h4>
-				  <div class="table data rewardOptionsTable" style="width: 100%">
-					  <div class="table-header">
-						  <div class="cell" style="width: 10%"></div>
-						  <div class="cell" style="width: 90%"></div>
-					  </div>
-				  </div>
-			  </div>
-          </div>
-      </div>
-
-	  <div id="olympicsRankingsModal" class="modal">
-		  <div class="modal-content"  style="width : 500px; height: 800px; margin: 5% auto; overflow-y: auto;">
-			  <span class="close" onclick="closeModal($('#olympicsRankingsModal'))">&times;</span>
-			  <h4>Top Airlines</h4>
-			  <div class="table data section topAirlines" style="width: 95%">
-				  <div class="table-header">
-					  <div class="cell" style="width: 10%">Rank</div>
-					  <div class="cell" style="width: 60%">Airline</div>
-					  <div class="cell" style="width: 30%" align="right">Total Score</div>
-				  </div>
-			  </div>
-			  <h4>Top Countries of Olympics Passengers transported</h4>
-			  <div class="table data section topTransportedCountries" style="width: 95%">
-				  <div class="table-header">
-					  <div class="cell" style="width: 10%">Rank</div>
-					  <div class="cell" style="width: 30%">Country</div>
-					  <div class="cell" style="width: 30%" align="right">Total Olympics Passengers transported</div>
-					  <div class="cell" style="width: 30%" align="right">Transported Percentage</div>
-				  </div>
-			  </div>
-			  <h4>Top Countries of Olympics Passengers missed</h4>
-			  <div class="table data section topMissedCountries" style="width: 95%">
-				  <div class="table-header">
-					  <div class="cell" style="width: 10%">Rank</div>
-					  <div class="cell" style="width: 30%">Country</div>
-					  <div class="cell" style="width: 30%" align="right">Total Olympics Passengers missed</div>
-					  <div class="cell" style="width: 30%" align="right">Missed Percentage</div>
-				  </div>
-			  </div>
-		  </div>
-	  </div>
-
 
 	  <div id="allianceMemberModal" class="modal">
 		  <div class="modal-content" style="width : 400px;">

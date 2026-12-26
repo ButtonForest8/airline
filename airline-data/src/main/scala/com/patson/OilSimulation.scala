@@ -1,6 +1,7 @@
 package com.patson
 
 import com.patson.data._
+import com.patson.model.economy.OilMarket
 import com.patson.model.oil.OilPrice
 import scala.util.Random
 
@@ -8,7 +9,7 @@ object OilSimulation {
   def simulate(cycle: Int) : Unit = {
     val fromCycle = cycle - 10
     val prices = OilSource.loadOilPricesFromCycle(fromCycle).sortBy(_.cycle).map(_.price)
-    val nextPrice = getNextPrice(prices)
+    val nextPrice = getNextPrice(prices, WorldEconomySource.loadForCycle(cycle).oilMarket)
     OilSource.saveOilPrice(OilPrice(nextPrice, cycle))
     //purge 200 turns ago
     OilSource.deleteOilPricesUpToCycle(cycle - 200)
@@ -30,18 +31,18 @@ object OilSimulation {
   
   
   
-  def getNextPrice(prices : List[Double]) = {
+  def getNextPrice(prices : List[Double], market : OilMarket = OilMarket.NORMAL) = {
     if (prices.length == 0) {
       OilPrice.DEFAULT_PRICE
     } else if (prices.length == 1) {
       //computeNextPrice(prices(0), 0, 0)  
-      computeNextPrice(prices(0), 0)
+      computeNextPrice(prices(0), 0, market)
 //    } else if (prices.length == 2) {
 //      computeNextPrice(prices(1), getPriceVelocity(prices(0), prices(1)), 0)
     } else {
       val lastIndex = prices.length - 1
       //computeNextPrice(prices(lastIndex), getPriceVelocity(prices(lastIndex - 1), prices(lastIndex)), getPriceAccelaration(prices(lastIndex - 2), prices(lastIndex - 1), prices(lastIndex)))
-      computeNextPrice(prices(lastIndex), getPriceVelocity(prices(lastIndex - 1), prices(lastIndex)))
+      computeNextPrice(prices(lastIndex), getPriceVelocity(prices(lastIndex - 1), prices(lastIndex)), market)
     }
   }
   
@@ -52,40 +53,19 @@ object OilSimulation {
   val LONG_RUN_PRICE = OilPrice.DEFAULT_PRICE
   val MAX_WEEKLY_CHANGE = 45.0
   val MOMENTUM_FACTOR = 0.50
-  val MEAN_REVERSION_FACTOR = 0.04
   val WEEKLY_NOISE_STANDARD_DEVIATION = 1.5
-  val SUPPLY_SHOCK_PROBABILITY = 0.001
-  val DEMAND_SHOCK_PROBABILITY = 0.001
   val HIGH_PRICE_THRESHOLD = 180.0
   val LOW_PRICE_THRESHOLD = 45.0
 
-  def computeNextPrice(previousPrice: Double, previousVelocity: Double): Double = {
-    computeNextPrice(previousPrice, previousVelocity, Random)
-  }
+  def computeNextPrice(previousPrice: Double, previousVelocity: Double, market: OilMarket = OilMarket.NORMAL, random: Random = Random): Double =
+    computeNextPrice(previousPrice, previousVelocity, random.nextGaussian() * WEEKLY_NOISE_STANDARD_DEVIATION, market)
 
-  private[patson] def computeNextPrice(
-    previousPrice: Double,
-    previousVelocity: Double,
-    random: Random
-  ): Double = {
-    val noise = random.nextGaussian() * WEEKLY_NOISE_STANDARD_DEVIATION
-    val shock =
-      if (random.nextDouble() < SUPPLY_SHOCK_PROBABILITY) {
-        55 + random.nextDouble() * 35
-      } else if (random.nextDouble() < DEMAND_SHOCK_PROBABILITY) {
-        -(30 + random.nextDouble() * 25)
-      } else {
-        0.0
-      }
-
-    computeNextPrice(previousPrice, previousVelocity, noise, shock)
-  }
-
-  private[patson] def computeNextPrice(previousPrice: Double, previousVelocity: Double, noise: Double, shock: Double): Double = {
-    val meanReversion = (LONG_RUN_PRICE - previousPrice) * MEAN_REVERSION_FACTOR
+  /** Sudden shortages and gluts come from the world economy, which moves the price that the market is heading for */
+  private[patson] def computeNextPrice(previousPrice: Double, previousVelocity: Double, noise: Double, market: OilMarket): Double = {
+    val meanReversion = (market.targetPrice - previousPrice) * market.reversion
     val marketVelocity = previousVelocity * MOMENTUM_FACTOR + meanReversion + noise
     val boundedVelocity = Math.max(-MAX_WEEKLY_CHANGE, Math.min(MAX_WEEKLY_CHANGE, marketVelocity))
-    val newPrice = Math.max(MIN_PRICE, Math.min(MAX_PRICE, previousPrice + boundedVelocity + shock))
+    val newPrice = Math.max(MIN_PRICE, Math.min(MAX_PRICE, previousPrice + boundedVelocity))
 
     BigDecimal(newPrice).setScale(2, BigDecimal.RoundingMode.HALF_UP).toDouble
   }

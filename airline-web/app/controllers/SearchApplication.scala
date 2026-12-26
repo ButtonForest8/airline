@@ -1,7 +1,7 @@
 package controllers
 
 import com.patson.DemandGenerator
-import com.patson.data.{AllianceSource, ConsumptionHistorySource, CountrySource, LinkSource}
+import com.patson.data.{AllianceSource, ConsumptionHistorySource, CountrySource, CycleSource, LinkSource, WorldEconomySource}
 import com.patson.model.Scheduling.TimeSlot
 import com.patson.model.{PassengerType, _}
 import com.patson.util.AirportCache
@@ -427,12 +427,13 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
     val countryRelationship = CountrySource.getCountryMutualRelationship(fromAirport.countryCode, toAirport.countryCode)
 
 
-    val directFromAirportBusinessDemand = DemandGenerator.computeDemandBetweenAirports(fromAirport, toAirport, countryRelationship, PassengerType.BUSINESS)
-    val directToAirportBusinessDemand = DemandGenerator.computeDemandBetweenAirports(toAirport, fromAirport, countryRelationship, PassengerType.BUSINESS)
+    val economy = WorldEconomySource.loadForCycle(CycleSource.loadCycle())
+    val directFromAirportBusinessDemand = DemandGenerator.adjustToEconomy(DemandGenerator.computeDemandBetweenAirports(fromAirport, toAirport, countryRelationship, PassengerType.BUSINESS), PassengerType.BUSINESS, economy)
+    val directToAirportBusinessDemand = DemandGenerator.adjustToEconomy(DemandGenerator.computeDemandBetweenAirports(toAirport, fromAirport, countryRelationship, PassengerType.BUSINESS), PassengerType.BUSINESS, economy)
     val directBusinessDemand =  directFromAirportBusinessDemand + directToAirportBusinessDemand
 
-    val directFromAirportTouristDemand = DemandGenerator.computeDemandBetweenAirports(fromAirport, toAirport, countryRelationship, PassengerType.TOURIST)
-    val directToAirportTouristDemand = DemandGenerator.computeDemandBetweenAirports(toAirport, fromAirport, countryRelationship, PassengerType.TOURIST)
+    val directFromAirportTouristDemand = DemandGenerator.adjustToEconomy(DemandGenerator.computeDemandBetweenAirports(fromAirport, toAirport, countryRelationship, PassengerType.TOURIST), PassengerType.TOURIST, economy)
+    val directToAirportTouristDemand = DemandGenerator.adjustToEconomy(DemandGenerator.computeDemandBetweenAirports(toAirport, fromAirport, countryRelationship, PassengerType.TOURIST), PassengerType.TOURIST, economy)
     val directTouristDemand = directFromAirportTouristDemand + directToAirportTouristDemand
 
     val directDemand = directBusinessDemand + directTouristDemand

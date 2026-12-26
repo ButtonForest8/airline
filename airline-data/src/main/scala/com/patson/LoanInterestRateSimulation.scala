@@ -14,7 +14,7 @@ object LoanInterestRateSimulation {
   def simulate(cycle: Int) : Unit = {
     val fromCycle = cycle - PREVIOUS_RATE_ENTRIES_TO_CONSIDER //last 20 weeks have influence on the rate calculation
     val rates = BankSource.loadLoanInterestRatesFromCycle(fromCycle).sortBy(_.cycle).map(_.annualRate)
-    val nextRate = getNextRate(rates)
+    val nextRate = getNextRate(rates, WorldEconomySource.loadForCycle(cycle).interestRateTarget)
     if (!rates.isEmpty) {
       println(s"Interest rate simulation [previous rate : ${rates.last}, new rate : $nextRate]")
     }
@@ -28,7 +28,8 @@ object LoanInterestRateSimulation {
     BigDecimal.valueOf(in).setScale(4)
   }
   
-  def getNextRate(previousRates : List[BigDecimal]) : BigDecimal = {
+  /** @param target the rate that central banks are aiming at. They act more often while they are far from it */
+  def getNextRate(previousRates : List[BigDecimal], target : BigDecimal = DEFAULT_ANNUAL_RATE) : BigDecimal = {
     if (previousRates.isEmpty) {
       return DEFAULT_ANNUAL_RATE
     }
@@ -52,7 +53,7 @@ object LoanInterestRateSimulation {
 
     //the closer a change has been made the less likely it will change again
     val shouldChange =
-      if (cycleCount > 10) { //50% if > 10
+      if (cycleCount > 10 || (cycleCount > 3 && (target - previousRates.last).abs > FAR_FROM_TARGET)) { //50% if > 10
         Random.nextBoolean()
       } else if (cycleCount > 5) { //otherwise 1/3
         Random.nextInt(3) == 2
@@ -66,7 +67,7 @@ object LoanInterestRateSimulation {
           previousRates.last - lastChangedRate
         case None => 0
       }
-      simulateNextRate(previousRates.last, previousDelta)
+      simulateNextRate(previousRates.last, previousDelta, target)
     } else { //same rate as previous one
       previousRates.last
     }
@@ -74,6 +75,7 @@ object LoanInterestRateSimulation {
 
   val DEFAULT_ANNUAL_RATE : Double = 0.045
   val MAX_DELTA : BigDecimal = 0.0025
+  val FAR_FROM_TARGET : BigDecimal = 0.01
   val RATE_STEP : BigDecimal= 0.0005
   val MIN_RATE : BigDecimal= 0.005
   val MAX_RATE: BigDecimal = BigDecimal(0.10)
@@ -82,7 +84,7 @@ object LoanInterestRateSimulation {
   val HIGH_RATE_THRESHOLD = MAX_RATE - (MAX_RATE - MIN_RATE) * BOUNDARY_ZONE_FACTOR
   val LOW_RATE_THRESHOLD = MIN_RATE + (MAX_RATE - MIN_RATE) * BOUNDARY_ZONE_FACTOR
 
-  def simulateNextRate(previousRate : BigDecimal, previousDelta : BigDecimal) : BigDecimal = {
+  def simulateNextRate(previousRate : BigDecimal, previousDelta : BigDecimal, target : BigDecimal = DEFAULT_ANNUAL_RATE) : BigDecimal = {
      var newDelta = (Random.nextInt((MAX_DELTA / RATE_STEP).toInt) + 1) * RATE_STEP
 
      if (Random.nextBoolean()) {
@@ -91,7 +93,7 @@ object LoanInterestRateSimulation {
 
      //now adjust it based on previous delta - if it was dropping, then it's more likely to just drop more
 
-     newDelta += (BigDecimal(DEFAULT_ANNUAL_RATE) - previousRate) * 0.1 + previousDelta * 0.2
+     newDelta += (target - previousRate) * 0.1 + previousDelta * 0.2
      newDelta = newDelta.max(MAX_DELTA * -1).min(MAX_DELTA)
 
      var newRate = previousRate + newDelta

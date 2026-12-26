@@ -4,7 +4,7 @@ import com.patson.data.{AirportAssetSource, BankSource, CreditSource}
 import com.patson.data.CycleSource
 import com.patson.data.AirlineSource
 import com.patson.data.AirplaneSource
-import com.patson.data.{InsolvencySource, LeaseSource}
+import com.patson.data.{InsolvencySource, LeaseSource, WorldEconomySource}
 import com.patson.model.bank._
 
 object Bank {
@@ -60,9 +60,9 @@ object Bank {
   /** a loan of the given size in every term, priced off the airline's credit, together with the covenants on offer */
   def getLoanQuote(standing : CreditStanding, principal : Long, choice : LoanCovenantChoice, currentCycle : Int) : Either[String, LoanQuote] =
     BankSource.loadLoanInterestRateByCycle(currentCycle).toRight(BOND_MARKET_RATE_UNAVAILABLE)
-      .map(sofr => quoteLoan(standing, principal, choice, sofr.annualRate, currentCycle))
+      .map(sofr => quoteLoan(standing, principal, choice, sofr.annualRate, currentCycle, WorldEconomySource.loadForCycle(currentCycle).creditStress))
 
-  def quoteLoan(standing : CreditStanding, principal : Long, choice : LoanCovenantChoice, sofr : BigDecimal, currentCycle : Int) : LoanQuote = {
+  def quoteLoan(standing : CreditStanding, principal : Long, choice : LoanCovenantChoice, sofr : BigDecimal, currentCycle : Int, economyStress : BigDecimal = BigDecimal(0)) : LoanQuote = {
     val afterBorrowing = standing.profile.withLoan(principal, sofr + standing.rating.spread)
     val spread = standing.pricingRating(afterBorrowing).spread * DebtPricing.LOAN_SPREAD_FACTOR
     val leverageLimit = Covenants.leverageLimit(afterBorrowing)
@@ -74,7 +74,7 @@ object Bank {
       covenants.minCash.fold(BigDecimal(0))(_ => Covenants.CASH_DISCOUNT))
 
     LoanQuote(
-      options = getLoanOptions(principal, DebtPricing.round(sofr + spread - discount), currentCycle).map(_.copy(covenants = covenants)),
+      options = getLoanOptions(principal, DebtPricing.round(sofr + spread - discount + economyStress * DebtPricing.LOAN_SPREAD_FACTOR), currentCycle).map(_.copy(covenants = covenants)),
       leverageLimit = leverageLimit,
       minimumCash = minimumCash,
       leverageDiscount = DebtPricing.round(spread * Covenants.LEVERAGE_DISCOUNT),
@@ -148,7 +148,7 @@ object Bank {
     BankSource.loadLoanInterestRateByCycle(currentCycle)
       .orElse(if (refinancing) BankSource.loadLoanInterestRateByCycle(currentCycle - 1) else None) //bonds mature before the new week has a rate
       .toRight(BOND_MARKET_RATE_UNAVAILABLE)
-      .map(rate => BondMarketSnapshot(currentCycle, rate.annualRate, CreditSource.loadStanding(airlineId, currentCycle), refinancing, junior))
+      .map(rate => BondMarketSnapshot(currentCycle, rate.annualRate, CreditSource.loadStanding(airlineId, currentCycle), refinancing, junior, WorldEconomySource.loadForCycle(currentCycle).creditStress))
 
   case class LoanReply(maxLoan : Long, rejectionOption : Option[String])
 

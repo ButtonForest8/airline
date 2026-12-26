@@ -953,7 +953,6 @@ function colorFromString(s) {
 var defaultPieColors = {
     "Business" : "#2e287d",
     "Tourist" : "#fc7a57",
-    "Olympics" : "#c8d143",
     "Budget": "#c8d143",
     "Carefree": "#b287a3",
     "Swift": "#ff5a5f",

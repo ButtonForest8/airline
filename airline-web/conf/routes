@@ -218,6 +218,8 @@ GET     /airlines/:airlineId/headquarters-map       controllers.TileApplication.
 GET     /airlines/:airlineId/preferred-suppliers       controllers.AirplaneApplication.getPreferredSuppliers(airlineId : Int)
 
 GET		 /oil-prices	controllers.OilApplication.getOilPrices()
+GET		 /world-economy	controllers.WorldEconomyApplication.getWorldEconomy()
+GET		 /world-economy/latest-news	controllers.WorldEconomyApplication.getLatestImportantNews()
 GET      /jet-fuel-swap-curve controllers.OilApplication.getJetFuelSwapCurve()
 GET		 /loan-interest-rates	controllers.BankApplication.getLoanInterestRates()
 
@@ -258,17 +260,6 @@ GET		 /rankings/:airlineId  		      controllers.RankingApplication.getRankingsWi
 GET		 /logos/templates 				  controllers.LogoApplication.getTemplates()	
 GET		 /logos/templates/:id			  controllers.LogoApplication.getTemplate(id : Int)
 GET		 /logos/preview					  controllers.LogoApplication.getPreview(templateIndex : Int, color1 : String, color2 : String)
-
-GET     /event/olympics             controllers.OlympicsApplication.getAll(airlineId: Int)
-GET     /event/olympics/:eventId             controllers.OlympicsApplication.getOlympicsDetails(eventId : Int)
-GET		/event/olympics/:eventId/airlines/:airlineId/votes  controllers.OlympicsApplication.getOlympicsAirlineVotes(airlineId : Int, eventId : Int)
-PUT		/event/olympics/:eventId/airlines/:airlineId/votes  controllers.OlympicsApplication.putOlympicsAirlineVotes(airlineId : Int, eventId : Int)
-GET		/event/olympics/:eventId/airlines/:airlineId/passenger-details  controllers.OlympicsApplication.getOlympicsAirlinePassengerDetails(airlineId : Int, eventId : Int)
-GET		/event/olympics/:eventId/airlines/:airlineId/ranking    controllers.OlympicsApplication.getOlympicsRanking(airlineId : Int, eventId : Int)
-
-PUT     /event/:eventId/airline/:airlineId/reward/category/:categoryId/option/:optionId     controllers.OlympicsApplication.pickOlympicsRewardOption(airlineId : Int, eventId : Int, categoryId : Int, optionId : Int)
-GET     /event/:eventId/airline/:airlineId/reward/olympics-vote  controllers.OlympicsApplication.getOlympicsVoteRewardOptions(airlineId : Int, eventId : Int)
-GET     /event/:eventId/airline/:airlineId/reward/olympics-passenger  controllers.OlympicsApplication.getOlympicsPassengerRewardOptions(airlineId : Int, eventId : Int)
 
 GET     /banner    controllers.BannerApplication.getBanner()
 

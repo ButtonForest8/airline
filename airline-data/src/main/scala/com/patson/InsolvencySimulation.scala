@@ -171,6 +171,7 @@ object InsolvencySimulation {
 
   /** a forced end and a chosen one are the same: everything is gone, and the player may found a new airline */
   def liquidate(airline: Airline): Unit = {
+    NewsSimulation.reportCollapse(airline)
     Airline.resetAirline(airline.id, newBalance = 0, resetExtendedInfo = true)
     NoticeSource.saveTrackingNotice(airline.id, GameOverNotice())
   }

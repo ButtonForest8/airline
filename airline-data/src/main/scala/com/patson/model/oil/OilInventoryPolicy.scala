@@ -15,11 +15,14 @@ case class OilInventoryPolicy(airline : Airline, factor : Double, startCycle : I
   }
   
   val option = factor match {
-    case 0.9 => CONSERVATIVE
-    case 0.5 => BALANCED
-    case 0.2 => AGGRESSIVE
-    case 0 => NONE
+    case factor if factor >= 0.6 => CONSERVATIVE
+    case factor if factor >= 0.4 => BALANCED
+    case factor if factor > 0 => AGGRESSIVE
+    case _ => NONE
   }
+
+  /** policies from before the protection was reduced get what their option offers now */
+  def withCurrentTerms : OilInventoryPolicy = OilInventoryPolicy.byOption(option, airline, startCycle)
 }
 
 
@@ -28,9 +31,9 @@ object OilInventoryPolicy {
   def byOption(option : OilInventoryPolicyOption.Value, airline : Airline, startCycle : Int) = {
     val factor : Double = 
       option match {
-        case CONSERVATIVE => 0.9
-        case BALANCED => 0.5
-        case AGGRESSIVE => 0.2
+        case CONSERVATIVE => 0.6 //fuel in storage cannot protect an airline from everything, which is what swaps are for
+        case BALANCED => 0.4
+        case AGGRESSIVE => 0.15
         case NONE => 0
       }
     
@@ -43,9 +46,9 @@ object OilInventoryPolicy {
   
   val description = (value : Value) => {
     value match {
-        case CONSERVATIVE => "Conservative - shields from 90% of price fluctuation"
-        case BALANCED => "Balanced - shields from 50% of price fluctuation"
-        case AGGRESSIVE => "Aggressive - shields from 20% of price fluctuation"
+        case CONSERVATIVE => "Conservative - shields from 60% of price fluctuation"
+        case BALANCED => "Balanced - shields from 40% of price fluctuation"
+        case AGGRESSIVE => "Aggressive - shields from 15% of price fluctuation"
         case NONE => "No Inventory - buys all required fuel at market price"
       }
   }

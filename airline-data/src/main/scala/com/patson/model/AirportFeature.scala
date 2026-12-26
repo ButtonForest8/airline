@@ -5,7 +5,7 @@ import com.patson.model.airplane.Model.Type
 import FlightType._
 import com.patson.AviationHubSimulation
 import com.patson.DemandGenerator.Demand
-import com.patson.model.AirportFeatureType.{AVIATION_HUB, AirportFeatureType, DOMESTIC_AIRPORT, FINANCIAL_HUB, GATEWAY_AIRPORT, INTERNATIONAL_HUB, ISOLATED_TOWN, OLYMPICS_IN_PROGRESS, OLYMPICS_PREPARATIONS, UNKNOWN, VACATION_HUB}
+import com.patson.model.AirportFeatureType.{AVIATION_HUB, AirportFeatureType, DOMESTIC_AIRPORT, FINANCIAL_HUB, GATEWAY_AIRPORT, INTERNATIONAL_HUB, ISOLATED_TOWN, UNKNOWN, VACATION_HUB}
 import com.patson.model.IsolatedTownFeature.HUB_RANGE_BRACKETS
 
 
@@ -27,8 +27,6 @@ abstract class AirportFeature {
       case DOMESTIC_AIRPORT => "Domestic Airport"
       case ISOLATED_TOWN => s"Isolated Town - Increases demand flying to airport with at least 100000 pop within ${this.asInstanceOf[IsolatedTownFeature].boostRange}km. The higher the strength, the longer the range"
       case GATEWAY_AIRPORT => "Gateway Airport - Easier negotiation and more passengers with other gateway airports"
-      case OLYMPICS_PREPARATIONS => "Preparing the Olympic Games"
-      case OLYMPICS_IN_PROGRESS => "Year of the Olympic Games"
       case AVIATION_HUB => "Aviation Hub - Increases population and income"
       case UNKNOWN => "Unknown"
     }
@@ -45,8 +43,6 @@ object AirportFeature {
       case DOMESTIC_AIRPORT => DomesticAirportFeature(strength)
       case GATEWAY_AIRPORT => GatewayAirportFeature()
       case ISOLATED_TOWN => IsolatedTownFeature(strength)
-      case OLYMPICS_PREPARATIONS => OlympicsPreparationsFeature(strength)
-      case OLYMPICS_IN_PROGRESS => OlympicsInProgressFeature(strength)
       case AVIATION_HUB => AviationHubFeature(strength)
     }
   }
@@ -211,20 +207,6 @@ sealed case class IsolatedTownFeature(strength : Int) extends AirportFeature {
   }
 }
 
-sealed case class OlympicsPreparationsFeature(strength : Int) extends AirportFeature {
-  val featureType = AirportFeatureType.OLYMPICS_PREPARATIONS
-  override def demandAdjustment(rawDemand : Double, passengerType : PassengerType.Value, airportId : Int, fromAirport : Airport, toAirport : Airport, flightType : FlightType.Value, relationship : Int) : Double = {
-    0
-  }
-}
-
-sealed case class OlympicsInProgressFeature(strength : Int) extends AirportFeature {
-  val featureType = AirportFeatureType.OLYMPICS_IN_PROGRESS
-  override def demandAdjustment(rawDemand : Double, passengerType : PassengerType.Value, airportId : Int, fromAirport : Airport, toAirport : Airport, flightType : FlightType.Value, relationship : Int) : Double = {
-    0
-  }
-}
-
 sealed case class AviationHubFeature(strength : Int) extends AirportFeature {
   val featureType = AirportFeatureType.AVIATION_HUB
   val POPULATION_BOOST_PER_LEVEL = 20_000
@@ -243,5 +225,5 @@ sealed case class AviationHubFeature(strength : Int) extends AirportFeature {
 
 object AirportFeatureType extends Enumeration {
     type AirportFeatureType = Value
-    val INTERNATIONAL_HUB, VACATION_HUB, FINANCIAL_HUB, DOMESTIC_AIRPORT, ISOLATED_TOWN, GATEWAY_AIRPORT, OLYMPICS_PREPARATIONS, OLYMPICS_IN_PROGRESS, AVIATION_HUB, UNKNOWN = Value
+    val INTERNATIONAL_HUB, VACATION_HUB, FINANCIAL_HUB, DOMESTIC_AIRPORT, ISOLATED_TOWN, GATEWAY_AIRPORT, AVIATION_HUB, UNKNOWN = Value
 }

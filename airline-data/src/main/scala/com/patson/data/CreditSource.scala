@@ -70,16 +70,21 @@ object CreditSource {
   def loadCurrentRating(airlineId: Int): Option[CreditRating] = loadRatingActions(airlineId).headOption.map(_.rating)
 
   /** latest first */
-  def loadRatingActions(airlineId: Int): List[RatingAction] = {
+  def loadRatingActions(airlineId: Int): List[RatingAction] = loadRatingActionsBy("airline", airlineId)
+
+  /** of all airlines */
+  def loadRatingActionsByCycle(cycle: Int): List[RatingAction] = loadRatingActionsBy("cycle", cycle)
+
+  private def loadRatingActionsBy(column: String, value: Int): List[RatingAction] = {
     val connection = Meta.getConnection()
     try {
-      val statement = connection.prepareStatement("SELECT * FROM " + CREDIT_RATING_ACTION_TABLE + " WHERE airline = ? ORDER BY cycle DESC")
-      statement.setInt(1, airlineId)
+      val statement = connection.prepareStatement(s"SELECT * FROM $CREDIT_RATING_ACTION_TABLE WHERE $column = ? ORDER BY cycle DESC")
+      statement.setInt(1, value)
       val resultSet = statement.executeQuery()
       val actions = ListBuffer[RatingAction]()
       while (resultSet.next()) {
         CreditRating.find(resultSet.getString("rating")).foreach { rating =>
-          actions += RatingAction(airlineId, resultSet.getInt("cycle"), rating,
+          actions += RatingAction(resultSet.getInt("airline"), resultSet.getInt("cycle"), rating,
             Option(resultSet.getString("previous_rating")).flatMap(CreditRating.find), resultSet.getDouble("score"))
         }
       }

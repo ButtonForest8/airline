@@ -1,6 +1,7 @@
 package com.patson.model.oil
 
 import com.patson.OilSimulation
+import com.patson.model.economy.OilMarket
 import org.scalatest.Matchers
 import org.scalatest.WordSpecLike
 
@@ -36,6 +37,12 @@ class JetFuelSwapCurveSpec extends WordSpecLike with Matchers {
       JetFuelSwapCurve.quotePrice(JetFuelSpot(155, 85), 10) should be > JetFuelSwapCurve.quotePrice(steady(155), 10)
     }
 
+    "cost more during a shortage, but less the longer the contract" in {
+      val shortage = JetFuelSpot(130, 130, OilMarket(135, 0.12))
+      JetFuelSwapCurve.quotePrice(shortage, 25) should be > JetFuelSwapCurve.quotePrice(steady(130), 25)
+      JetFuelSwapCurve.quotePrice(shortage, 200) should be < 105.0
+    }
+
     "quote the same price for a contract as the curve shows" in {
       val spot = JetFuelSpot(120, 110)
       JetFuelSwapCurve.curve(spot).foreach { point =>
@@ -58,7 +65,7 @@ class JetFuelSwapCurveSpec extends WordSpecLike with Matchers {
           var total = 0.0
           for (_ <- 0 until weeks) {
             total += current.price
-            current = JetFuelSpot(OilSimulation.computeNextPrice(current.price, current.price - current.previousPrice, random), current.price)
+            current = JetFuelSpot(OilSimulation.computeNextPrice(current.price, current.price - current.previousPrice, OilMarket.NORMAL, random), current.price)
           }
           total / weeks
         }.sum / runs

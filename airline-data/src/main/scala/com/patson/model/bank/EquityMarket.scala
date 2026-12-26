@@ -37,7 +37,9 @@ case class EquityValuation(
   freeCashFlowWeeks: Int = 0,
   riskFreeRate: BigDecimal = BigDecimal("0.045"),
   annualDebtCost: BigDecimal = BigDecimal(0),
-  taxRate: BigDecimal = EquityMarket.SIMULATED_CORPORATE_TAX_RATE
+  taxRate: BigDecimal = EquityMarket.SIMULATED_CORPORATE_TAX_RATE,
+  /** what investors want for the risk of holding shares: more in bad times */
+  equityRiskPremium: BigDecimal = EquityMarket.EQUITY_RISK_PREMIUM
 ) {
   def bookEquity: Long =
     (BigDecimal(cash) + BigDecimal(assets) - BigDecimal(debt))
@@ -134,15 +136,15 @@ object EquityMarket {
     val costOfDebt =
       if (valuation.annualDebtCost > 0) valuation.annualDebtCost.max(BigDecimal(0)).min(BigDecimal("0.50"))
       else riskFreeRate + DEFAULT_DEBT_SPREAD
-    val optimalDebtWeight = estimateOptimalDebtWeight(riskFreeRate, costOfDebt, valuation.taxRate)
+    val optimalDebtWeight = estimateOptimalDebtWeight(riskFreeRate, costOfDebt, valuation.taxRate, valuation.equityRiskPremium)
     var currentDebtWeight = BigDecimal(0)
-    var costOfEquity = riskFreeRate + EQUITY_RISK_PREMIUM
+    var costOfEquity = riskFreeRate + valuation.equityRiskPremium
     var distressCost = BigDecimal(0)
     val assetValue = BigDecimal(Math.max(0L, valuation.cash)) + BigDecimal(Math.max(0L, valuation.assets))
     val minimumEnterpriseValue = BigDecimal(Math.max(0L, valuation.debt))
     val annualFreeCashFlow = BigDecimal(Math.max(0L, valuation.annualFreeCashFlow))
     var equityEstimate = BigDecimal(valuation.bookEquity).max(BigDecimal(0))
-    var currentWacc = estimateWeightedAverageCostOfCapital(BigDecimal(0), riskFreeRate, costOfDebt, valuation.taxRate)
+    var currentWacc = estimateWeightedAverageCostOfCapital(BigDecimal(0), riskFreeRate, costOfDebt, valuation.taxRate, valuation.equityRiskPremium)
     var enterpriseValue = minimumEnterpriseValue.max(assetValue)
 
     (0 until 5).foreach { _ =>
@@ -153,11 +155,11 @@ object EquityMarket {
       currentDebtWeight = rawDebtWeight.max(BigDecimal(0)).min(MAX_MODELED_DEBT_WEIGHT)
       val equityWeight = BigDecimal(1) - currentDebtWeight
       val debtToEquity = currentDebtWeight / equityWeight
-      costOfEquity = (riskFreeRate + EQUITY_RISK_PREMIUM + LEVERAGE_EQUITY_PREMIUM * debtToEquity)
+      costOfEquity = (riskFreeRate + valuation.equityRiskPremium + LEVERAGE_EQUITY_PREMIUM * debtToEquity)
         .max(BigDecimal("0.06"))
         .min(BigDecimal("0.60"))
       distressCost = expectedDistressCostAtDebtWeight(currentDebtWeight)
-      currentWacc = estimateWeightedAverageCostOfCapital(currentDebtWeight, riskFreeRate, costOfDebt, valuation.taxRate)
+      currentWacc = estimateWeightedAverageCostOfCapital(currentDebtWeight, riskFreeRate, costOfDebt, valuation.taxRate, valuation.equityRiskPremium)
         .max(LONG_RUN_GROWTH_RATE + BigDecimal("0.01"))
         .min(BigDecimal("0.50"))
       val dcfEnterpriseValue =
@@ -183,22 +185,24 @@ object EquityMarket {
   def estimateOptimalDebtWeight(
     riskFreeRate: BigDecimal,
     costOfDebt: BigDecimal,
-    taxRate: BigDecimal = SIMULATED_CORPORATE_TAX_RATE
+    taxRate: BigDecimal = SIMULATED_CORPORATE_TAX_RATE,
+    equityRiskPremium: BigDecimal = EQUITY_RISK_PREMIUM
   ): BigDecimal =
     (0 to 95).map { percentage =>
       BigDecimal(percentage) / 100
-    }.minBy(weight => estimateWeightedAverageCostOfCapital(weight, riskFreeRate, costOfDebt, taxRate))
+    }.minBy(weight => estimateWeightedAverageCostOfCapital(weight, riskFreeRate, costOfDebt, taxRate, equityRiskPremium))
 
   def estimateWeightedAverageCostOfCapital(
     debtWeight: BigDecimal,
     riskFreeRate: BigDecimal,
     costOfDebt: BigDecimal,
-    taxRate: BigDecimal = SIMULATED_CORPORATE_TAX_RATE
+    taxRate: BigDecimal = SIMULATED_CORPORATE_TAX_RATE,
+    equityRiskPremium: BigDecimal = EQUITY_RISK_PREMIUM
   ): BigDecimal = {
     val boundedDebtWeight = debtWeight.max(BigDecimal(0)).min(MAX_MODELED_DEBT_WEIGHT)
     val equityWeight = BigDecimal(1) - boundedDebtWeight
     val debtToEquity = boundedDebtWeight / equityWeight
-    val costOfEquity = (riskFreeRate + EQUITY_RISK_PREMIUM + LEVERAGE_EQUITY_PREMIUM * debtToEquity)
+    val costOfEquity = (riskFreeRate + equityRiskPremium + LEVERAGE_EQUITY_PREMIUM * debtToEquity)
       .max(BigDecimal("0.06"))
       .min(BigDecimal("0.60"))
     val afterTaxCostOfDebt = costOfDebt * (BigDecimal(1) - taxRate)

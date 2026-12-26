@@ -10,7 +10,7 @@ import scala.collection.{immutable, mutable}
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
 import com.patson.model.airplane.{Airplane, AirplaneMaintenanceUtil, LinkAssignments}
-import com.patson.model.event.{HighSpeedRailCompletion, Olympics}
+import com.patson.model.event.HighSpeedRailCompletion
 import com.patson.model.notice.{HighSpeedRailCompletionNotice, HighSpeedRailFundedNotice, TrackingNotice}
 
 import scala.util.Random
@@ -107,28 +107,6 @@ object LinkSimulation {
     println("Saving country market share to DB")
     CountrySource.saveMarketShares(countryMarketShares)
 
-    //generate Olympics stats
-    EventSource.loadEvents().filter(_.isActive(cycle)).foreach { event =>
-      event match {
-        case olympics : Olympics =>
-          println("Generating Olympics stats")
-          val olympicsConsumptions = consumptionResult.filter {
-            case ((passengerGroup, _, _), _) => passengerGroup.passengerType == PassengerType.OLYMPICS
-          }
-          val missedOlympicsPassengers : immutable.Map[(PassengerGroup, Airport), Int] = missedDemandChunks.view.filter {
-            case (passengerGroup, _, _) => passengerGroup.passengerType == PassengerType.OLYMPICS
-          }.toList.groupMapReduce { case (passengerGroup, toAirport, _) => (passengerGroup, toAirport) } (_._3) (_ + _)
-          val olympicsCountryStats = generateOlympicsCountryStats(cycle, olympicsConsumptions, missedOlympicsPassengers)
-          EventSource.saveOlympicsCountryStats(olympics.id, olympicsCountryStats)
-          val olympicsAirlineStats = generateOlympicsAirlineStats(cycle, olympicsConsumptions)
-          EventSource.saveOlympicsAirlineStats(olympics.id, olympicsAirlineStats)
-          println("Generated olympics country stats")
-        case _ => //
-      }
-
-    }
-
-
     //save all consumptions
     var startTime = System.currentTimeMillis()
     println("Saving " + consumptionResult.size +  " consumptions")
@@ -161,10 +139,11 @@ object LinkSimulation {
       }
     }
 
+    val fareLevel = WorldEconomySource.loadForCycle(cycle).fareLevel
     links.foreach {
       case flightLink : Link =>
         if (flightLink.capacity.total > 0) {
-          val (linkResult, loungeResult) = computeLinkAndLoungeConsumptionDetail(flightLink, cycle, allAirplaneAssignments, costByLink.getOrElse(flightLink, List.empty).toList)
+          val (linkResult, loungeResult) = computeLinkAndLoungeConsumptionDetail(flightLink, cycle, allAirplaneAssignments, costByLink.getOrElse(flightLink, List.empty).toList, fareLevel)
           linkConsumptionDetails += linkResult
           loungeConsumptionDetails ++= loungeResult
         }
@@ -302,7 +281,7 @@ object LinkSimulation {
     } * (0.7 + 0.3 * loadFactor)).toInt //at 0 LF, 70% fuel cost
   }
 
-  def computeLinkAndLoungeConsumptionDetail(link : Link, cycle : Int, allAirplaneAssignments : immutable.Map[Int, LinkAssignments], passengerCostEntries : List[PassengerCost]) : (LinkConsumptionDetails, List[LoungeConsumptionDetails]) = {
+  def computeLinkAndLoungeConsumptionDetail(link : Link, cycle : Int, allAirplaneAssignments : immutable.Map[Int, LinkAssignments], passengerCostEntries : List[PassengerCost], fareLevel : Double = 1.0) : (LinkConsumptionDetails, List[LoungeConsumptionDetails]) = {
     val flightLink = link.asInstanceOf[Link]
     val loadFactor = flightLink.getTotalSoldSeats.toDouble / flightLink.getTotalCapacity
 
@@ -359,7 +338,7 @@ object LinkSimulation {
 
       inflightCost += computeInflightCost(linkClass, flightLink, soldSeats)
       crewCost += (linkClass.resourceMultiplier * capacity * flightLink.duration / 60 * CREW_UNIT_COST).toInt
-      revenue += soldSeats * flightLink.price(linkClass)
+      revenue += Math.round(soldSeats * flightLink.price(linkClass) * fareLevel).toInt
     }
 
     flightLink.getAssignedModel().foreach { model =>
@@ -585,70 +564,6 @@ object LinkSimulation {
       }
     }.toList
 
-  }
-
-  case class PassengerTransportStats(cycle : Int, transported : Int, total : Int)
-  /**
-    * Stats on how much pax from a country was carried/missed
-    * @param olympicsConsumptions
-    * @param missedOlympicsPassengers
-    * @return Map[countryCode, transportRate]
-    */
-  def generateOlympicsCountryStats(cycle : Int, olympicsConsumptions: immutable.Map[(PassengerGroup, Airport, Route), Int], missedOlympicsPassengers: immutable.Map[(PassengerGroup, Airport), Int]) : immutable.Map[String, PassengerTransportStats] = {
-    val passengersByCountry = mutable.HashMap[String, Int]()
-    val missedPassengersByCountry = mutable.HashMap[String, Int]()
-
-    val allCountries = mutable.HashSet[String]()
-    olympicsConsumptions.foreach {
-      case ((passengerGroup, _, _), passengerCount) =>
-        val countryCode = passengerGroup.fromAirport.countryCode
-        val currentCount = passengersByCountry.getOrElse(countryCode, 0)
-        passengersByCountry.put(countryCode, currentCount + passengerCount)
-        allCountries.add(countryCode)
-    }
-
-    missedOlympicsPassengers.foreach {
-      case ((passengerGroup, _), passengerCount) =>
-        val countryCode = passengerGroup.fromAirport.countryCode
-        val currentCount = missedPassengersByCountry.getOrElse(countryCode, 0)
-        missedPassengersByCountry.put(countryCode, currentCount + passengerCount)
-        allCountries.add(countryCode)
-    }
-
-
-    allCountries.map { countryCode =>
-      val transportStats =
-        passengersByCountry.get(countryCode) match {
-          case Some(passengers) => missedPassengersByCountry.get(countryCode) match {
-            case Some(missedPassengers) => PassengerTransportStats(cycle, passengers, (passengers + missedPassengers))
-            case None => PassengerTransportStats(cycle, passengers, passengers)
-          }
-          case None => PassengerTransportStats(cycle, 0, missedPassengersByCountry.getOrElse(countryCode, 0))
-        }
-      (countryCode, transportStats)
-    }.toMap
-  }
-
-
-  /**
-    *
-    * @param olympicsConsumptions
-    * @return Map[airline, scope] score if 1 if Airline A has direct flight that takes the pax to olympics city, otherwise each airline in the route get 1 / n, which n is the number of hops
-    */
-  def generateOlympicsAirlineStats(cycle : Int, olympicsConsumptions: immutable.Map[(PassengerGroup, Airport, Route), Int]) : immutable.Map[Airline, (Int, BigDecimal)] = {
-    val scoresByAirline = mutable.HashMap[Airline, BigDecimal]()
-
-    olympicsConsumptions.foreach {
-      case ((_, _, Route(links, _, _, _)), passengerCount) =>
-        links.foreach { link =>
-          if (link.link.transportType == TransportType.FLIGHT) {
-            val existingScore : BigDecimal = scoresByAirline.getOrElse(link.link.airline, 0)
-            scoresByAirline.put(link.link.airline, existingScore + passengerCount.toDouble / links.size)
-          }
-        }
-    }
-
-    scoresByAirline.view.mapValues( score => (cycle, score)).toMap
   }
 
   /**

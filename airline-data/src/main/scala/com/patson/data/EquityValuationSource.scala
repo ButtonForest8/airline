@@ -45,7 +45,8 @@ object EquityValuationSource {
       freeCashFlowWeeks = weeklyFreeCashFlows.size,
       riskFreeRate = riskFreeRate,
       annualDebtCost = Bank.getAnnualDebtCost(airlineId, currentCycle).getOrElse(BigDecimal(0)),
-      taxRate = taxRate
+      taxRate = taxRate,
+      equityRiskPremium = WorldEconomySource.loadForCycle(currentCycle).equityRiskPremium
     )
   }
 

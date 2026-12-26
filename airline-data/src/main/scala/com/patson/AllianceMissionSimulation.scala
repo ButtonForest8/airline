@@ -1,7 +1,6 @@
 package com.patson
 
-import com.patson.data.{AirportSource, AllianceMissionSource, AllianceSource, CycleSource, EventSource, LinkStatisticsSource}
-import com.patson.model.event.{EventType, Olympics, OlympicsAirlineVoteWithWeight, OlympicsVoteRound}
+import com.patson.data.{AirportSource, AllianceMissionSource, AllianceSource, CycleSource, LinkStatisticsSource}
 import com.patson.model._
 import com.patson.model.alliance.{AllianceMission, AllianceMissionPropertiesHistory, AllianceMissionReward, AllianceMissionStatus, AllianceMissionType, AllianceStats, TotalLoungeVisitMission, TotalPaxMission}
 import com.patson.util.AllianceCache

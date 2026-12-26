@@ -6,7 +6,7 @@ import com.patson.data.airplane.ModelSource
 import com.patson.model.airplane.{Airplane, AirplaneConfiguration, LeasePricing, LinkAssignment, LinkAssignments, Model, ModelDiscount}
 import com.patson.model.history.LinkChange
 import com.patson.model.negotiation.LinkNegotiationDiscount
-import com.patson.model.event.{HighSpeedRailCompletion, Olympics}
+import com.patson.model.event.HighSpeedRailCompletion
 import com.patson.model.{FlightPreferenceType, _}
 import com.patson.util.{AirlineCache, AirplaneOwnershipCache, AirportCache, AllianceCache, CountryCache}
 import com.patson.{DemandGenerator, LeaseSimulation, Util}
@@ -565,12 +565,13 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
         val ownershipInfo = AirplaneOwnershipCache.getOwnershipInfo(airlineId)
         val flightMinutesRequired = Computation.calculateFlightMinutesRequired(model, incomingLink.distance)
 
+        val fareLevel = WorldEconomySource.loadForCycle(CycleSource.loadCycle()).fareLevel
         def forecast(airplanes : Map[Airplane, Int]) : LinkForecast.Forecast = {
           incomingLink.setAssignedAirplanes(airplanes.map { case (airplane, frequency) => (airplane, LinkAssignment(frequency, frequency * flightMinutesRequired)) })
           val plannedLink = incomingLink.copy() //staff is computed only once per link
           plannedLink.setAssignedAirplanes(incomingLink.getAssignedAirplanes())
           LinkForecast.forecast(plannedLink, AirplaneSource.loadAirplaneLinkAssignmentsByOwner(airlineId), ownershipInfo,
-            getExtraOvertimeCompensation(airline, plannedLink, existingLinkOption))
+            getExtraOvertimeCompensation(airline, plannedLink, existingLinkOption), fareLevel)
         }
 
         val setupCost = if (existingLinkOption.isEmpty) Computation.getLinkCreationCost(incomingLink.from, incomingLink.to) else 0
@@ -829,12 +830,13 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
             (suggestedPrice(FIRST) / (1 + lounge.getPriceReduceFactor(distance))).toInt)
         }
         val countryRelationship = CountrySource.getCountryMutualRelationship(fromAirport.countryCode, toAirport.countryCode)
-        val directFromAirportBusinessDemand = DemandGenerator.computeDemandBetweenAirports(fromAirport, toAirport, countryRelationship, PassengerType.BUSINESS)
-        val directToAirportBusinessDemand = DemandGenerator.computeDemandBetweenAirports(toAirport, fromAirport, countryRelationship, PassengerType.BUSINESS)
+        val economy = WorldEconomySource.loadForCycle(CycleSource.loadCycle())
+        val directFromAirportBusinessDemand = DemandGenerator.adjustToEconomy(DemandGenerator.computeDemandBetweenAirports(fromAirport, toAirport, countryRelationship, PassengerType.BUSINESS), PassengerType.BUSINESS, economy)
+        val directToAirportBusinessDemand = DemandGenerator.adjustToEconomy(DemandGenerator.computeDemandBetweenAirports(toAirport, fromAirport, countryRelationship, PassengerType.BUSINESS), PassengerType.BUSINESS, economy)
         val directBusinessDemand =  directFromAirportBusinessDemand + directToAirportBusinessDemand
 
-        val directFromAirportTouristDemand = DemandGenerator.computeDemandBetweenAirports(fromAirport, toAirport, countryRelationship, PassengerType.TOURIST)
-        val directToAirportTouristDemand = DemandGenerator.computeDemandBetweenAirports(toAirport, fromAirport, countryRelationship, PassengerType.TOURIST)
+        val directFromAirportTouristDemand = DemandGenerator.adjustToEconomy(DemandGenerator.computeDemandBetweenAirports(fromAirport, toAirport, countryRelationship, PassengerType.TOURIST), PassengerType.TOURIST, economy)
+        val directToAirportTouristDemand = DemandGenerator.adjustToEconomy(DemandGenerator.computeDemandBetweenAirports(toAirport, fromAirport, countryRelationship, PassengerType.TOURIST), PassengerType.TOURIST, economy)
         val directTouristDemand = directFromAirportTouristDemand + directToAirportTouristDemand
 
         val directDemand = directBusinessDemand + directTouristDemand
@@ -876,6 +878,7 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
           "distance" -> distance,
           "flightType" -> FlightType.label(flightType),
           "suggestedPrice" -> suggestedPrice,
+          "fareLevel" -> economy.fareLevel,
           "economySpaceMultiplier" -> ECONOMY.spaceMultiplier,
           "businessSpaceMultiplier" -> BUSINESS.spaceMultiplier,
           "firstSpaceMultiplier" -> FIRST.spaceMultiplier,
@@ -1570,24 +1573,6 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
         var result = Json.arr()
         EventSource.loadEvents().filter(event => event.startCycle + event.duration >= fromCycle).foreach { event =>
           event match {
-            case olympics : Olympics =>
-              //meh kinda ugly to just simulate status by iteration...
-              var walkerStatus = olympics.status(fromCycle)
-              for (cycle <- (olympics.startCycle + 1) to currentCycle) {
-                if (olympics.status(cycle) != walkerStatus) {
-                  if (cycle >= fromCycle) {
-                    Olympics.getSelectedAirport(event.id).foreach { selectedAirport =>
-                      val description = s"${selectedAirport.city} Olympics : ${OlympicsUtil.getStatusText(olympics, cycle)}"
-                      result = result :+ Json.obj(
-                        "description" -> description,
-                        "descriptionCountryCode" -> selectedAirport.countryCode,
-                        "cycle" -> cycle,
-                        "cycleDelta" -> (cycle - currentCycle))
-                    }
-                  }
-                  walkerStatus = olympics.status(cycle)
-                }
-              }
             case completion : HighSpeedRailCompletion => //no matching airport, hence it shows up as an "Other" event on every link
               result = result :+ Json.obj(
                 "description" -> s"High speed rail between ${completion.fromAirport.displayText} and ${completion.toAirport.displayText} is now open",
@@ -1738,7 +1723,6 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
   val getPassengerTypeTitle = (passengerType : PassengerType.Value) =>  passengerType match {
     case PassengerType.BUSINESS => "Business"
     case PassengerType.TOURIST => "Tourist"
-    case PassengerType.OLYMPICS => "Olympics"
   }
 
 

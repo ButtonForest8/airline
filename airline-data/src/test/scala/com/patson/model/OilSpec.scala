@@ -11,6 +11,7 @@ import org.apache.pekko.testkit.TestKit
 import com.patson.Util
 import scala.collection.mutable.ListBuffer
 import com.patson.OilSimulation
+import com.patson.model.economy.OilMarket
 import com.patson.model.oil.OilPrice
 import scala.util.Random
  
@@ -40,11 +41,18 @@ class OilSpec(_system: ActorSystem) extends TestKit(_system) with ImplicitSender
       assert(prices.max <= 280)
     }
 
-    "mean revert toward the normal price and allow disruption spikes".in {
-      val price = OilSimulation.computeNextPrice(120, 35, 0, 70)
-      assert(price > 200 && price <= OilSimulation.MAX_PRICE)
-      OilSimulation.computeNextPrice(35, -20, 0, -30) shouldBe OilSimulation.MIN_PRICE
-      OilSimulation.computeNextPrice(270, 45, 0, 80) shouldBe OilSimulation.MAX_PRICE
+    "follow the world economy and stay within its bounds".in {
+      val shortage = OilMarket(140, 0.12)
+      var price = OilPrice.DEFAULT_PRICE
+      var velocity = 0.0
+      for (_ <- 0 until 12) {
+        val nextPrice = OilSimulation.computeNextPrice(price, velocity, 0, shortage)
+        velocity = nextPrice - price
+        price = nextPrice
+      }
+      price should be > 125.0
+      OilSimulation.computeNextPrice(30, -40, -10, OilMarket.NORMAL) shouldBe OilSimulation.MIN_PRICE
+      OilSimulation.computeNextPrice(270, 60, 10, OilMarket(300, 0.12)) shouldBe OilSimulation.MAX_PRICE
     }
     
     "keep the long-run market near its benchmark".in {
@@ -67,7 +75,7 @@ class OilSpec(_system: ActorSystem) extends TestKit(_system) with ImplicitSender
       val cycles = 100000
 
       for (_ <- 0 until cycles) {
-        val nextPrice = OilSimulation.computeNextPrice(price, velocity, random)
+        val nextPrice = OilSimulation.computeNextPrice(price, velocity, OilMarket.NORMAL, random)
         velocity = nextPrice - price
         price = nextPrice
         if (price <= 30) lowPriceCycles += 1

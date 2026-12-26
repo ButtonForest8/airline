@@ -1,6 +1,6 @@
 # Real route demand: what is still unadjusted
 
-Domestic demand is at least a third of real traffic on the routes in
+Demand is at least a third of real traffic on the domestic and international routes in
 [real-route-passengers.csv](src/main/resources/real-route-passengers.csv), see
 [RealRouteDemand.scala](src/main/scala/com/patson/model/RealRouteDemand.scala). It never lowers the formula's demand.
 This is the list of what that does not cover, as of 2026-12-26.
@@ -55,14 +55,24 @@ Left alone on purpose, as real data only raises demand.
 
 ## International demand
 
-Not adjusted anywhere. Only Europe was compared (7,130 airport pairs from Eurostat, including partners outside Europe):
-real 10.5 million, game 4.5 million, so 43% overall. It is uneven: Norway about 19%, Spain about 27%, Germany about 79%.
-RealRouteDemand skips pairs in different countries, so that check has to go when adding them.
+8,558 routes have data: Europe (to everywhere), the US, India, Brazil and Colombia, plus the busiest routes of Taipei and Bangkok and a few of
+the busiest in the world. On those routes the game had 41% of real traffic, and now has 56%. Countries at -3 or worse in the relationship
+table still have no traffic between them.
+
+- Not covered: Australia, New Zealand, China, most of Asia, the Middle East and Africa, except their routes to the places above. Canada and Latin
+  America outside Brazil and Colombia only have their routes to the US and Europe.
+- Australia publishes every city pair ("International Airlines - Traffic by City Pairs" on data.gov.au), but the site is down until 4 January 2027.
+- Too high, left alone on purpose: short routes between big rich cities, such as Amsterdam-London (35,000, real 17,000) and Frankfurt-London
+  (27,000, real 15,000), and Argentina as a whole (about 1.5 times real traffic).
+- 674 routes, mostly from the UK, are from 2019, as Eurostat has no newer numbers.
+- Holiday routes get as many business travelers as tourists, as the statistics don't tell them apart.
+- Nine routes are derived from seats at 85% load (source "OAG seats"). Indian data is by city, so London means Heathrow and so on.
+- Airports missing from the game, such as Tulum and the old airports of Istanbul and Berlin, lose their traffic, or have it moved to the new airport.
 
 ## Next steps
 
-1. Update international demand.
-2. Then make it easier to scale a route up to 10-20 weekly flights. That is very difficult in one negotiation now, but almost necessary with
+1. Add Australian international routes when data.gov.au is back.
+2. Make it easier to scale a route up to 10-20 weekly flights. That is very difficult in one negotiation now, but almost necessary with
    this demand. See [NegotiationUtil.scala](../airline-web/app/controllers/NegotiationUtil.scala): every 3 extra flights add 1 to the difficulty,
    and every flight above the threshold of the base level adds 1.5 to 2 more. Low base levels have low thresholds (short domestic: 4 + 2.5 per level).
 3. Check the profits of an airline based in a boosted country, such as Vietnam or New Zealand. Only an Oslo airline was simulated.

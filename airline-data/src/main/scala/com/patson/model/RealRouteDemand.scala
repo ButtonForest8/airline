@@ -3,7 +3,7 @@ package com.patson.model
 import scala.io.Source
 
 /**
-  * Real passenger numbers of domestic routes around the world, as the demand formula is far off in many places
+  * Real passenger numbers of domestic and international routes around the world, as the demand formula is far off in many places
   * (resources/real-route-passengers.csv, sources are listed per route).
   *
   * Some countries only publish a national total. Their routes are marked as an estimate: the total is spread over the routes
@@ -15,6 +15,9 @@ import scala.io.Source
 object RealRouteDemand {
   /** Share of the real traffic that becomes demand. Real numbers include connecting passengers, and the biggest domestic markets are at about a third as well */
   val TRAFFIC_SHARE = 1.0 / 3
+
+  /** Countries that are this hostile to each other, or more, have no traffic between them in the game */
+  val HOSTILE_RELATIONSHIP = -3
 
   private lazy val annualPassengersByRoute : Map[String, Map[String, Int]] = {
     val source = Source.fromInputStream(getClass.getResourceAsStream("/real-route-passengers.csv"), "UTF-8")
@@ -32,8 +35,8 @@ object RealRouteDemand {
   }
 
   /** Weekly demand of one passenger type from one airport to the other. Travelers are split evenly over both home airports, and over business and tourists */
-  def weeklyDemand(fromAirport : Airport, toAirport : Airport, passengerType : PassengerType.Value) : Option[Double] = {
-    if (fromAirport.countryCode != toAirport.countryCode) { //checked first, as this is called for every airport pair in the world
+  def weeklyDemand(fromAirport : Airport, toAirport : Airport, relationship : Int) : Option[Double] = {
+    if (relationship <= HOSTILE_RELATIONSHIP && fromAirport.countryCode != toAirport.countryCode) {
       None
     } else {
       annualPassengersByRoute.get(fromAirport.iata).flatMap(_.get(toAirport.iata)).map(_ / 52.0 / 2 * TRAFFIC_SHARE / 4)

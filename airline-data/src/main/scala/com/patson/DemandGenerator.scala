@@ -325,7 +325,7 @@ object DemandGenerator {
       }
 
       //the formula is far too low for some places, so use real traffic there. Never lowers the demand
-      RealRouteDemand.weeklyDemand(fromAirport, toAirport, passengerType).foreach { realDemand =>
+      RealRouteDemand.weeklyDemand(fromAirport, toAirport, relationship).foreach { realDemand =>
         adjustedDemand = Math.max(adjustedDemand, realDemand)
       }
       

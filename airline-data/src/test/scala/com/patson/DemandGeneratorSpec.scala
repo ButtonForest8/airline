@@ -31,10 +31,18 @@ class DemandGeneratorSpec extends WordSpecLike with Matchers {
     }
     "cover other countries, also those with only a national total".in {
       def weekly(iata1 : String, iata2 : String, countryCode : String) =
-        RealRouteDemand.weeklyDemand(airport(iata1, countryCode, 0, 0, 1000000, 5), airport(iata2, countryCode, 5, 5, 1000000, 6), PassengerType.BUSINESS).getOrElse(0.0) * 4
+        RealRouteDemand.weeklyDemand(airport(iata1, countryCode, 0, 0, 1000000, 5), airport(iata2, countryCode, 5, 5, 1000000, 6), relationship = 5).getOrElse(0.0) * 4
       weekly("MEL", "SYD", "AU").should(be >= 25000.0 and be <= 26500.0)
       weekly("CGH", "SDU", "BR").should(be >= 8000.0 and be <= 16000.0)
       weekly("NBO", "MBA", "KE").should(be >= 1000.0 and be <= 4500.0)
+    }
+    "cover international routes, unless the countries are hostile".in {
+      val alicante = airport("ALC", "ES", 38.28, -0.56, 1000000, 7)
+      def weekly(relationship : Int) = RealRouteDemand.weeklyDemand(oslo, alicante, relationship).map(_ * 4)
+      weekly(0).get.should(be >= 1200.0 and be <= 1450.0)
+      weekly(-2) shouldBe weekly(0)
+      weekly(-3) shouldBe None
+      DemandGenerator.computeDemandBetweenAirports(oslo, alicante, -4, PassengerType.TOURIST).total shouldBe 0
     }
     "list every route once with a source".in {
       val source = scala.io.Source.fromInputStream(getClass.getResourceAsStream("/real-route-passengers.csv"), "UTF-8")

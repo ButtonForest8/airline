@@ -727,7 +727,7 @@ function search(event, input, retry) {
     var resultContainer = input.closest('div.searchInput').siblings('div.searchResult')
     var searchType = input.closest('div.searchInput').data('searchType')
     var phrase = input.val()
-	var url = "search-" + searchType + "?input=" + phrase
+	var url = "search-" + searchType + "?input=" + encodeURIComponent(phrase)
     if (currentSearchAjax) {
         currentSearchAjax.abort()
     }

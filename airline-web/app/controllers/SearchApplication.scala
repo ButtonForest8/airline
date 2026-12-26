@@ -21,12 +21,12 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
   implicit object AirportSearchResultWrites extends Writes[AirportSearchResult] {
     def writes(airportSearchResult : AirportSearchResult) : JsValue = {
       Json.obj(
-        "airportId" -> airportSearchResult.getId,
-        "airportName" -> airportSearchResult.getName,
-        "airportIata" -> airportSearchResult.getIata,
-        "airportCity" -> airportSearchResult.getCity,
-        "countryCode" -> airportSearchResult.getCountryCode,
-        "score" -> airportSearchResult.getScore)
+        "airportId" -> airportSearchResult.airport.id,
+        "airportName" -> airportSearchResult.airport.name,
+        "airportIata" -> airportSearchResult.airport.iata,
+        "airportCity" -> airportSearchResult.airport.city,
+        "countryCode" -> airportSearchResult.airport.countryCode,
+        "score" -> airportSearchResult.score)
 
     }
   }
@@ -34,38 +34,32 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
   implicit object CountrySearchResultWrites extends Writes[CountrySearchResult] {
     def writes(countrySearchResult : CountrySearchResult) : JsValue = {
       Json.obj(
-        "countryName" -> countrySearchResult.getName,
-        "countryCode" -> countrySearchResult.getCountryCode,
-        "score" -> countrySearchResult.getScore)
+        "countryName" -> countrySearchResult.country.name,
+        "countryCode" -> countrySearchResult.country.countryCode,
+        "score" -> countrySearchResult.score)
     }
   }
 
   implicit object ZoneSearchResultWrites extends Writes[ZoneSearchResult] {
     def writes(result : ZoneSearchResult) : JsValue = {
       Json.obj(
-        "zoneName" -> result.getName,
-        "zone" -> result.getZone,
-        "score" -> result.getScore)
+        "zoneName" -> result.name,
+        "zone" -> result.zone,
+        "score" -> result.score)
     }
   }
 
-  class AirlineSearchResultWrites(searchString : String) extends Writes[AirlineSearchResult] {
+  implicit object AirlineSearchResultWrites extends Writes[AirlineSearchResult] {
     def writes(result : AirlineSearchResult) : JsValue = {
 
       var jsonResult = Json.obj(
-        "airlineName" -> result.getAirline.name,
-        "airlineCode" -> result.getAirline.getAirlineCode(),
-        "airlineId" -> result.getAirline.id,
-        "score" -> result.getScore)
+        "airlineName" -> result.airline.name,
+        "airlineCode" -> result.airline.getAirlineCode(),
+        "airlineId" -> result.airline.id,
+        "score" -> result.score)
 
-      if (result.isPreviousNameMatch) {
-        var namesJson = Json.arr()
-        result.getAirline.previousNames.foreach { previousName =>
-          if (!previousName.equalsIgnoreCase(result.getAirline.name) && previousName.toLowerCase().contains(searchString.toLowerCase())) {
-            namesJson = namesJson.append(JsString(previousName))
-          }
-        }
-        jsonResult = jsonResult + ("previousNames" -> namesJson)
+      if (result.previousNames.nonEmpty) {
+        jsonResult = jsonResult + ("previousNames" -> Json.toJson(result.previousNames))
       }
       jsonResult
     }
@@ -74,9 +68,9 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
   implicit object AllianceSearchResultWrites extends Writes[AllianceSearchResult] {
     def writes(result : AllianceSearchResult) : JsValue = {
       Json.obj(
-        "allianceName" -> result.getAllianceName,
-        "allianceId" -> result.getAllianceId,
-        "score" -> result.getScore)
+        "allianceName" -> result.allianceName,
+        "allianceId" -> result.allianceId,
+        "score" -> result.score)
     }
   }
 
@@ -234,12 +228,11 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
   }
 
 
-  import scala.jdk.CollectionConverters._
   def searchAirport(input : String) = Action {
     if (input.length < 3) {
       Ok(Json.obj("message" -> "Search with at least 3 characters"))
     } else {
-      val result: List[AirportSearchResult] = SearchUtil.searchAirport(input).asScala.toList
+      val result: List[AirportSearchResult] = SearchUtil.searchAirport(input)
       if (result.isEmpty) {
         Ok(Json.obj("message" -> "No match"))
       } else {
@@ -252,7 +245,7 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
     if (input.length < 2) {
       Ok(Json.obj("message" -> "Search with at least 2 characters"))
     } else {
-      val result: List[CountrySearchResult] = SearchUtil.searchCountry(input).asScala.toList
+      val result: List[CountrySearchResult] = SearchUtil.searchCountry(input)
       if (result.isEmpty) {
         Ok(Json.obj("message" -> "No match"))
       } else {
@@ -265,7 +258,7 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
     if (input.length < 2) {
       Ok(Json.obj("message" -> "Search with at least 2 characters"))
     } else {
-      val result: List[ZoneSearchResult] = SearchUtil.searchZone(input).asScala.toList
+      val result: List[ZoneSearchResult] = SearchUtil.searchZone(input)
       if (result.isEmpty) {
         Ok(Json.obj("message" -> "No match"))
       } else {
@@ -278,11 +271,11 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
     if (input.length < 2) {
       Ok(Json.obj("message" -> "Search with at least 3 characters"))
     } else {
-      val result: List[AirlineSearchResult] = SearchUtil.searchAirline(input).asScala.toList
+      val result: List[AirlineSearchResult] = SearchUtil.searchAirline(input)
       if (result.isEmpty) {
         Ok(Json.obj("message" -> "No match"))
       } else {
-        Ok(Json.obj("entries" -> Json.toJson(result)(Writes.list(new AirlineSearchResultWrites(input)))))
+        Ok(Json.obj("entries" -> Json.toJson(result)))
       }
     }
   }
@@ -291,7 +284,7 @@ class SearchApplication @Inject()(cc: ControllerComponents) extends AbstractCont
     if (input.length < 2) {
       Ok(Json.obj("message" -> "Search with at least 3 characters"))
     } else {
-      val result: List[AllianceSearchResult] = SearchUtil.searchAlliance(input).asScala.toList
+      val result: List[AllianceSearchResult] = SearchUtil.searchAlliance(input)
       if (result.isEmpty) {
         Ok(Json.obj("message" -> "No match"))
       } else {

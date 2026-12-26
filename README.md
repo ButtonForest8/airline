@@ -59,7 +59,7 @@ After pulling or making changes under `airline-data`, run the `publishLocal` com
 
 Stop the web process with Ctrl-C (and the simulation too, if you started it). `docker compose down` stops MySQL but preserves its named data volume, so your game is still there next time. The Compose credentials are for local development only.
 
-Optional: Elasticsearch 7.x is needed for flight search. Airport image search and password-reset email need additional Google/API configuration; they are not required for a basic preview.
+Optional: airport image search and password-reset email need additional Google/API configuration; they are not required for a basic preview.
 
 ### Existing database update: corporate bonds
 

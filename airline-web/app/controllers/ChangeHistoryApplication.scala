@@ -14,19 +14,6 @@ import scala.collection.mutable.ListBuffer
 
 class ChangeHistoryApplication @Inject()(cc: ControllerComponents) extends AbstractController(cc) {
   var currentCycle : Int = 0
-  implicit object AirportSearchResultWrites extends Writes[AirportSearchResult] {
-    def writes(airportSearchResult : AirportSearchResult) : JsValue = {
-      Json.obj(
-        "airportId" -> airportSearchResult.getId,
-        "airportName" -> airportSearchResult.getName,
-        "airportIata" -> airportSearchResult.getIata,
-        "airportCity" -> airportSearchResult.getCity,
-        "countryCode" -> airportSearchResult.getCountryCode,
-        "score" -> airportSearchResult.getScore)
-
-    }
-  }
-
   implicit object LinkChangeWrites extends Writes[LinkChange] {
     def writes(linkChange : LinkChange) : JsValue = {
       var priceJson = Json.obj()

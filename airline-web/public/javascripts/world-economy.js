@@ -61,9 +61,9 @@ function showWorldEconomyState() {
 		var $value = $("<div class='value'></div>").text(value).appendTo($row)
 		if (note) $("<span class='note'></span>").text(note).appendTo($value)
 	}
-	addEffect("Business travelers", toChangeText(current.business), "who want to fly, compared to normal")
-	addEffect("Tourists", toChangeText(current.tourist), "who want to fly, compared to normal")
-	addEffect("Earned per ticket", toChangeText(current.fares), "compared to your ticket prices")
+	addEffect("Business travelers", toChangeText(current.business))
+	addEffect("Tourists", toChangeText(current.tourist))
+	addEffect("Earned per ticket", (100 + Math.round(current.fares)) + "%", "of your ticket price")
 	if (latest.oilPrice) addEffect("Oil price", "$" + latest.oilPrice.toFixed(2), "a barrel, normally about $" + worldEconomy.normalOilPrice)
 	if (latest.interestRate) addEffect("Interest rate (SOFR)", (latest.interestRate * 100).toFixed(2) + "%", "before the margin for your credit rating")
 	if (worldEconomy.creditStress > 0) addEffect("Extra margin on new debt", "+" + (worldEconomy.creditStress * 100).toFixed(2) + "%", "as lenders are nervous")
@@ -74,11 +74,11 @@ function showWorldEconomyState() {
 function getEconomyAdvice(current) {
 	var fareChange = Math.round(current.fares)
 	if (fareChange < 0) {
-		return "You sell more tickets at a discount, so you earn " + Math.abs(fareChange) + "% less on every ticket than its price says. There is no need to change your prices."
+		return "More tickets are sold at a discount now, so you earn " + Math.abs(fareChange) + "% less per ticket than the price you set. This recovers with the economy, so there is no need to change your prices."
 	} else if (fareChange > 0) {
-		return "Discounts are rare, so you earn " + fareChange + "% more on every ticket than its price says. There is no need to change your prices."
+		return "Discounts are rare now, so you earn " + fareChange + "% more per ticket than the price you set. This changes with the economy, so there is no need to change your prices."
 	} else {
-		return "You earn what your ticket prices say."
+		return "The economy is close to normal, so you earn the full price you set for your tickets. In bad times you will earn a few percent less per ticket, and in a boom a few percent more."
 	}
 }
 

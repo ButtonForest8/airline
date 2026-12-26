@@ -18,8 +18,8 @@ class DemandGeneratorSpec extends WordSpecLike with Matchers {
     val sogndal = airport("SOG", "NO", 61.16, 7.14, 4360, 3)
 
     "be about a third of the real traffic".in {
-      totalDemand(oslo, tromso).should(be >= 3900 and be <= 4100)
-      totalDemand(oslo, sogndal).should(be >= 145 and be <= 155)
+      totalDemand(oslo, tromso).should(be >= 2050 and be <= 2300)
+      totalDemand(oslo, sogndal).should(be >= 100 and be <= 120)
     }
     "be the same in both directions".in {
       demand(oslo, tromso, PassengerType.BUSINESS) shouldBe demand(tromso, oslo, PassengerType.BUSINESS)
@@ -32,23 +32,30 @@ class DemandGeneratorSpec extends WordSpecLike with Matchers {
     "cover other countries, also those with only a national total".in {
       def weekly(iata1 : String, iata2 : String, countryCode : String) =
         RealRouteDemand.weeklyDemand(airport(iata1, countryCode, 0, 0, 1000000, 5), airport(iata2, countryCode, 5, 5, 1000000, 6), relationship = 5).getOrElse(0.0) * 4
-      weekly("MEL", "SYD", "AU").should(be >= 25000.0 and be <= 26500.0)
+      weekly("MEL", "SYD", "AU").should(be >= 21000.0 and be <= 24000.0)
       weekly("CGH", "SDU", "BR").should(be >= 8000.0 and be <= 16000.0)
       weekly("NBO", "MBA", "KE").should(be >= 1000.0 and be <= 4500.0)
     }
     "cover international routes, unless the countries are hostile".in {
       val alicante = airport("ALC", "ES", 38.28, -0.56, 1000000, 7)
       def weekly(relationship : Int) = RealRouteDemand.weeklyDemand(oslo, alicante, relationship).map(_ * 4)
-      weekly(0).get.should(be >= 1200.0 and be <= 1450.0)
+      weekly(0).get.should(be >= 950.0 and be <= 1150.0)
       weekly(-2) shouldBe weekly(0)
       weekly(-3) shouldBe None
       DemandGenerator.computeDemandBetweenAirports(oslo, alicante, -4, PassengerType.TOURIST).total shouldBe 0
     }
-    "list every route once with a source".in {
-      val source = scala.io.Source.fromInputStream(getClass.getResourceAsStream("/real-route-passengers.csv"), "UTF-8")
+    "count people who change planes from where they start to where they end".in {
+      val stavanger = airport("SVG", "NO", 58.88, 5.64, 300000, 8)
+      totalDemand(stavanger, tromso).should(be >= 250 and be <= 400)
+      val doha = airport("DOH", "QA", 25.27, 51.61, 0, 9)
+      val london = airport("LHR", "GB", 51.47, -0.45, 0, 10)
+      RealRouteDemand.weeklyDemand(doha, london, 0).get * 4 should be < 1200.0 //most of the 1.3 million passengers on these flights change planes in Doha
+    }
+    "list every route once".in {
+      val source = scala.io.Source.fromInputStream(getClass.getResourceAsStream("/real-journeys.csv"), "UTF-8")
       val routes = try source.getLines().drop(1).map(_.split(",")).toList finally source.close()
       routes.foreach { route =>
-        route.length shouldBe 5
+        route.length shouldBe 3
         route(0) should not be route(1)
         route(2).toInt should be > 0
       }

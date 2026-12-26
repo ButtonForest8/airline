@@ -1,9 +1,24 @@
 # Real route demand: what is still unadjusted
 
-Demand is at least a third of real traffic on the domestic and international routes in
-[real-route-passengers.csv](src/main/resources/real-route-passengers.csv), see
-[RealRouteDemand.scala](src/main/scala/com/patson/model/RealRouteDemand.scala). It never lowers the formula's demand.
-This is the list of what that does not cover, as of 2026-12-26.
+Demand between two airports is at least a third of the real number of travelers, see
+[RealRouteDemand.scala](../src/main/scala/com/patson/model/RealRouteDemand.scala). It never lowers the formula's demand.
+
+## From flights to journeys
+
+Most statistics count passengers per flight ([flight-passengers.csv](flight-passengers.csv), with the source of every route). Someone who flies
+Stavanger-Oslo-Tromso is on two flights, and never counts as Stavanger-Tromso. Used as demand, that would only make the hubs of the real world
+work. So [convert_to_journeys.py](convert_to_journeys.py) takes the people who change planes off the flights of each hub, and spreads them over
+the city pairs they could have traveled between. The game reads the result,
+[real-journeys.csv](../src/main/resources/real-journeys.csv). Run the script again after changing any of the files here.
+
+- [transfer-shares.csv](transfer-shares.csv) has the share of passengers who change planes at each airport. Only the ones marked "published" come
+  from airports or studies, the others are my estimates. Airports that are not listed have no transfers.
+- [transfer-shares-norway.csv](transfer-shares-norway.csv) has real shares per domestic route, from Statistics Norway table 08509 (2019).
+- How transfers are split over city pairs is a guess, based on population, income, detour, relationship and whether there are nonstop flights.
+- US domestic data already counts whole journeys. National totals that were spread by the formula are left as they are.
+- The numbers called "real" below are passengers on flights, so they are too high for hubs.
+
+This is the list of what that does not cover, as of 2026-12-27.
 
 All numbers are weekly round trips. One passenger in the game is a round trip, so yearly passengers in both directions
 / 104 is the real number, and / 312 is a third of it. "Game" is the demand of the formula alone, over all domestic routes.
@@ -56,7 +71,7 @@ Left alone on purpose, as real data only raises demand.
 ## International demand
 
 8,558 routes have data: Europe (to everywhere), the US, India, Brazil and Colombia, plus the busiest routes of Taipei and Bangkok and a few of
-the busiest in the world. On those routes the game had 41% of real traffic, and now has 56%. Countries at -3 or worse in the relationship
+the busiest in the world. On those routes the formula has 41% of the passengers on real flights. Countries at -3 or worse in the relationship
 table still have no traffic between them.
 
 - Not covered: Australia, New Zealand, China, most of Asia, the Middle East and Africa, except their routes to the places above. Canada and Latin
@@ -73,6 +88,6 @@ table still have no traffic between them.
 
 1. Add Australian international routes when data.gov.au is back.
 2. Make it easier to scale a route up to 10-20 weekly flights. That is very difficult in one negotiation now, but almost necessary with
-   this demand. See [NegotiationUtil.scala](../airline-web/app/controllers/NegotiationUtil.scala): every 3 extra flights add 1 to the difficulty,
+   this demand. See [NegotiationUtil.scala](../../airline-web/app/controllers/NegotiationUtil.scala): every 3 extra flights add 1 to the difficulty,
    and every flight above the threshold of the base level adds 1.5 to 2 more. Low base levels have low thresholds (short domestic: 4 + 2.5 per level).
 3. Check the profits of an airline based in a boosted country, such as Vietnam or New Zealand. Only an Oslo airline was simulated.

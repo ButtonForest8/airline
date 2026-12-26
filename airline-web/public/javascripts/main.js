@@ -235,9 +235,9 @@ function loadUser(isLogin) {
 	    	} else if (jqXHR.status == 400) {
 	    		showFloatMessage("Session expired. Please log in again")
 		    } else if (jqXHR.status == 403) {
-	    		showFloatMessage("You have been banned for violating the game rules. Please contact admins on Discord for assistance.")
+	    		showFloatMessage("You have been banned for violating the game rules. Please contact the game admin for assistance.")
 	    	} else {
-	    	    showFloatMessage("Error logging in, error code " + jqXHR.status + ". Please try again. Contact admins on Discord if the issue persists.")
+	    	    showFloatMessage("Error logging in, error code " + jqXHR.status + ". Please try again. Contact the game admin if the issue persists.")
 	            console.log(JSON.stringify(jqXHR));
 	            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
 	    	}
@@ -320,16 +320,32 @@ function centerMapOnHeadquarters() {
 	if (map && activeAirline && activeAirline.headquarterAirport) {
 		//the HQ base record has no coordinates, so look up its airport
 		$.getJSON("airports/" + activeAirline.headquarterAirport.airportId, function(airport) {
-			map.setCenter({lat: 20, lng: airport.longitude})
+			if ($.isEmptyObject(flightPaths)) { //nothing to overlook yet, so show the airports around the headquarters
+				map.setZoom(HOME_REGION_ZOOM)
+				map.setCenter({lat: airport.latitude, lng: airport.longitude})
+			} else {
+				map.setZoom(2)
+				map.setCenter({lat: 20, lng: airport.longitude})
+			}
 		})
 	}
+}
+
+var HOME_REGION_ZOOM = 5 //close enough for medium sized airports to show
+
+/** where the player probably is, going by the clock of the browser, so that the map does not open on an empty ocean */
+function guessPlayerRegion() {
+	var continent = ((Intl.DateTimeFormat().resolvedOptions().timeZone || "") + "/").split("/")[0]
+	var latitudes = { Europe: 50, America: 38, Asia: 28, Africa: 5, Australia: -30, Pacific: -20 }
+	var winterOffset = new Date(new Date().getFullYear(), 0, 1).getTimezoneOffset() //without daylight saving time, at least up north
+	return {lat: latitudes[continent] === undefined ? 40 : latitudes[continent], lng: -winterOffset / 4}
 }
 
 function initMap() {
 	initStyles()
   map = new mapAdapter.Map(document.getElementById('map'), {
-	center: {lat: 20, lng: 150.644},
-   	zoom : 2,
+	center: guessPlayerRegion(),
+   	zoom : 4.5,
    	minZoom : 2,
     styles: getMapStyles()
   });
@@ -634,8 +650,8 @@ function populateTooltips() {
 }
 function populateDelegatesTooltips() {
     var $html = $("<div></div>")
-    $html.append("<p>Gained by leveling up your airline. Airline grade is determined by reputation points.</p>")
-    $html.append("<p>Delegates conduct various tasks, such as Flight negotiations, Country relationship improvements, Advertisement campaigns etc.</p>")
+    $html.append("<p>You get more delegates each time your airline reaches a higher grade, which depends on its reputation.</p>")
+    $html.append("<p>Delegates improve relations with other countries and run advertising campaigns. Permission for new flights is paid for with lobbying money instead, and needs no delegates.</p>")
 
     addTooltipHtml($('.delegatesTooltip'), $html, {'width' : '350px'})
 }

@@ -3,13 +3,13 @@ package controllers
 import java.util.Calendar
 import com.patson.data._
 import com.patson.data.airplane.ModelSource
-import com.patson.model.airplane.{Airplane, LinkAssignment, LinkAssignments, Model}
+import com.patson.model.airplane.{Airplane, AirplaneConfiguration, LeasePricing, LinkAssignment, LinkAssignments, Model, ModelDiscount}
 import com.patson.model.history.LinkChange
 import com.patson.model.negotiation.LinkNegotiationDiscount
 import com.patson.model.event.{HighSpeedRailCompletion, Olympics}
 import com.patson.model.{FlightPreferenceType, _}
 import com.patson.util.{AirlineCache, AirplaneOwnershipCache, AirportCache, AllianceCache, CountryCache}
-import com.patson.{DemandGenerator, Util}
+import com.patson.{DemandGenerator, LeaseSimulation, Util}
 import controllers.AuthenticationObject.{AuthenticatedAirline, clientIp, getUserAirlineFromRequest}
 
 import javax.inject.Inject
@@ -521,30 +521,80 @@ class LinkApplication @Inject()(cc: ControllerComponents) extends AbstractContro
 
   def getOvertimeCompensation(airlineId : Int) = AuthenticatedAirline(airlineId) { request =>
     val incomingLink = request.body.asInstanceOf[AnyContentAsJson].json.as[Link]
-    val existingListOption = LinkSource.loadFlightLinkByAirportsAndAirline(incomingLink.from.id, incomingLink.to.id, airlineId)
+    val existingLinkOption = LinkSource.loadFlightLinkByAirportsAndAirline(incomingLink.from.id, incomingLink.to.id, airlineId)
 
-    val airline = request.user
-    val staffBreakdown : StaffBreakdown = incomingLink.getFutureOfficeStaffBreakdown
-    val staffRequiredByThisLink = staffBreakdown.total
-    val extraOvertimeCompensation = airline.getBases().find(_.airport.id == incomingLink.from.id) match {
+    Ok(Json.obj(
+      "extraOvertimeCompensation" -> getExtraOvertimeCompensation(request.user, incomingLink, existingLinkOption),
+      "staffBreakdown" -> incomingLink.getFutureOfficeStaffBreakdown,
+      "flightType" -> FlightType.label(Computation.getFlightType(incomingLink.from, incomingLink.to, incomingLink.distance))
+    ))
+  }
+
+  private def getExtraOvertimeCompensation(airline : Airline, plannedLink : Link, existingLinkOption : Option[Link]) : Int = {
+    airline.getBases().find(_.airport.id == plannedLink.from.id) match {
       case Some(base) =>
         val existingLinks = LinkSource.loadFlightLinksByFromAirportAndAirlineId(base.airport.id, airline.id, LinkSource.SIMPLE_LOAD)
         val existingStaffRequired = existingLinks.map(_.getFutureOfficeStaffRequired).sum
-        val newStaffRequired = existingStaffRequired - existingListOption.map(_.getFutureOfficeStaffRequired).getOrElse(0) + staffRequiredByThisLink
-        val extraCompensation = base.getOvertimeCompensation(newStaffRequired) - base.getOvertimeCompensation(existingStaffRequired)
-        if (extraCompensation > 0) { //then we should prompt warning of over limit
-          extraCompensation
-        } else {
-          0
-        }
+        val newStaffRequired = existingStaffRequired - existingLinkOption.map(_.getFutureOfficeStaffRequired).getOrElse(0) + plannedLink.getFutureOfficeStaffBreakdown.total
+        Math.max(0, base.getOvertimeCompensation(newStaffRequired) - base.getOvertimeCompensation(existingStaffRequired))
       case None => 0
     }
+  }
 
-    Ok(Json.obj(
-      "extraOvertimeCompensation" -> extraOvertimeCompensation,
-      "staffBreakdown" -> staffBreakdown,
-      "flightType" -> FlightType.label(Computation.getFlightType(incomingLink.from, incomingLink.to, incomingLink.distance))
-    ))
+  /**
+    * What the planned route would bring in a week, without saving anything. If no airplane is assigned yet, then this is
+    * for one new airplane of the selected model with as many flights as it can make
+    */
+  def getLinkForecast(airlineId : Int) = AuthenticatedAirline(airlineId) { request =>
+    val json = request.body.asInstanceOf[AnyContentAsJson].json
+    val airline = request.user
+    val incomingLink = json.as[Link].copy(airline = airline)
+    val assignedAirplanes = json.\("airplanes").as[Map[Airplane, Int]](AirplaneAssignmentsRead).filter(_._2 > 0)
+
+    ModelSource.loadModelById(json.\("model").as[Int]) match {
+      case None => NotFound
+      case Some(model) if model.range < incomingLink.distance => BadRequest("This model cannot reach that distance")
+      case _ if assignedAirplanes.keys.exists(_.owner.id != airlineId) => Forbidden
+      case Some(model) if assignedAirplanes.keys.exists(_.model.id != model.id) => BadRequest("The airplanes are not all of the selected model")
+      case _ if LinkClass.values.exists(linkClass => incomingLink.price(linkClass) < 0) => BadRequest("A ticket price cannot be negative")
+      case _ if LinkClass.values.exists(linkClass => incomingLink.price(linkClass) > incomingLink.standardPrice(linkClass) * MAX_PRICE_MULTIPLIER) =>
+        BadRequest(s"A ticket price cannot be more than $MAX_PRICE_MULTIPLIER times the standard price")
+      case Some(model) =>
+        val existingLinkOption = LinkSource.loadFlightLinkByAirportsAndAirline(incomingLink.from.id, incomingLink.to.id, airlineId)
+        existingLinkOption.foreach { existingLink => incomingLink.id = existingLink.id }
+        val ownershipInfo = AirplaneOwnershipCache.getOwnershipInfo(airlineId)
+        val flightMinutesRequired = Computation.calculateFlightMinutesRequired(model, incomingLink.distance)
+
+        def forecast(airplanes : Map[Airplane, Int]) : LinkForecast.Forecast = {
+          incomingLink.setAssignedAirplanes(airplanes.map { case (airplane, frequency) => (airplane, LinkAssignment(frequency, frequency * flightMinutesRequired)) })
+          val plannedLink = incomingLink.copy() //staff is computed only once per link
+          plannedLink.setAssignedAirplanes(incomingLink.getAssignedAirplanes())
+          LinkForecast.forecast(plannedLink, AirplaneSource.loadAirplaneLinkAssignmentsByOwner(airlineId), ownershipInfo,
+            getExtraOvertimeCompensation(airline, plannedLink, existingLinkOption))
+        }
+
+        val setupCost = if (existingLinkOption.isEmpty) Computation.getLinkCreationCost(incomingLink.from, incomingLink.to) else 0
+        var result = Json.obj("setupCost" -> setupCost)
+        if (assignedAirplanes.nonEmpty) {
+          result = result + ("assigned" -> Json.toJson(forecast(assignedAirplanes)))
+        } else {
+          val configurations = AirplaneSource.loadAirplaneConfigurationsByCriteria(List(("airline", airlineId), ("model", model.id)))
+          val configuration = configurations.find(_.isDefault).orElse(configurations.headOption).getOrElse(AirplaneConfiguration.default(airline, model))
+          val frequency = Computation.calculateMaxFrequency(model, incomingLink.distance)
+          val discountedModel = model.applyDiscount(ModelDiscount.getCombinedDiscountsByModelId(airlineId, model.id))
+          val boughtAirplane = Airplane(model, airline, 0, 0, Airplane.MAX_CONDITION, 0, model.price, configuration = configuration, home = incomingLink.from,
+            purchaseRate = discountedModel.price.toDouble / model.price)
+          result = result + ("bought" -> (Json.toJson(forecast(Map(boughtAirplane -> frequency))).as[JsObject] + ("price" -> JsNumber(discountedModel.price))))
+
+          if (LeasePricing.isLeasable(model)) {
+            val market = LeaseSimulation.loadMarket(CycleSource.loadCycle())
+            val lease = LeasePricing.sign(LeaseSimulation.lessorModel(model).price, LinkForecast.LEASE_TERM, market.sofr, market.discountRate, 0, false)
+            result = result + ("leased" -> (Json.toJson(forecast(Map(boughtAirplane.copy(lease = Some(lease)) -> frequency))).as[JsObject] +
+              ("weeklyRent" -> JsNumber(lease.weeklyRent)) + ("termWeeks" -> JsNumber(lease.termWeeks)) + ("deposit" -> JsNumber(lease.deposit))))
+          }
+        }
+        Ok(result)
+    }
   }
 
 

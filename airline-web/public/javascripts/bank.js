@@ -32,6 +32,7 @@ function showFinanceTab(tab, shareAction) {
 	$("#bankCanvas > .financePanel").hide().filter("[data-tab='" + tab + "']").show()
 	showShareAction(shareAction || activeShareAction)
 	drawFinanceCharts()
+	checkTutorial(tab)
 }
 
 function showShareAction(action) {
@@ -73,6 +74,7 @@ function loadEquityMarket() {
 					: "Listed without a ticker. Market price and valuation update each simulation cycle.")
 				: "Privately held. The figures below are estimates.")
 			$("#equityMarketCapLabel").text(market.listed ? "Market capitalization:" : "Estimated equity value:")
+			annotateTerms($("#equityMarketCapLabel").parent())
 			updateShareOverview(market)
 			$("#equityTicker").text(market.ticker || (market.listed ? "No ticker" : "Not listed"))
 			$("#equitySharePrice").text('$' + Number(market.sharePrice || (market.ipoOffer && market.ipoOffer.pricePerShare) || 0).toFixed(2))
@@ -185,6 +187,7 @@ function fillQuoteTable($table, rows) {
 		$row.append($("<div class='value'></div>").text(entry[1]))
 		$table.append($row)
 	})
+	annotateTerms($table)
 }
 
 function dollars(amount) {
@@ -410,13 +413,15 @@ function submitEquityBuyback() {
 	})
 }
 
+var EQUITY_ACTION_NAMES = { IPO: "IPO (first share sale)", SEASONED_EQUITY: "New shares sold", SHARE_BUYBACK: "Share buyback", DIVIDEND: "Dividend" }
+
 function updateEquityActionsTable(actions) {
 	var table = $("#equityActionsTable")
 	table.children(".table-row").remove()
 	$.each(actions, function(index, action) {
 		var row = $("<div class='table-row'></div>")
 		row.append($("<div class='cell'></div>").text(action.cycle))
-		row.append($("<div class='cell'></div>").text(action.type.replace(/_/g, " ")))
+		row.append($("<div class='cell'></div>").text(EQUITY_ACTION_NAMES[action.type] || action.type.replace(/_/g, " ")))
 		row.append($("<div class='cell'></div>").text(commaSeparateNumber(action.shares)))
 		row.append($("<div class='cell'></div>").text(
 			(action.cashAmount < 0 ? "-$" : "$") + commaSeparateNumber(Math.abs(action.cashAmount))
@@ -490,6 +495,7 @@ function fillTable(table, entries, emptyText, toCells) {
 	if (entries.length === 0) {
 		$table.append($("<div class='table-row'></div>").append(tableCell(emptyText)))
 	}
+	annotateTerms($table)
 }
 
 function bondChoice() {

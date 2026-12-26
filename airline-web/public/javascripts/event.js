@@ -47,7 +47,7 @@ function updateOlympicTable(sortProperty, sortOrder) {
         } else {
             row.append("<div class='cell'>(Voting)</div>")
         }
-		row.append("<div class='cell'>" + event.remainingDuration + " week(s)</div>")
+		row.append("<div class='cell'>" + event.remainingDuration + "</div>")
         var $statusDiv = $("<div class='cell'>" + event.status + "</div>")
         if (event.accomplished) {
             $statusDiv.append("<img src='assets/images/icons/12px/tick.png' style='vertical-align: middle; margin-left: 5px;' title='Goal accomplished'/>")

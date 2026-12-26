@@ -129,7 +129,7 @@ function getRankingRow(ranking, rankingType) {
 	}
 	var rankedValue = commaSeparateNumber(ranking.rankedValue)
 	if (rankingType == "FOUNDER_WEALTH" || rankingType == "MARKET_CAP" || rankingType == "FIRM_VALUE") {
-		rankedValue = "$" + rankedValue
+		rankedValue = "$" + commaSeparateNumber(Math.round(ranking.rankedValue))
 	}
 	row.append("<div class='cell' style='text-align: right;'>" + rankedValue + "</div>")
 	

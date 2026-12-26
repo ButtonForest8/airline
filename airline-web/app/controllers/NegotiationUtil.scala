@@ -423,7 +423,7 @@ object NegotiationUtil {
       finalRequirementValue < FREE_LINK_DIFFICULTY_THRESHOLD &&
       FlightType.getCategory(newLink.flightType) != FlightCategory.INTERCONTINENTAL
     ) {
-      return NegotiationUtil.NO_NEGOTIATION_REQUIRED.copy(remarks = Some(s"Free for first $FREE_LINK_THRESHOLD routes of freq <= $FREE_LINK_FREQUENCY_THRESHOLD (< $FREE_LINK_DIFFICULTY_THRESHOLD difficulty)"))
+      return NegotiationUtil.NO_NEGOTIATION_REQUIRED.copy(remarks = Some(s"No permission needed up to $FREE_LINK_FREQUENCY_THRESHOLD flights (first $FREE_LINK_THRESHOLD routes)"))
     }
 
     val info = NegotiationInfo(fromAirportRequirements, toAirportRequirements, fromAirportDiscounts, toAirportDiscounts, totalFromDiscount, totalToDiscount, finalRequirementValue, computeOdds(finalRequirementValue, Math.min(MAX_LOBBYING_POINTS, maxLobbyingPoints)))

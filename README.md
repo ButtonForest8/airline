@@ -194,6 +194,16 @@ The Office statements are IFRS-inspired rather than a complete IFRS implementati
 
 The Oil screen calls legacy fixed-volume oil contracts **jet fuel swaps** and shows a maturity curve. Each quote is the average spot price expected over the life of the swap, plus a risk spread, so the curve slopes down when fuel is expensive and up when it is cheap. This is a simplified in-game curve, not a live commodity-market feed.
 
+## Route forecast
+
+The planning panel shows a weekly forecast with 70%, 85% and 100% of the seats filled. `LinkForecast.scala` in `airline-web` gets the amounts from `LinkSimulation` itself, so a change to the cost formulas there shows up in the forecast after `publishLocal`. Two things differ from a route's weekly result: delays are an average instead of a draw, and overtime pay at the base is included. Demand is not predicted. Without an assigned aircraft it shows one new aircraft, bought or leased.
+
+## Tutorials and finance terms
+
+The tutorial cards are in `airline-web/public/html/tutorial.html`, and `checkTutorial` in `prompt.js` decides when each one appears. A card is shown once per airline; "Reset Tutorials" in the Office shows them again.
+
+Finance terms are explained in `airline-web/public/javascripts/glossary.js`. A label in a statement or on the financing screen that is listed under `labels` gets a dotted line and an explanation by itself. Elsewhere, add `data-term="<key>"` to the element.
+
 ## Banners
 Self notes, too much trouble for other people to set it up right now. Just do NOT enable the banner. (disabled by default, to enable change `bannerEnabled` in `application.conf`
 

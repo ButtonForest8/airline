@@ -81,6 +81,7 @@ function showOfficeTab(tab) {
 	$("#officeCanvas > .financePanel").hide().filter("[data-tab='" + tab + "']").show()
 	updateIncomeChart()
 	updateCashFlowChart()
+	checkTutorial(tab)
 }
 
 function openAirlineMetrics() {

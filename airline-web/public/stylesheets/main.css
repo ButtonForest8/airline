@@ -1534,3 +1534,43 @@ iframe.clip {
 #linksCanvas:has(> #sidePanel:not([style*="display: none"], [style*="display:none"])) .detailColumn {
     display: none;
 }
+
+/* so does the map, until a side panel opens next to it */
+@media (min-width: 641px) {
+    #worldMapCanvas:not(:has(> #sidePanel:not([style*="display: none"], [style*="display:none"]))) > #map {
+        width: 100%;
+    }
+}
+
+/* narrow columns whose titles would not fit otherwise */
+#airplaneModelSortHeader .cell, #usedAirplaneSortHeader .cell {
+    padding: 5px 2px;
+    font-size: 0.85em;
+}
+
+.planLinkPrice {
+    width: 44px;
+}
+
+#linkForecast {
+	margin: 10px 0;
+	line-height: 1.4;
+}
+
+#linkForecast .basis, #linkForecast .conclusion, #linkForecast .financing {
+	margin: 5px 0;
+}
+
+#linkForecast .total .cell {
+	font-weight: bold;
+}
+
+#linkForecast .notes {
+	margin: 5px 0;
+	padding-left: 18px;
+	list-style: disc;
+}
+
+#linkForecast .notes li {
+	margin-bottom: 4px;
+}

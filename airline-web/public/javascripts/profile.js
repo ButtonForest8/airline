@@ -15,6 +15,7 @@ function buildHqWithProfile() {
             updateAllPanels(activeAirline.id)
             $('#planLinkFromAirportId').val(activeAirline.headquarterAirport.airportId)
             loadAllCountries() //has a home country now, reload country info
+            centerMapOnHeadquarters()
             showWorldMap()
         },
         error: function(jqXHR, textStatus, errorThrown) {

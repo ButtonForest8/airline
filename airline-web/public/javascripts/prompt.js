@@ -106,10 +106,8 @@ function queueTutorialByJson(json) {
         htmlId = "tutorialAirlineGrade"
     } else if (category === "loyalist") {
         htmlId = "tutorialLoyalistMilestone"
-    } else if (category === "loyalist") {
-        htmlId = "trackingNotice"
     } else {
-        console.warn("Unhandled tutorial " + noticeJson)
+        console.warn("Unhandled tutorial " + JSON.stringify(json))
     }
 
     if (htmlId) {
@@ -233,6 +231,18 @@ function checkTutorial(flowId) {
             queueTutorial("tutorialFinance1")
             queueTutorial("tutorialFinance2")
             queueTutorial("tutorialFinance3")
+        } else if (flowId == "loans") {
+            queueTutorial("tutorialCovenants")
+        } else if (flowId == "bonds") {
+            queueTutorial("tutorialBonds")
+        } else if (flowId == "insolvency") {
+            queueTutorial("tutorialInsolvency")
+        } else if (flowId == "financials") {
+            queueTutorial("tutorialStatements1")
+            queueTutorial("tutorialStatements2")
+        } else if (flowId == "lease") {
+            queueTutorial("tutorialLease1")
+            queueTutorial("tutorialLease2")
         } else if (flowId == "oil") {
             queueTutorial("tutorialOilIntro1")
             queueTutorial("tutorialOilIntro2")
@@ -241,14 +251,10 @@ function checkTutorial(flowId) {
             queueTutorial("tutorialSetupLink2")
             queueTutorial("tutorialSetupLink3")
         } else if (flowId == "negotiation") {
-            queueTutorial("tutorialNegotiation1")
-            queueTutorial("tutorialNegotiation2")
-            queueTutorial("tutorialNegotiation3")
-            queueTutorial("tutorialNegotiation4")
-            queueTutorial("tutorialNegotiation5")
+            queueTutorial("tutorialLobbying1")
+            queueTutorial("tutorialLobbying2")
         } else if (flowId == "search") {
             queueTutorial("tutorialSearch1")
-            queueTutorial("tutorialSearch2")
         }
     }
 }

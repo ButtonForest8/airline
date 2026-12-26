@@ -11,3 +11,58 @@
     position: absolute;
 }
 
+/* finance terms with an explanation, see glossary.js */
+[data-term] {
+    border-bottom: 1px dotted currentColor;
+    cursor: help;
+}
+#termPopup {
+    display: none;
+    position: fixed;
+    z-index: 20; /* above every modal */
+    max-width: min(340px, 90vw);
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background-color: rgba(20, 24, 32, 0.96);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+    text-shadow: none;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+}
+#termPopup b {
+    display: block;
+    margin-bottom: 4px;
+}
+.glossaryButton {
+    margin: 0 10px;
+    padding: 4px 10px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9em;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.financeTabs .glossaryButton {
+    margin-left: auto;
+    align-self: center;
+}
+#glossaryModal .glossaryFilter {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 10px 0;
+}
+#glossaryModal .glossaryList {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+#glossaryModal .glossaryEntry {
+    padding: 6px 0;
+    line-height: 1.45;
+}

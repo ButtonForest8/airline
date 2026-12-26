@@ -104,6 +104,7 @@
 	<script src='@routes.Assets.versioned("javascripts/profile.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/settings.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/prompt.js")'></script>
+	<script src='@routes.Assets.versioned("javascripts/glossary.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/pending-action.js")'></script>
     <script src='@routes.Assets.versioned("javascripts/map-style.js")'></script>
 	<script src='@routes.Assets.versioned("javascripts/color-scheme.js")'></script>
@@ -954,6 +955,17 @@
 											</span>
 										</div>
 									</div>
+								</div>
+								<div id="linkForecast" style="display: none;">
+									<h4>Weekly Forecast</h4>
+									<div class="basis"></div>
+									<div class="financing">
+										<div class="button" data-financing="bought" onclick="switchLinkForecastFinancing('bought')">Bought</div>
+										<div class="button" data-financing="leased" onclick="switchLinkForecastFinancing('leased')">Leased</div>
+									</div>
+									<div class="table data forecastTable" style="width: 100%;"></div>
+									<div class="conclusion"></div>
+									<ul class="notes"></ul>
 								</div>
 								<div class="linkRejection warning">
 									<div><img src='@routes.Assets.versioned("images/icons/prohibition.png")'><span id="linkRejectionReason"></span></div>
@@ -1993,12 +2005,13 @@
                             <div class="controllers" style="width: 95%; margin-bottom: 5px;">
                                 <div class="table" style="width: 45%; float: left;">
                                     <div class="table-header sheetOptions">
-                                        <div class="cell clickable selected" data-type="income" onclick="selectSheet($(this), $('#incomeSheet'))">Income Sheet</div>
+                                        <div class="cell clickable selected" data-type="income" onclick="selectSheet($(this), $('#incomeSheet'))">Income Statement</div>
                                         <div class="cell clickable" data-type="balance" onclick="selectSheet($(this), $('#balanceSheet'))">Balance Sheet</div>
-                                        <div class="cell clickable" data-type="cashFlow" onclick="selectSheet($(this), $('#cashFlowSheet'))">Cash Flow Sheet</div>
+                                        <div class="cell clickable" data-type="cashFlow" onclick="selectSheet($(this), $('#cashFlowSheet'))">Cash Flow Statement</div>
                                     </div>
                                 </div>
                                 <div style="display: flex; align-items: center; float: right;">
+                                    <button type="button" class="glossaryButton" onclick="showGlossary()">Finance dictionary</button>
                                     <img src='@routes.Assets.versioned("images/icons/arrow-180.png")' class="button" onclick="officeHistoryStep(-1)"/>
                                     &nbsp;
                                     <select class="select-css period" onchange="changeOfficePeriod($(this).val())">
@@ -2019,7 +2032,7 @@
 								<div style="height: 100%; float: left; padding-right: 10px; box-sizing: border-box;" class="verticalGroup">
 									<div class="table data section" style="width: 100%;">
 										<h4>Income Statement</h4>
-										<label style="font-size: 0.85em;" title="Treat lease rent as an operating expense, as airlines reported before 2019"><input type="checkbox" id="preIfrs16Toggle" onchange="updateIncomeSheet(displayedIncome)"> Show before IFRS 16</label>
+										<label style="font-size: 0.85em;" title="Treat lease rent as an operating expense, as airlines reported before 2019"><input type="checkbox" id="preIfrs16Toggle" onchange="updateIncomeSheet(displayedIncome)"> Show before <span data-term="ifrs16">IFRS 16</span></label>
 										<div class="table-row">
 											<div class="cell">Operating Revenue:</div>
 											<div id="totalRevenue" class="cell" style="text-align: right;"></div>
@@ -2704,6 +2717,7 @@
 						<button type="button" class="financeTab" role="tab" data-tab="shares" onclick="showFinanceTab('shares')">Shares<span class="financeTabFigure" id="financeShares">-</span></button>
 						<button type="button" class="financeTab" role="tab" data-tab="credit" onclick="showFinanceTab('credit')">Credit Rating<span class="financeTabFigure" id="financeCredit">-</span></button>
 						<button type="button" class="financeTab" role="tab" data-tab="insolvency" onclick="showFinanceTab('insolvency')">Insolvency<span class="financeTabFigure" id="financeInsolvency">-</span></button>
+						<button type="button" class="glossaryButton" onclick="showGlossary()">Finance dictionary</button>
 					</div>
 
 					<div class="financePanel" role="tabpanel" data-tab="overview">
@@ -3358,7 +3372,7 @@
 						<div class="table data section" id="passengerRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Passenger</div>
 							</div>
@@ -3366,7 +3380,7 @@
 						<div class="table data section" id="linkProfitRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Route Weekly Profit</div>
 							</div>
@@ -3374,7 +3388,7 @@
 						<div class="table data section" id="internationPaxRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airports</div>
 								<div class="cell" style="width: 30%" align="right">Intl. Flight Weekly Pax</div>
 							</div>
@@ -3382,7 +3396,7 @@
 						<div class="table data section" id="airportRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airport</div>
 								<div class="cell" style="width: 30%" align="right">Total Weekly Passengers</div>
 							</div>
@@ -3390,7 +3404,7 @@
 						<div class="table data section" id="aviationHubRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airport</div>
 								<div class="cell" style="width: 30%" align="right">Aviation Hub Level</div>
 							</div>
@@ -3398,7 +3412,7 @@
 						<div class="table data section" id="linkCountRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Total Flight Routes</div>
 							</div>
@@ -3406,7 +3420,7 @@
 						<div class="table data section" id="passengerRankAs" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Passenger (Asia)</div>
 							</div>
@@ -3414,7 +3428,7 @@
 						<div class="table data section" id="passengerRankEu" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Passenger (Europe)</div>
 							</div>
@@ -3422,7 +3436,7 @@
 						<div class="table data section" id="passengerRankSa" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Passenger (South America)</div>
 							</div>
@@ -3432,7 +3446,7 @@
 						<div class="table data section" id="founderWealthRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Founder's Wealth</div>
 							</div>
@@ -3440,7 +3454,7 @@
 						<div class="table data section" id="marketCapRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Listed Airline / Ticker</div>
 								<div class="cell" style="width: 30%" align="right">Market Capitalization</div>
 							</div>
@@ -3448,7 +3462,7 @@
 						<div class="table data section" id="firmValueRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Listed Airline / Ticker</div>
 								<div class="cell" style="width: 30%" align="right">Firm Value (Equity + Debt)</div>
 							</div>
@@ -3456,7 +3470,7 @@
 						<div class="table data section" id="passengerMileRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Passenger Miles</div>
 							</div>
@@ -3464,7 +3478,7 @@
 						<div class="table data section" id="reputationRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Airline Reputation</div>
 							</div>
@@ -3472,7 +3486,7 @@
 						<div class="table data section" id="domesticPaxRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airports</div>
 								<div class="cell" style="width: 30%" align="right">Domestic Flight Weekly Pax</div>
 							</div>
@@ -3480,7 +3494,7 @@
 						<div class="table data section" id="loungeRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Lounge Visitors</div>
 							</div>
@@ -3488,7 +3502,7 @@
 						<div class="table data section" id="serviceQualityRank" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Service Quality</div>
 							</div>
@@ -3496,7 +3510,7 @@
 						<div class="table data section" id="passengerRankNa" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Passenger (North America)</div>
 							</div>
@@ -3504,7 +3518,7 @@
 						<div class="table data section" id="passengerRankOc" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Passenger (Oceania)</div>
 							</div>
@@ -3512,7 +3526,7 @@
 						<div class="table data section" id="passengerRankAf" style="width: 95%">
 							<div class="table-header">
 								<div class="cell" style="width: 10%">Rank</div>
-								<div class="cell" style="width: 10%">Movement</div>
+								<div class="cell" style="width: 10%">Change</div>
 								<div class="cell" style="width: 50%">Airline</div>
 								<div class="cell" style="width: 30%" align="right">Weekly Passenger (Africa)</div>
 							</div>
@@ -4055,7 +4069,7 @@
 								<div class="table-header">
 									<div class="cell clickable selected" style="width: 15%" data-sort-property="startCycle" data-sort-order="descending" onclick="toggleOlympicTableSortOrder($(this))">Start Week</div>
 									<div class="cell clickable" style="width: 30%" data-sort-property="hostCity" data-sort-order="descending" onclick="toggleOlympicTableSortOrder($(this))">Host City</div>
-									<div class="cell" style="width: 15%">Remaining Duration</div>
+									<div class="cell" style="width: 15%">Weeks Left</div>
 									<div class="cell" style="width: 40%">Status</div>
 								</div>
 							</div>
@@ -5223,8 +5237,8 @@
 				  </span>
 			  </h4>
 			  <div class="glow error">
-				  Application difficulty exceeds the affordable lobbying budget. Reduce frequency, choose another airport or improve relationships.<br/>
-				  Hover over the Red Cross icon above for details.
+				  <span class="tooDifficultReason"></span><br/>
+				  Point at the red cross above to see what makes it difficult.
 			  </div>
 			  <h4 style="margin-bottom: 10px; margin-top: 30px;">Lobbying application</h4>
 			  <div class="section">
@@ -6438,6 +6452,16 @@
 
 
 <!--  end profiles-->
+
+    <div id="glossaryModal" class="modal">
+		<div class="modal-content" style="width: 640px;">
+			<span class="close" onclick="closeModal($('#glossaryModal'))">&times;</span>
+			<h4>Finance Dictionary</h4>
+			<input type="search" class="glossaryFilter" placeholder="Search, for example EBITDA" aria-label="Search the dictionary" oninput="filterGlossary($(this).val())">
+			<div class="glossaryList"></div>
+			<div class="glossaryEmpty remarks" style="display: none;">Nothing found.</div>
+		</div>
+	</div>
 
     <div id="tutorialHtml"></div>
     <div id="noticeHtml"></div>

@@ -40,7 +40,7 @@ function promptLeaseAirplane(modelId, fromPlanLink, explicitHomeAirportId) {
             $modal.data({ modelId : modelId, fromPlanLink : fromPlanLink })
             $modal.find('.modelName').text(model.name)
             updateFleetVarietyNote($modal.find('.fleetVarietyNote'), model)
-            $modal.find('.delivery').text(quote.deliveryTime == 0 ? "immediate" : quote.deliveryTime + " weeks")
+            $modal.find('.delivery').text(quote.deliveryTime == 0 ? "immediate" : quote.deliveryTime + (quote.deliveryTime == 1 ? " week" : " weeks"))
                 .toggleClass('warning', quote.deliveryTime != 0)
             $modal.find('.quantity').val(1)
             $modal.find('.autoRenew').prop('checked', true)
@@ -71,6 +71,7 @@ function promptLeaseAirplane(modelId, fromPlanLink, explicitHomeAirportId) {
             loadLeaseConfigurations(modelId, model)
             updateLeaseSummary()
             $modal.fadeIn(200)
+            checkTutorial('lease')
         },
         error: function(jqXHR, textStatus, errorThrown) {
             console.log("AJAX error: " + textStatus + ' : ' + errorThrown)

@@ -957,6 +957,25 @@ var spaceMultipliers = null
 var existingLink
 //var existingLinkModelId = 0
 
+/** moves the map so that both ends of a planned route are in view */
+function showRouteOnMap(link) {
+	var west = Math.min(link.fromLongitude, link.toLongitude)
+	var east = Math.max(link.fromLongitude, link.toLongitude)
+	if (east - west > 180) { //shorter across the date line
+		var newEast = west + 360
+		west = east
+		east = newEast
+	}
+	setTimeout(function() { //the side panel opens first and takes half of the map
+		if (!$('#map').is(':visible')) return
+		map.resize()
+		map.fitBounds([
+			{lat: Math.min(link.fromLatitude, link.toLatitude), lng: west},
+			{lat: Math.max(link.fromLatitude, link.toLatitude), lng: east}
+		], 80)
+	}, 300)
+}
+
 function updatePlanLinkInfo(linkInfo, isRefresh) {
 	$('#planLinkFromAirportName').attr("onclick", "showAirportDetails(" + linkInfo.fromAirportId + ")").html(getCountryFlagImg(linkInfo.fromCountryCode) + getAirportText(linkInfo.fromAirportCity, linkInfo.fromAirportCode))
 	if (activeAirline.baseAirports.length > 1) { //only allow changing from airport if this is a new link and there are more than 1 base
@@ -1086,6 +1105,7 @@ function updatePlanLinkInfo(linkInfo, isRefresh) {
 		//set the temp path
 		tempPath = drawFlightPath(tempLink, '#2658d3')
 		highlightPath(tempPath.path, false)
+		if (!isRefresh) showRouteOnMap(tempLink)
 	} else {
 		//selectLinkFromMap(linkInfo.existingLink.id, true)
 		highlightLink(linkInfo.existingLink.id, false)
@@ -1147,6 +1167,7 @@ function updatePlanLinkInfo(linkInfo, isRefresh) {
                 $(this).val(Math.floor(inputPrice))
             }
         }
+        updateLinkForecast()
 	})
 
 
@@ -1290,6 +1311,7 @@ function updatePrice(percentage) {
 	$('#planLinkEconomyPrice').val(Math.round(planLinkInfo.suggestedPrice.economy * percentage))
 	$('#planLinkBusinessPrice').val(Math.round(planLinkInfo.suggestedPrice.business * percentage))
 	$('#planLinkFirstPrice').val(Math.round(planLinkInfo.suggestedPrice.first * percentage))
+	updateLinkForecast()
 }
 
 function updateFrequencyBar(frequencyBar, valueContainer, airplane, currentFrequency) {
@@ -1370,10 +1392,11 @@ function updatePlanLinkInfoWithModelSelected(newModelId, assignedModelId, isRefr
 		updateFrequencyDetail(thisModelPlanLinkInfo)
 
 		var serviceLevelBar = $("#serviceLevelBar")
-		generateImageBar(serviceLevelBar.data("emptyIcon"), serviceLevelBar.data("fillIcon"), 5, serviceLevelBar, $("#planLinkServiceLevel"))
+		generateImageBar(serviceLevelBar.data("emptyIcon"), serviceLevelBar.data("fillIcon"), 5, serviceLevelBar, $("#planLinkServiceLevel"), null, null, updateLinkForecast)
 		$("#planLinkExtendedDetails").show()
 	} else {
 		$("#planLinkExtendedDetails").hide()
+		$("#linkForecast").hide()
 	}
 }
 //Merge UI change (though temp) to the data loaded from api service
@@ -1584,6 +1607,7 @@ function updateTotalValues() {
         enableButton($("#planLinkDetails .modifyLink"))
     }
     getLinkStaffingInfo()
+    updateLinkForecast()
 
     $('#planLinkEstimatedDifficulty').remove('.remarks')
     getLinkNegotiation(function(result) {
@@ -1713,6 +1737,155 @@ function deleteLink() {
 	            console.log("AJAX error: " + textStatus + ' : ' + errorThrown);
 	    }
 	});
+}
+
+var linkForecast
+var linkForecastFinancing = 'leased' //for an airplane the player does not have yet
+var linkForecastDetailed = false
+var linkForecastTimer
+var linkForecastRequestCount = 0
+
+/** what the route would bring in a week with the current choices in the planning panel */
+function updateLinkForecast() {
+	clearTimeout(linkForecastTimer)
+	linkForecastTimer = setTimeout(loadLinkForecast, 200) //several things change at once when another model is selected
+}
+
+function loadLinkForecast() {
+	var requestId = ++ linkForecastRequestCount
+	var linkData = {
+		"fromAirportId" : parseInt($("#planLinkFromAirportId").val()),
+		"toAirportId" : parseInt($("#planLinkToAirportId").val()),
+		"airplanes" : getAssignedAirplaneFrequencies(),
+		"airlineId" : activeAirline.id,
+		"price" : { "economy" : parseInt($("#planLinkEconomyPrice").val()), "business" : parseInt($("#planLinkBusinessPrice").val()), "first" : parseInt($("#planLinkFirstPrice").val())},
+		"model" : parseInt($("#planLinkModelSelect").val()),
+		"rawQuality" : parseInt($("#planLinkServiceLevel").val()) * 20
+	}
+	if (!linkData.model || isNaN(linkData.price.economy) || isNaN(linkData.price.business) || isNaN(linkData.price.first)) {
+		$('#linkForecast').hide()
+		return
+	}
+	$.ajax({
+		type: 'POST',
+		url: "airlines/" + activeAirline.id + "/link-forecast",
+		data: JSON.stringify(linkData),
+		contentType: 'application/json; charset=utf-8',
+		dataType: 'json',
+		success: function(result) {
+			if (requestId != linkForecastRequestCount) return //there is a newer one on its way
+			linkForecast = result
+			showLinkForecast()
+		},
+		error: function(jqXHR) {
+			if (requestId != linkForecastRequestCount) return
+			linkForecast = null
+			$('#linkForecast .basis').text(jqXHR.status == 400 && jqXHR.responseText.length < 200 ? jqXHR.responseText : "The forecast is not available right now")
+			$('#linkForecast .financing').hide()
+			$('#linkForecast .forecastTable, #linkForecast .conclusion, #linkForecast .notes').empty()
+			$('#linkForecast').show()
+		}
+	})
+}
+
+function switchLinkForecastFinancing(financing) {
+	linkForecastFinancing = financing
+	showLinkForecast()
+}
+
+function toggleLinkForecastDetails() {
+	linkForecastDetailed = !linkForecastDetailed
+	showLinkForecast()
+}
+
+function showLinkForecast() {
+	if (!linkForecast) return
+	var isLeased = !linkForecast.assigned && linkForecast.leased && linkForecastFinancing == 'leased'
+	var forecast = linkForecast.assigned || (isLeased ? linkForecast.leased : linkForecast.bought)
+	var modelName = planLinkInfoByModel[$("#planLinkModelSelect").val()].modelName
+	var $forecast = $('#linkForecast')
+	var toDollars = function(amount) { return (amount < 0 ? '-$' : '$') + commaSeparateNumber(Math.abs(amount)) }
+
+	if (linkForecast.assigned) {
+		$forecast.find('.basis').text("For the aircraft and flights you chose above, in an average week.")
+	} else {
+		var financingText = isLeased
+			? "leased for " + forecast.termWeeks / 52 + " years at " + toDollars(forecast.weeklyRent) + " a week"
+			: "bought for " + toDollars(forecast.price)
+		$forecast.find('.basis').text("Example with one new " + modelName + ", " + financingText + ", making " + forecast.frequency + " flights a week. Assign aircraft above to see your own plan.")
+	}
+	$forecast.find('.financing').toggle(!linkForecast.assigned && !!linkForecast.leased)
+	$forecast.find('.financing .button').each(function() {
+		$(this).toggleClass('selected', $(this).data('financing') == (isLeased ? 'leased' : 'bought'))
+	})
+
+	var $table = $forecast.find('.forecastTable').empty()
+	var addRow = function(label, getAmount, options) {
+		options = options || {}
+		if (options.optional && !forecast.weeks.some(function(week) { return getAmount(week) != 0 })) return
+		var $row = $("<div class='table-row'></div>").appendTo($table)
+		if (options.isTotal) $row.addClass('total')
+		var $label = $("<div class='cell' style='width: 40%'></div>").text(label).appendTo($row)
+		if (options.title) $label.attr('title', options.title)
+		$.each(forecast.weeks, function(index, week) {
+			var amount = getAmount(week)
+			var $cell = $("<div class='cell' align='right' style='width: 20%'></div>").text(toDollars(amount)).appendTo($row)
+			if (options.isTotal && amount < 0) $cell.addClass('negative')
+		})
+		return $label
+	}
+	var $header = $("<div class='table-header'><div class='cell' style='width: 40%'>Seats filled</div></div>").appendTo($table)
+	$.each(forecast.weeks, function(index, week) {
+		$("<div class='cell' align='right' style='width: 20%'></div>").text(week.loadPercentage + "%").appendTo($header)
+	})
+	addRow("Revenue", function(week) { return week.revenue })
+	if (linkForecastDetailed) {
+		addRow("Fuel Cost", function(week) { return -week.fuelCost }, { title: "At the $85 a barrel used for every route. What your fuel contracts save or cost is booked for the whole airline." })
+		addRow("Crew Cost", function(week) { return -week.crewCost })
+		addRow("Airport Fees", function(week) { return -week.airportFees })
+		addRow("Service Supplies", function(week) { return -week.inflightCost })
+		addRow("Maintenance", function(week) { return -week.maintenanceCost })
+		addRow("Compensation", function(week) { return -week.delayCompensation }, { optional: true, title: "Average cost of delays and cancellations at the current condition of the aircraft" })
+		addRow("Lounge Cost", function(week) { return -week.loungeCost }, { optional: true })
+		addRow("Extra Overtime", function(week) { return -week.extraOvertime }, { optional: true, title: "Overtime pay this route adds at its base" })
+		addRow("Depreciation", function(week) { return -week.depreciation })
+		addRow("Lease Interest", function(week) { return -week.leaseInterest }, { optional: true })
+	} else {
+		addRow("Costs", function(week) { return week.profit - week.revenue })
+	}
+	addRow("Profit", function(week) { return week.profit }, { isTotal: true, title: "Before offices, marketing, debt interest and tax" })
+	annotateTerms($table)
+
+	var $conclusion = $forecast.find('.conclusion').empty()
+	if (forecast.breakEvenPercentage) {
+		$conclusion.append(document.createTextNode("Breaks even with " + forecast.breakEvenPercentage + "% of the seats filled. "))
+	} else {
+		$conclusion.append($("<span class='negative'></span>").text("Loses money even with every seat filled. "))
+	}
+	$conclusion.append($("<a href='javascript:void(0)' onclick='toggleLinkForecastDetails()'></a>").text(linkForecastDetailed ? "Hide cost details" : "Show cost details"))
+
+	var $notes = $forecast.find('.notes').empty()
+	var addNote = function(text) { $("<li></li>").text(text).appendTo($notes) }
+	var likelyWeek = forecast.weeks[1]
+	if (linkForecast.setupCost > 0) {
+		addNote(likelyWeek.profit > 0
+			? "Opening the route costs " + toDollars(linkForecast.setupCost) + ". At " + likelyWeek.loadPercentage + "% full it earns that back in " + commaSeparateNumber(Math.ceil(linkForecast.setupCost / likelyWeek.profit)) + " week(s)."
+			: "Opening the route costs " + toDollars(linkForecast.setupCost) + ", which it does not earn back at " + likelyWeek.loadPercentage + "% full.")
+	}
+	if (likelyWeek.extraOvertime > 0) {
+		addNote("Your base at " + planLinkInfo.fromAirportCode + " has too few office staff for this. The overtime takes " + toDollars(likelyWeek.extraOvertime) + " a week; without it, the profit at " + likelyWeek.loadPercentage + "% full would be " + toDollars(likelyWeek.profit + likelyWeek.extraOvertime) + ". Upgrading the base first adds staff.")
+	}
+	var demand = planLinkInfo.directDemand.economy + planLinkInfo.directDemand.business + planLinkInfo.directDemand.first
+	if (demand < forecast.seats) {
+		addNote("Only " + commaSeparateNumber(demand) + " passengers a week want to fly directly between these airports, for " + commaSeparateNumber(forecast.seats) + " seats. They fill at most " + Math.floor(demand * 100 / forecast.seats) + "%; the rest takes connecting passengers.")
+	}
+	if ($('#planLinkEconomyPrice').val() > planLinkInfo.suggestedPrice.economy || $('#planLinkBusinessPrice').val() > planLinkInfo.suggestedPrice.business || $('#planLinkFirstPrice').val() > planLinkInfo.suggestedPrice.first) {
+		addNote("Your prices are above the default, so expect to fill fewer seats.")
+	}
+	if (linkForecast.bought && !isLeased) {
+		addNote("Interest on a loan for the aircraft is not included.")
+	}
+	$forecast.show()
 }
 
 function getLinkStaffingInfo() {
@@ -3026,13 +3199,15 @@ function getLinkNegotiation(callback) {
 
                     maxLobbyingPoints = result.maxLobbyingPoints
                     lobbyingPointCost = result.lobbyingPointCost
-                    if (negotiationInfo.finalRequirementValue > maxLobbyingPoints) {
-                        $('#linkConfirmationModal .negotiationInfo img.info').hide();
-                        difficultyTotalText += ' (Insufficient lobbying budget)'
-                        $('#linkConfirmationModal .negotiationInfo .error').show();
-                    } else if (negotiationInfo.finalRequirementValue > 10) {
+                    if (negotiationInfo.finalRequirementValue > 10) { //the most points anyone can use, however rich
                         $('#linkConfirmationModal .negotiationInfo img.info').hide();
                         difficultyTotalText += ' (Too difficult to negotiate)'
+                        $('#linkConfirmationModal .negotiationInfo .tooDifficultReason').text("This is too difficult for any amount of lobbying: 10 points is the most you can use. Ask for fewer flights a week, upgrade your base or improve relations with the country.")
+                        $('#linkConfirmationModal .negotiationInfo .error').show();
+                    } else if (negotiationInfo.finalRequirementValue > maxLobbyingPoints) {
+                        $('#linkConfirmationModal .negotiationInfo img.info').hide();
+                        difficultyTotalText += ' (Insufficient lobbying budget)'
+                        $('#linkConfirmationModal .negotiationInfo .tooDifficultReason').text("You do not have enough cash for the lobbying this needs, on top of the cost of opening the route. Ask for fewer flights a week, or raise money first.")
                         $('#linkConfirmationModal .negotiationInfo .error').show();
                     } else {
                         $('#linkConfirmationModal .negotiationInfo .error').hide();

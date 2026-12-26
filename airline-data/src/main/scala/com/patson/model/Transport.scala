@@ -1,7 +1,5 @@
 package com.patson.model
 
-import java.util.concurrent.ConcurrentHashMap
-
 abstract class Transport extends IdObject{
   var id : Int
   val from, to : Airport
@@ -21,7 +19,8 @@ abstract class Transport extends IdObject{
 
   @volatile var soldSeats : LinkClassValues = LinkClassValues.getInstance()
   @volatile var cancelledSeats :  LinkClassValues = LinkClassValues.getInstance()
-  private val standardPrice : ConcurrentHashMap[LinkClass, Int] = new ConcurrentHashMap[LinkClass, Int]()
+  //by level of the link class, 0 if not computed yet. A plain array as every passenger group looks this up for every link. Threads could compute the same price twice, which is harmless
+  private[this] val standardPriceByLevel = new Array[Int](LinkClass.values.map(_.level).max + 1)
 
 
   def computedQuality() : Int
@@ -54,10 +53,10 @@ abstract class Transport extends IdObject{
   }
 
   def standardPrice(linkClass : LinkClass) : Int = {
-    var price = standardPrice.get(linkClass)
-    if (price == null.asInstanceOf[Int]) {
+    var price = standardPriceByLevel(linkClass.level)
+    if (price == 0) {
       price = Pricing.computeStandardPrice(distance, flightType, linkClass)
-      standardPrice.put(linkClass, price)
+      standardPriceByLevel(linkClass.level) = price
     }
     price
   }

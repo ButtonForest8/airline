@@ -17,21 +17,7 @@ object AirportAssetSource {
   }
 
   def loadAirportAssetByAssetId(id : Int) : Option[AirportAsset] = {
-    loadAirportAssetsByBlueprintCriteria(List(("id", id))).headOption //do not use loadAirportAssetsByIds, as it expects those IDs is built already
-  }
-
-  def loadBuiltAirportAssetsByIds(ids : List[Int]) = {
-    if (ids.isEmpty) {
-      List.empty
-    } else {
-      val queryString = new StringBuilder(s"SELECT * FROM $AIRPORT_ASSET_TABLE where id IN (");
-      for (i <- 0 until ids.size - 1) {
-        queryString.append("?,")
-      }
-
-      queryString.append("?)")
-      loadAirportAssetsByAssetQueryString(queryString.toString(), ids)
-    }
+    loadAirportAssetsByBlueprintCondition(s"id = $id").values.flatten.headOption //do not use loadAirportAssetsByIds, as it expects those IDs is built already
   }
 
   def loadAirportAssetsByAssetCriteria(criteria : List[(String, Any)]) = {
@@ -62,20 +48,23 @@ object AirportAssetSource {
       val assets = ListBuffer[AirportAsset]()
 
       val ids = ListBuffer[Int]()
+      val airportIds = mutable.LinkedHashSet[Int]()
       while (resultSet.next()) {
         val id = resultSet.getInt("id") //same id as blueprint
         ids.append(id)
+        airportIds.add(resultSet.getInt("airport"))
       }
 
       val idToBoost = loadAirportBoostsByAssetIds(ids.toList)
       val idToProperties = loadAirportPropertiesByAssetIds(ids.toList)
 
       val currentCycle = CycleSource.loadCycle()
+      val airports = AirportCache.getAirports(airportIds.toList)
       resultSet.beforeFirst()
       while (resultSet.next()) {
         val assetType = AirportAssetType.withName(resultSet.getString("asset_type"))
         val id = resultSet.getInt("id") //same id as blueprint
-        val airport = AirportCache.getAirport(resultSet.getInt("airport"), false).get
+        val airport = airports(resultSet.getInt("airport"))
 
         val airline = AirlineCache.getAirline(resultSet.getInt("airline"))
         val name = resultSet.getString("name")
@@ -98,58 +87,49 @@ object AirportAssetSource {
     }
   }
 
-  def loadAirportAssetsByAirport(airportId : Int, loadedAirport : Option[Airport] = None) = {
-    loadAirportAssetsByBlueprintCriteria(List(("airport", airportId)), loadedAirport)
+  def loadAirportAssetsByAirport(airportId : Int) : List[AirportAsset] = {
+    loadAirportAssetsByBlueprintCondition(s"airport = $airportId").getOrElse(airportId, List.empty)
   }
 
+  /**
+    * Assets (including the ones that are not built yet) by airport ID
+    */
+  def loadAirportAssetsByAirports(airports : List[Airport]) : Map[Int, List[AirportAsset]] = {
+    if (airports.isEmpty) {
+      Map.empty
+    } else {
+      loadAirportAssetsByBlueprintCondition(s"airport IN (${airports.map(_.id).mkString(",")})", airports)
+    }
+  }
 
-  private[this] def loadAirportAssetsByBlueprintCriteria(criteria : List[(String, Any)], loadedAirport : Option[Airport] = None) = {
+  private[this] def loadAirportAssetsByBlueprintCondition(condition : String, loadedAirports : List[Airport] = List.empty) : Map[Int, List[AirportAsset]] = {
     val connection = Meta.getConnection()
     try {
-      var queryString = s"SELECT * FROM $AIRPORT_ASSET_BLUEPRINT_TABLE"
-
-      if (!criteria.isEmpty) {
-        queryString += " WHERE "
-        for (i <- 0 until criteria.size - 1) {
-          queryString += criteria(i)._1 + " = ? AND "
-        }
-        queryString += criteria.last._1 + " = ?"
-      }
-
-      val preparedStatement = connection.prepareStatement(queryString)
-
-      for (i <- 0 until criteria.size) {
-        preparedStatement.setObject(i + 1, criteria(i)._2)
-      }
-
+      val preparedStatement = connection.prepareStatement(s"SELECT * FROM $AIRPORT_ASSET_BLUEPRINT_TABLE WHERE $condition")
 
       val currentCycle = CycleSource.loadCycle()
       val resultSet = preparedStatement.executeQuery()
-      val idToAssetBlueprint = mutable.HashMap[Int, AirportAssetBlueprint]()
+      val loadedAirportsById = loadedAirports.map(airport => (airport.id, airport)).toMap
+      val blueprintsByAirportId = mutable.HashMap[Int, mutable.HashMap[Int, AirportAssetBlueprint]]() //for each airport, blueprints by asset id
       while (resultSet.next()) {
         val assetType = AirportAssetType.withName(resultSet.getString("asset_type"))
         val id = resultSet.getInt("id") //same id as blueprint
         val airportId = resultSet.getInt("airport")
-        val airport =
-          loadedAirport match {
-            case None => AirportCache.getAirport(airportId, false).get
-            case Some(loadedAirport) => loadedAirport
-          }
+        val airport = loadedAirportsById.getOrElse(airportId, AirportCache.getAirport(airportId, false).get)
 
-        idToAssetBlueprint.put(id, AirportAssetBlueprint(airport, assetType, id))
+        blueprintsByAirportId.getOrElseUpdate(airportId, mutable.HashMap()).put(id, AirportAssetBlueprint(airport, assetType, id))
       }
-
-      val idToOwnedAssets = loadBuiltAirportAssetsByIds(idToAssetBlueprint.keys.toList).map(entry => (entry.id, entry)).toMap
-
-      val result = idToAssetBlueprint.map {
-        case (id, blueprint) =>
-          idToOwnedAssets.getOrElse(id, AirportAsset.getAirportAsset(blueprint, airline = None, name = "", level = 0, completionCycle = None,  boosts = List.empty, revenue = 0, expense = 0, roi = blueprint.assetType.initRoi, upgradeApplied = false, properties = Map.empty, currentCycle))
-      }
-
       resultSet.close()
       preparedStatement.close()
 
-      result.toList
+      val idToOwnedAssets = loadAirportAssetsByAssetQueryString(s"SELECT * FROM $AIRPORT_ASSET_TABLE WHERE id IN (SELECT id FROM $AIRPORT_ASSET_BLUEPRINT_TABLE WHERE $condition)", List.empty).map(entry => (entry.id, entry)).toMap
+
+      blueprintsByAirportId.view.mapValues { idToAssetBlueprint =>
+        idToAssetBlueprint.map {
+          case (id, blueprint) =>
+            idToOwnedAssets.getOrElse(id, AirportAsset.getAirportAsset(blueprint, airline = None, name = "", level = 0, completionCycle = None,  boosts = List.empty, revenue = 0, expense = 0, roi = blueprint.assetType.initRoi, upgradeApplied = false, properties = Map.empty, currentCycle))
+        }.toList
+      }.toMap
     } finally {
       connection.close()
     }

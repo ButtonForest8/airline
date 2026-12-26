@@ -4,7 +4,8 @@ import com.patson.data.Constants._
 import com.patson.model._
 import com.patson.util.{AirlineCache, AirportCache}
 
-import scala.collection.mutable.{ListBuffer}
+import scala.collection.mutable
+import scala.collection.mutable.ListBuffer
 
 
 object LoyalistSource {
@@ -50,6 +51,14 @@ object LoyalistSource {
     loadLoyalistsByCriteria(List(("airport", airportId)))
   }
 
+  def loadLoyalistsByAirportIds(airportIds : List[Int]) : Map[Int, List[Loyalist]] = {
+    if (airportIds.isEmpty) {
+      Map.empty
+    } else {
+      loadLoyalistsByQueryString(s"SELECT * FROM $LOYALIST_TABLE WHERE airport IN (${airportIds.mkString(",")}) ORDER BY airport, airline", List.empty).groupBy(_.airport.id)
+    }
+  }
+
   private def loadLoyalistsByQueryString(queryString : String, parameters : List[Any]) : List[Loyalist] = {
     val connection = Meta.getConnection()
     try {
@@ -64,10 +73,16 @@ object LoyalistSource {
 
       val entries = ListBuffer[Loyalist]()
 
+      val airportIds = mutable.LinkedHashSet[Int]()
       while (resultSet.next()) {
-        val airportId = resultSet.getInt("airport")
+        airportIds.add(resultSet.getInt("airport"))
+      }
+      resultSet.beforeFirst()
+      val airports = AirportCache.getAirports(airportIds.toList)
+
+      while (resultSet.next()) {
         val airlineId = resultSet.getInt("airline")
-        val airport = AirportCache.getAirport(airportId).get
+        val airport = airports(resultSet.getInt("airport"))
         val airline = AirlineCache.getAirline(airlineId).get
         val amount = resultSet.getInt("amount")
         entries += Loyalist(airport, airline, amount)

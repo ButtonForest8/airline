@@ -83,8 +83,9 @@ object LinkSimulation {
 
     val airports = srcAirports.filter(airport => airport.iata != "" && airport.power > 0)
 
-    val demand : immutable.List[(PassengerGroup, Airport, Int)] = DemandGenerator.computeDemand(cycle, airports)
-    println("DONE with demand total demand: " + demand.foldLeft(0) {
+    val servedAirportIds = links.flatMap(link => List(link.from.id, link.to.id)).toSet
+    val demand : immutable.List[(PassengerGroup, Airport, Int)] = DemandGenerator.computeDemand(cycle, airports, Some(servedAirportIds))
+    println("DONE with demand, total demand between airports with links: " + demand.foldLeft(0) {
       case(holder, (_, _, demandValue)) =>
         holder + demandValue
     })

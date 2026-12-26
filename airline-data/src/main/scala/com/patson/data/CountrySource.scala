@@ -424,23 +424,37 @@ object CountrySource {
     loadCountryAirlineTitlesByCriteria(List(("country", country)))
   }
 
+  /**
+    * Titles by country code
+    */
+  def loadCountryAirlineTitlesByCountryCodes(countryCodes : List[String]) : scala.collection.immutable.Map[String, List[CountryAirlineTitle]] = {
+    if (countryCodes.isEmpty) {
+      scala.collection.immutable.Map.empty
+    } else {
+      loadCountryAirlineTitlesByQueryString(s"SELECT * FROM $COUNTRY_AIRLINE_TITLE_TABLE WHERE country IN (${countryCodes.map(_ => "?").mkString(",")})", countryCodes).groupBy(_.country.countryCode)
+    }
+  }
+
   def loadCountryAirlineTitlesByCriteria(criteria : List[(String, Any)]) : List[CountryAirlineTitle] = {
+    var queryString = "SELECT * FROM " + COUNTRY_AIRLINE_TITLE_TABLE
+
+    if (!criteria.isEmpty) {
+      queryString += " WHERE "
+      for (i <- 0 until criteria.size - 1) {
+        queryString += criteria(i)._1 + " = ? AND "
+      }
+      queryString += criteria.last._1 + " = ?"
+    }
+    loadCountryAirlineTitlesByQueryString(queryString, criteria.map(_._2))
+  }
+
+  private[this] def loadCountryAirlineTitlesByQueryString(queryString : String, parameters : List[Any]) : List[CountryAirlineTitle] = {
     val connection = Meta.getConnection()
     try {
-      var queryString = "SELECT * FROM " + COUNTRY_AIRLINE_TITLE_TABLE
-
-      if (!criteria.isEmpty) {
-        queryString += " WHERE "
-        for (i <- 0 until criteria.size - 1) {
-          queryString += criteria(i)._1 + " = ? AND "
-        }
-        queryString += criteria.last._1 + " = ?"
-      }
-
       val preparedStatement = connection.prepareStatement(queryString)
 
-      for (i <- 0 until criteria.size) {
-        preparedStatement.setObject(i + 1, criteria(i)._2)
+      for (i <- 0 until parameters.size) {
+        preparedStatement.setObject(i + 1, parameters(i))
       }
 
 

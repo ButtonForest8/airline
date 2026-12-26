@@ -6,7 +6,7 @@ import com.patson.model.{AirlineAppeal, _}
 import com.patson.util.ChampionUtil.ReputationBonus
 import com.patson.util.{AirlineCache, AirportCache, AirportChampionInfo}
 
-import java.sql.{Statement, Types}
+import java.sql.{ResultSet, Statement, Types}
 import scala.collection.mutable.ListBuffer
 import scala.collection.{immutable, mutable}
 
@@ -57,20 +57,16 @@ object AirportSource {
     }
   }
 
-  def getAirlineTitleBonuses(airport : Airport, countryAirlineTitleCache : mutable.HashMap[String, immutable.Map[Int, CountryAirlineTitle]]): Map[Int, List[AirlineBonus]] = {
-    //get airport bonus //for now no db
-    val airlineTitles: Map[Int, CountryAirlineTitle] = countryAirlineTitleCache.getOrElseUpdate(airport.countryCode, CountrySource.loadCountryAirlineTitlesByCountryCode(airport.countryCode).map(entry => (entry.airline.id, entry)).toMap)
-
+  private[this] def getAirlineTitleBonuses(airlineTitles : List[CountryAirlineTitle], appealBonuses : Map[Airline, List[AirlineBonus]]): Map[Int, List[AirlineBonus]] = {
     //map airline titles to bonus
     val bonusByAirlineId =  mutable.HashMap[Int, ListBuffer[AirlineBonus]]()
 
-    airlineTitles.foreach {
-      case(airlineId, countryAirlineTitle) =>
-        val list = bonusByAirlineId.getOrElseUpdate(airlineId, ListBuffer())
-        list.append(AirlineBonus(bonusType = CountryAirlineTitle.getBonusType(countryAirlineTitle.title), bonus = AirlineAppeal(countryAirlineTitle.loyaltyBonus), expirationCycle = None))
+    airlineTitles.foreach { countryAirlineTitle =>
+      val list = bonusByAirlineId.getOrElseUpdate(countryAirlineTitle.airline.id, ListBuffer())
+      list.append(AirlineBonus(bonusType = CountryAirlineTitle.getBonusType(countryAirlineTitle.title), bonus = AirlineAppeal(countryAirlineTitle.loyaltyBonus), expirationCycle = None))
     }
 
-    AirportSource.loadAirlineAppealBonusByAirport(airport.id).foreach {
+    appealBonuses.foreach {
       case (airline, bonusList) =>
         val list = bonusByAirlineId.getOrElseUpdate(airline.id, ListBuffer())
         list.appendAll(bonusList)
@@ -79,16 +75,13 @@ object AirportSource {
     bonusByAirlineId.view.mapValues(_.toList).toMap
   }
 
-  def getCampaignBonuses(airport : Airport, currentCycle : Int): Map[Int, List[AirlineBonus]] = {
-    val campaigns: List[Campaign] = CampaignSource.loadCampaignsByAreaAirport(airport.id, true)
-
+  private[this] def getCampaignBonuses(airport : Airport, campaigns : List[Campaign], busyDelegatesByCampaign : Map[Campaign, List[BusyDelegate]], currentCycle : Int): Map[Int, List[AirlineBonus]] = {
     val bonusByAirlineId = mutable.Map[Int, List[AirlineBonus]]()
 
-    val busyDeletesByCampaign: Map[Campaign, List[BusyDelegate]] = DelegateSource.loadBusyDelegatesByCampaigns(campaigns)
     campaigns.groupBy(_.airline.id).foreach {
       case(airlineId, campaigns) => {
         val bonuses: List[AirlineBonus] = campaigns.map { campaign =>
-          busyDeletesByCampaign.get(campaign).map { busyDelegates =>
+          busyDelegatesByCampaign.get(campaign).map { busyDelegates =>
             campaign.getAirlineBonus(airport, busyDelegates.map(_.assignedTask.asInstanceOf[CampaignDelegateTask]), currentCycle)
           }
         }.filter(_.isDefined).map(_.get)
@@ -138,32 +131,36 @@ object AirportSource {
     }
   }
 
-  def loadAirlineAppealBonusByAirport(airportId : Int) : Map[Airline, List[AirlineBonus]] = {
-    val result = loadAirlineAppealBonusByCriteria(List(("airport", airportId)))
-    if (result.isEmpty) {
+  private[this] def loadAirlineAppealBonusByAirportIds(airportIds : List[Int]) : Map[Int, Map[Airline, List[AirlineBonus]]] = {
+    if (airportIds.isEmpty) {
       Map.empty
     } else {
-      result.last._2
+      loadAirlineAppealBonusByQueryString(s"SELECT * FROM $AIRPORT_AIRLINE_APPEAL_BONUS_TABLE WHERE airport IN (${airportIds.mkString(",")})", List.empty).map {
+        case (airport, bonusesByAirline) => (airport.id, bonusesByAirline)
+      }
     }
   }
 
   def loadAirlineAppealBonusByCriteria(criteria : List[(String, Any)]): Map[Airport, Map[Airline, List[AirlineBonus]]] = {
+    var queryString = "SELECT * FROM " + AIRPORT_AIRLINE_APPEAL_BONUS_TABLE
+
+    if (!criteria.isEmpty) {
+      queryString += " WHERE "
+      for (i <- 0 until criteria.size - 1) {
+        queryString += criteria(i)._1 + " = ? AND "
+      }
+      queryString += criteria.last._1 + " = ?"
+    }
+    loadAirlineAppealBonusByQueryString(queryString, criteria.map(_._2))
+  }
+
+  private[this] def loadAirlineAppealBonusByQueryString(queryString : String, parameters : List[Any]): Map[Airport, Map[Airline, List[AirlineBonus]]] = {
     val connection = Meta.getConnection()
     try {
-      var queryString = "SELECT * FROM " + AIRPORT_AIRLINE_APPEAL_BONUS_TABLE
-
-      if (!criteria.isEmpty) {
-        queryString += " WHERE "
-        for (i <- 0 until criteria.size - 1) {
-          queryString += criteria(i)._1 + " = ? AND "
-        }
-        queryString += criteria.last._1 + " = ?"
-      }
-
       val preparedStatement = connection.prepareStatement(queryString)
 
-      for (i <- 0 until criteria.size) {
-        preparedStatement.setObject(i + 1, criteria(i)._2)
+      for (i <- 0 until parameters.size) {
+        preparedStatement.setObject(i + 1, parameters(i))
       }
 
 
@@ -171,10 +168,15 @@ object AirportSource {
 
       val result = mutable.HashMap[Airport, mutable.HashMap[Airline, ListBuffer[AirlineBonus]]]()
 
+      val airportIds = mutable.LinkedHashSet[Int]()
+      while (resultSet.next()) {
+        airportIds.add(resultSet.getInt("airport"))
+      }
+      resultSet.beforeFirst()
+      val airports = AirportCache.getAirports(airportIds.toList)
 
       while (resultSet.next()) {
-        val airportId = resultSet.getInt("airport")
-        val airport = AirportCache.getAirport(airportId, false).getOrElse(Airport.fromId(airportId))
+        val airport = airports(resultSet.getInt("airport"))
         val airlineId = resultSet.getInt("airline")
         val airline = AirlineCache.getAirline(airlineId).getOrElse(Airline.fromId(airlineId))
 
@@ -231,7 +233,19 @@ object AirportSource {
 
 
 
-  def loadAirportsByQueryString(queryString : String, parameters : List[Any], fullLoad : Boolean = false, loadFeatures : Boolean = false) = {
+  def loadAirportsByQueryString(queryString : String, parameters : List[Any], fullLoad : Boolean = false, loadFeatures : Boolean = false) : List[Airport] = {
+    val airports = loadBasicAirportsByQueryString(queryString, parameters)
+
+    if (fullLoad) {
+      loadDetails(airports)
+    } else if (loadFeatures) {
+      val featuresByAirportId = loadFeaturesByAirportIds(airports.map(_.id))
+      airports.foreach(airport => airport.initFeatures(featuresByAirportId.getOrElse(airport.id, List.empty)))
+    }
+    airports
+  }
+
+  private[this] def loadBasicAirportsByQueryString(queryString : String, parameters : List[Any]) : List[Airport] = {
     val connection = Meta.getConnection()
     try {
       val preparedStatement = connection.prepareStatement(queryString)
@@ -240,20 +254,8 @@ object AirportSource {
         preparedStatement.setObject(i + 1, parameters(i))
       }
 
-
       val resultSet = preparedStatement.executeQuery()
-
       val airportData = new ListBuffer[Airport]()
-      //val airlineMap : Map[Int, Airline] = AirlineSource.loadAllAirlines().foldLeft(Map[Int, Airline]())( (container, airline) => container + Tuple2(airline.id, airline))
-      val countryAirlineTitleCache = mutable.HashMap[String, immutable.Map[Int, CountryAirlineTitle]]()
-      val currentCycle = CycleSource.loadCycle()
-
-      val airlineGlobalBonuses: Map[Int, List[AirlineBonus]] = //key is airline ID
-        if (fullLoad) {
-          getAirlineGlobalBonuses()
-        } else {
-          Map.empty
-        }
       while (resultSet.next()) {
         val airport = Airport(
           resultSet.getString("iata"),
@@ -270,130 +272,101 @@ object AirportSource {
           runwayLength = resultSet.getInt("runway_length"))
         airport.id = resultSet.getInt("id")
         airportData += airport
-
-        if (fullLoad || loadFeatures) {
-          //load features first, as it might affect income level and pop, which both might affect later loading
-          val featureStatement = connection.prepareStatement("SELECT * FROM " + AIRPORT_FEATURE_TABLE + " WHERE airport = ?")
-          featureStatement.setInt(1, airport.id)
-
-          val featureResultSet = featureStatement.executeQuery()
-          val features = ListBuffer[AirportFeature]()
-          while (featureResultSet.next()) {
-            val featureType = AirportFeatureType.withName(featureResultSet.getString("feature_type"))
-            val strength = featureResultSet.getInt("strength")
-
-            features += AirportFeature(featureType, strength)
-          }
-          featureStatement.close()
-          airport.initFeatures(features.toList)
-        }
-
-        if (fullLoad) {
-          //load assets
-          airport.initAssets(AirportAssetSource.loadAirportAssetsByAirport(airport.id, Some(airport))) //pass the airport loaded so far to avoid cyclic load
-
-          val airlineBaseStatement = connection.prepareStatement("SELECT * FROM " + AIRLINE_BASE_TABLE + " WHERE airport = ?")
-          airlineBaseStatement.setInt(1, airport.id)
-
-          val airlineBaseResultSet = airlineBaseStatement.executeQuery()
-          val airlineBases = ListBuffer[AirlineBase]()
-          while (airlineBaseResultSet.next()) {
-            val airlineId = airlineBaseResultSet.getInt("airline")
-            val airline = AirlineCache.getAirline(airlineId).getOrElse(Airline.fromId(airlineId))
-            val scale = airlineBaseResultSet.getInt("scale")
-            val foundedCycle = airlineBaseResultSet.getInt("founded_cycle")
-            val headquarter = airlineBaseResultSet.getBoolean("headquarter")
-            val countryCode = airlineBaseResultSet.getString("country")
-
-            airlineBases += AirlineBase(airline, airport, countryCode, scale, foundedCycle, headquarter)
-          }
-          airlineBaseStatement.close()
-          airport.initAirlineBases(airlineBases.toList)
-
-
-//          val airlineBonusesByAirlineIdBeforeFlatten : Map[Int, Seq[(Int, List[AirlineBonus])]] = (getAirlineTitleBonuses(airport, countryAirlineTitleCache).toSeq ++ getCampaignBonuses(airport, currentCycle).toSeq).groupBy(_._1)
-//
-//          val airlineBonuses : Map[Int, List[AirlineBonus]] = airlineBonusesByAirlineIdBeforeFlatten.view.mapValues { entry =>
-//            entry.map {
-//              case ((airlineId, bonusList)) => bonusList
-//            }.flatten.toList
-//          }.toMap
-          //^^shorter but very unreadable...let's try something like below
-          val titleBonuses = getAirlineTitleBonuses(airport, countryAirlineTitleCache)
-          val campaignBonuses = getCampaignBonuses(airport, currentCycle)
-          val airlineBonusesMutable = mutable.Map[Int, ListBuffer[AirlineBonus]]()
-          (titleBonuses.toList ++ campaignBonuses.toList ++ airlineGlobalBonuses.toList).foreach {
-            case((airlineId, bonuses)) =>
-              val existingBonusesOfThisAirline = airlineBonusesMutable.getOrElseUpdate(airlineId, ListBuffer[AirlineBonus]())
-              existingBonusesOfThisAirline.appendAll(bonuses)
-          }
-          val airlineBonuses = airlineBonusesMutable.view.mapValues(_.toList).toMap
-
-          airport.initAirlineAppealsComputeLoyalty(airlineBonuses, LoyalistSource.loadLoyalistsByAirportId(airport.id))
-
-//          val slotAssignments = mutable.Map[Int, Int]()
-//
-//          //val slotStatement = connection.prepareStatement("SELECT airline, SUM(frequency) as total_frequency FROM " + LINK_TABLE + " WHERE (from_airport = ? OR to_airport = ?) GROUP BY airline")
-//          val slotStatement = connection.prepareStatement("SELECT airline, sum(a.frequency) as total_frequency FROM " + LINK_TABLE + " l INNER JOIN " + LINK_ASSIGNMENT_TABLE +  " a ON l.id = a.link AND (l.from_airport = ? OR l.to_airport = ?) GROUP BY airline")
-//
-//          slotStatement.setInt(1, airport.id)
-//          slotStatement.setInt(2, airport.id)
-//
-//          val slotResultSet = slotStatement.executeQuery()
-//          while (slotResultSet.next()) {
-//            val airlineId = slotResultSet.getInt("airline")
-//            slotAssignments.put(airlineId, slotResultSet.getInt("total_frequency"))
-//          }
-//          airport.initSlotAssignments(slotAssignments.toMap)
-//          slotStatement.close()
-          
-          
-          val lounges = AirlineSource.loadLoungesByAirport(airport)
-          airport.initLounges(lounges)
-          
-          //load profile pics
-           val imageStatement = connection.prepareStatement("SELECT * FROM " + AIRPORT_IMAGE_TABLE + " WHERE airport = ?")
-          imageStatement.setInt(1, airport.id)
-          
-          val imageResultSet = imageStatement.executeQuery()
-          if (imageResultSet.next()) {
-            val airportUrl = imageResultSet.getString("airport_url")
-            val cityUrl = imageResultSet.getString("city_url")
-//            if (airportUrl != null) {
-//              airport.setAirportImageUrl(airportUrl)
-//            }
-//            if (cityUrl != null) {
-//              airport.setCityImageUrl(cityUrl)
-//            }
-          }
-          imageStatement.close()
-
-          //load runway
-          val runwayStatement = connection.prepareStatement("SELECT * FROM " + AIRPORT_RUNWAY_TABLE + " WHERE airport = ?")
-          runwayStatement.setInt(1, airport.id)
-
-          val runwayResultSet = runwayStatement.executeQuery()
-          val runways = ListBuffer[Runway]()
-
-          while (runwayResultSet.next()) {
-            val runwayType = RunwayType.withName(runwayResultSet.getString("runway_type"))
-            val code = runwayResultSet.getString("code")
-            val length = runwayResultSet.getInt("length")
-            val lighted = runwayResultSet.getBoolean("lighted")
-            runways += Runway(length, code, runwayType, lighted)
-          }
-          runwayStatement.close()
-          airport.setRunways(runways.toList)
-        }
       }
-      
+
       resultSet.close()
       preparedStatement.close()
       airportData.toList
     } finally {
       connection.close()
     }
-      
+  }
+
+  /**
+    * Loads everything that belongs to the airports. Each kind of data is loaded with one query for all the airports, as
+    * there are thousands of them: a few queries per airport would take most of the time of loading them
+    */
+  private[this] def loadDetails(airports : List[Airport]) : Unit = {
+    val airportIds = airports.map(_.id)
+    val currentCycle = CycleSource.loadCycle()
+
+    val featuresByAirportId = loadFeaturesByAirportIds(airportIds)
+    val assetsByAirportId = AirportAssetSource.loadAirportAssetsByAirports(airports) //pass the airports loaded so far to avoid cyclic load
+    val airlineBasesByAirportId = loadAirlineBasesByAirports(airports)
+    val airlineTitlesByCountryCode = CountrySource.loadCountryAirlineTitlesByCountryCodes(airports.map(_.countryCode).distinct)
+    val appealBonusesByAirportId = loadAirlineAppealBonusByAirportIds(airportIds)
+    val airlineGlobalBonuses : Map[Int, List[AirlineBonus]] = getAirlineGlobalBonuses() //key is airline ID
+    val campaignsByAirportId = CampaignSource.loadCampaignsByAreaAirports(airportIds, true)
+    val busyDelegatesByCampaign : Map[Campaign, List[BusyDelegate]] = DelegateSource.loadBusyDelegatesByCampaigns(campaignsByAirportId.values.flatten.toList.distinct)
+    val loyalistsByAirportId = LoyalistSource.loadLoyalistsByAirportIds(airportIds)
+    val loungesByAirportId = AirlineSource.loadLoungesByAirports(airports)
+    val runwaysByAirportId = loadRunwaysByAirportIds(airportIds)
+
+    airports.foreach { airport =>
+      //init features first, as it might affect income level and pop, which both might affect the steps below
+      airport.initFeatures(featuresByAirportId.getOrElse(airport.id, List.empty))
+      airport.initAssets(assetsByAirportId.getOrElse(airport.id, List.empty))
+      airport.initAirlineBases(airlineBasesByAirportId.getOrElse(airport.id, List.empty))
+
+      val titleBonuses = getAirlineTitleBonuses(airlineTitlesByCountryCode.getOrElse(airport.countryCode, List.empty), appealBonusesByAirportId.getOrElse(airport.id, Map.empty))
+      val campaignBonuses = getCampaignBonuses(airport, campaignsByAirportId.getOrElse(airport.id, List.empty), busyDelegatesByCampaign, currentCycle)
+      val airlineBonusesMutable = mutable.Map[Int, ListBuffer[AirlineBonus]]()
+      (titleBonuses.toList ++ campaignBonuses.toList ++ airlineGlobalBonuses.toList).foreach {
+        case((airlineId, bonuses)) =>
+          val existingBonusesOfThisAirline = airlineBonusesMutable.getOrElseUpdate(airlineId, ListBuffer[AirlineBonus]())
+          existingBonusesOfThisAirline.appendAll(bonuses)
+      }
+      val airlineBonuses = airlineBonusesMutable.view.mapValues(_.toList).toMap
+
+      airport.initAirlineAppealsComputeLoyalty(airlineBonuses, loyalistsByAirportId.getOrElse(airport.id, List.empty))
+      airport.initLounges(loungesByAirportId.getOrElse(airport.id, List.empty))
+      airport.setRunways(runwaysByAirportId.getOrElse(airport.id, List.empty))
+    }
+  }
+
+  /**
+    * Loads rows that belong to airports, grouped by airport ID. The rows of an airport keep the order of the query
+    */
+  private[this] def loadByAirportIds[T](table : String, airportIds : List[Int], orderBy : String)(read : ResultSet => T) : Map[Int, List[T]] = {
+    if (airportIds.isEmpty) {
+      Map.empty
+    } else {
+      val connection = Meta.getConnection()
+      try {
+        val statement = connection.prepareStatement(s"SELECT * FROM $table WHERE airport IN (${airportIds.mkString(",")}) ORDER BY $orderBy")
+        val resultSet = statement.executeQuery()
+        val result = mutable.HashMap[Int, ListBuffer[T]]()
+        while (resultSet.next()) {
+          result.getOrElseUpdate(resultSet.getInt("airport"), ListBuffer[T]()) += read(resultSet)
+        }
+        resultSet.close()
+        statement.close()
+        result.view.mapValues(_.toList).toMap
+      } finally {
+        connection.close()
+      }
+    }
+  }
+
+  private[this] def loadFeaturesByAirportIds(airportIds : List[Int]) : Map[Int, List[AirportFeature]] = {
+    loadByAirportIds(AIRPORT_FEATURE_TABLE, airportIds, "airport, feature_type") { resultSet =>
+      AirportFeature(AirportFeatureType.withName(resultSet.getString("feature_type")), resultSet.getInt("strength"))
+    }
+  }
+
+  private[this] def loadAirlineBasesByAirports(airports : List[Airport]) : Map[Int, List[AirlineBase]] = {
+    val airportsById = airports.map(airport => (airport.id, airport)).toMap
+    loadByAirportIds(AIRLINE_BASE_TABLE, airports.map(_.id), "airport, airline") { resultSet =>
+      val airlineId = resultSet.getInt("airline")
+      val airline = AirlineCache.getAirline(airlineId).getOrElse(Airline.fromId(airlineId))
+      AirlineBase(airline, airportsById(resultSet.getInt("airport")), resultSet.getString("country"), resultSet.getInt("scale"), resultSet.getInt("founded_cycle"), resultSet.getBoolean("headquarter"))
+    }
+  }
+
+  private[this] def loadRunwaysByAirportIds(airportIds : List[Int]) : Map[Int, List[Runway]] = {
+    loadByAirportIds(AIRPORT_RUNWAY_TABLE, airportIds, "id") { resultSet =>
+      Runway(resultSet.getInt("length"), resultSet.getString("code"), RunwayType.withName(resultSet.getString("runway_type")), resultSet.getBoolean("lighted"))
+    }
   }
 
   def updateAirportBaseSpecializations(airportId : Int, airlineId : Int, airlineBaseSpecializationTypes : List[AirlineBaseSpecialization.Value]) = {

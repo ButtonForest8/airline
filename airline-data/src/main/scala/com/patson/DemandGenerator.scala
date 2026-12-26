@@ -88,8 +88,16 @@ object DemandGenerator {
 //    
 //    actorSystem.shutdown()
 //  }
-  def computeDemand(cycle: Int, airports : List[Airport]) : List[(PassengerGroup, Airport, Int)] = {
-    val allDemands = computeBaseDemand(airports) ++ generateEventDemand(cycle, airports)
+  /**
+    * @param servedAirportIds if defined, leave out the demand from or to any other airport, as nobody can travel there. That is most of the demand.
+    *                         Event demand is always complete, as the statistics of the Olympics include passengers without any route
+    */
+  def computeDemand(cycle: Int, airports : List[Airport], servedAirportIds : Option[collection.Set[Int]] = None) : List[(PassengerGroup, Airport, Int)] = {
+    val servedAirports = servedAirportIds match {
+      case Some(airportIds) => airports.filter(airport => airportIds.contains(airport.id))
+      case None => airports
+    }
+    val allDemands = computeBaseDemand(servedAirports) ++ generateEventDemand(cycle, airports)
 
     //for each city generate different preferences. Not in parallel, as the ids of the preferences come from a shared counter
     val allDemandsWithPreferences = allDemands.map {
@@ -102,7 +110,15 @@ object DemandGenerator {
   }
 
   /**
+    * Everything that the plain demand depends on, apart from data that cannot change while the game is running
+    */
+  private[this] case class PlainDemandInput(airports : List[(Int, String, Double, Double, String, String, Int, Int, Long, List[AirportFeature])], countryRelationships : Map[(String, String), Int])
+  @volatile private[this] var lastPlainDemand : Option[(PlainDemandInput, Map[Int, Long])] = None
+
+  /**
     * Total direct demand from and to each airport, ignoring anything that players built (assets, bases) and aviation hubs
+    *
+    * This goes through every pair of airports, so the last result is kept until any of the airports or country relationships change
     */
   def computePlainDemandByAirport(sourceAirports : List[Airport]) : Map[Airport, Long] = {
     val airports = sourceAirports.map { airport =>
@@ -113,26 +129,43 @@ object DemandGenerator {
       clone
     }
 
-    val result = mutable.HashMap[Airport, Long]()
+    val input = PlainDemandInput(airports.map { airport =>
+      (airport.id, airport.iata, airport.latitude, airport.longitude, airport.countryCode, airport.zone, airport.size, airport.baseIncome, airport.basePopulation, airport.getFeatures())
+    }, CountrySource.getCountryMutualRelationships())
+
+    val demandByAirportId = lastPlainDemand match {
+      case Some((lastInput, lastResult)) if lastInput == input => lastResult
+      case _ =>
+        val result = computePlainDemandByAirportId(airports)
+        lastPlainDemand = Some((input, result))
+        result
+    }
+    sourceAirports.flatMap(airport => demandByAirportId.get(airport.id).map(demand => (airport, demand))).toMap
+  }
+
+  private[this] def computePlainDemandByAirportId(airports : List[Airport]) : Map[Int, Long] = {
+    val result = mutable.HashMap[Int, Long]()
     computeBaseDemand(airports).foreach {
       case (fromAirport, toAirportsWithDemand) => toAirportsWithDemand.foreach {
         case (toAirport, (_, demand)) =>
           val pax = LinkClass.values.map(demand(_)).filter(_ > 0).sum
-          result.put(fromAirport, result.getOrElse(fromAirport, 0L) + pax)
-          result.put(toAirport, result.getOrElse(toAirport, 0L) + pax)
+          result.put(fromAirport.id, result.getOrElse(fromAirport.id, 0L) + pax)
+          result.put(toAirport.id, result.getOrElse(toAirport.id, 0L) + pax)
       }
     }
     result.toMap
   }
 
-  private[this] def computeBaseDemand(airports : List[Airport]) : List[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])] = {
+  private[this] def computeBaseDemand(allAirports : List[Airport]) : List[(Airport, List[(Airport, (PassengerType.Value, LinkClassValues))])] = {
     val countryRelationships = CountrySource.getCountryMutualRelationships()
+    val airports = allAirports.filter(_.population != 0) //there is no demand from or to the others
     airports.par.map { fromAirport =>
       val demandList = ListBuffer[(Airport, (PassengerType.Value, LinkClassValues))]()
       airports.foreach { toAirport =>
         val relationship = countryRelationships.getOrElse((fromAirport.countryCode, toAirport.countryCode), 0)
-        val businessDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.BUSINESS)
-        val touristDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.TOURIST)
+        val distance = Computation.calculateDistance(fromAirport, toAirport)
+        val businessDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.BUSINESS, distance)
+        val touristDemand = computeDemandBetweenAirports(fromAirport, toAirport, relationship, PassengerType.TOURIST, distance)
 
         if (businessDemand.total > 0) {
           demandList.append((toAirport, (PassengerType.BUSINESS, businessDemand)))
@@ -181,7 +214,10 @@ object DemandGenerator {
   }
 
   def computeDemandBetweenAirports(fromAirport : Airport, toAirport : Airport, relationship : Int, passengerType : PassengerType.Value) : LinkClassValues = {
-    val distance = Computation.calculateDistance(fromAirport, toAirport)
+    computeDemandBetweenAirports(fromAirport, toAirport, relationship, passengerType, Computation.calculateDistance(fromAirport, toAirport))
+  }
+
+  private[this] def computeDemandBetweenAirports(fromAirport : Airport, toAirport : Airport, relationship : Int, passengerType : PassengerType.Value, distance : Int) : LinkClassValues = {
     if (fromAirport == toAirport || fromAirport.population == 0 || toAirport.population == 0 || distance <= MIN_DISTANCE) {
       LinkClassValues.getInstance(0, 0, 0)
     } else {

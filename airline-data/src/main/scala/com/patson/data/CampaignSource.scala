@@ -7,6 +7,7 @@ import com.patson.model.{Airport, Airline}
 import com.patson.model.campaign._
 import com.patson.util.{AirlineCache, AirportCache}
 
+import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 
 
@@ -148,55 +149,51 @@ object CampaignSource {
 
       val resultSet = preparedStatement.executeQuery()
 
-      val entries = ListBuffer[Airport]()
+      val airportIds = ListBuffer[Int]()
 
       while (resultSet.next()) {
-        val airportId = resultSet.getInt("airport")
-        entries += AirportCache.getAirport(airportId).get //do NOT use full load here otherwise we running into infinite loop: airport.init bonus -> load campaign -> load area airport -> (if full load) airport.init bonus again
+        airportIds += resultSet.getInt("airport")
       }
 
       resultSet.close()
       preparedStatement.close()
 
-      entries.toList
+      val airports = AirportCache.getAirports(airportIds.toList) //do NOT use full load here otherwise we running into infinite loop: airport.init bonus -> load campaign -> load area airport -> (if full load) airport.init bonus again
+      airportIds.map(airports(_)).toList
     } finally {
       connection.close()
     }
   }
 
-  def loadCampaignsByAreaAirport(airportId : Int, fullLoad : Boolean = false) : List[Campaign] = {
+  /**
+    * Campaigns that cover each of the airports, by airport ID
+    */
+  def loadCampaignsByAreaAirports(airportIds : List[Int], loadArea : Boolean = false) : Map[Int, List[Campaign]] = {
+    if (airportIds.isEmpty) {
+      return Map.empty
+    }
+
+    val campaignIdsByAirportId = mutable.HashMap[Int, mutable.Set[Int]]()
     val connection = Meta.getConnection()
     try {
-      val preparedStatement = connection.prepareStatement("SELECT * FROM " + CAMPAIGN_AREA_TABLE + " WHERE airport = ?")
-      preparedStatement.setInt(1, airportId)
-
+      val preparedStatement = connection.prepareStatement(s"SELECT * FROM $CAMPAIGN_AREA_TABLE WHERE airport IN (${airportIds.mkString(",")})")
       val resultSet = preparedStatement.executeQuery()
-
-      val campaignIds = ListBuffer[Int]()
-
       while (resultSet.next()) {
-        campaignIds += resultSet.getInt("campaign")
+        campaignIdsByAirportId.getOrElseUpdate(resultSet.getInt("airport"), mutable.Set[Int]()) += resultSet.getInt("campaign")
       }
-
-      val result =
-        if (campaignIds.isEmpty) {
-          List.empty
-        } else {
-          val queryString = s"SELECT * FROM $CAMPAIGN_TABLE WHERE id IN (${campaignIds.mkString(",")})";
-          loadCampaignsByQueryString(queryString, List.empty, fullLoad)
-        }
-
       resultSet.close()
       preparedStatement.close()
-
-      result
     } finally {
       connection.close()
     }
+
+    if (campaignIdsByAirportId.isEmpty) {
+      Map.empty
+    } else {
+      val campaigns = loadCampaignsByQueryString(s"SELECT * FROM $CAMPAIGN_TABLE WHERE id IN (${campaignIdsByAirportId.values.flatten.toSet.mkString(",")}) ORDER BY id", List.empty, loadArea)
+      campaignIdsByAirportId.view.mapValues(campaignIds => campaigns.filter(campaign => campaignIds.contains(campaign.id))).toMap
+    }
   }
-
-
-
 
   def deleteCampaignsByAirline(airlineId : Int) = {
     loadCampaignsByCriteria(List(("airline", airlineId))).foreach { campaign =>

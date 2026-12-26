@@ -516,8 +516,15 @@ object AirlineSource {
     loadLoungesByCriteria(List(("airport", airportId)))
   }
    
-  def loadLoungesByAirport(airport : Airport) : List[Lounge] = {
-    loadLoungesByCriteria(List(("airport", airport.id)), Map(airport.id -> airport))
+  /**
+    * Lounges by airport ID
+    */
+  def loadLoungesByAirports(airports : List[Airport]) : immutable.Map[Int, List[Lounge]] = {
+    if (airports.isEmpty) {
+      immutable.Map.empty
+    } else {
+      loadLoungesByQueryString(s"SELECT * FROM $LOUNGE_TABLE WHERE airport IN (${airports.map(_.id).mkString(",")})", List.empty, Map.from(airports.map(airport => (airport.id, airport)))).groupBy(_.airport.id)
+    }
   }
   
   def loadLoungesByAirline(airlineId : Int) : List[Lounge] = {
@@ -538,24 +545,27 @@ object AirlineSource {
     }
   }
 
-  def loadLoungesByCriteria(criteria : List[(String, Any)], airports : Map[Int, Airport] = Map[Int, Airport]()) : List[Lounge] = {
+  def loadLoungesByCriteria(criteria : List[(String, Any)]) : List[Lounge] = {
+    var queryString = "SELECT * FROM " + LOUNGE_TABLE
+
+    if (!criteria.isEmpty) {
+      queryString += " WHERE "
+      for (i <- 0 until criteria.size - 1) {
+        queryString += criteria(i)._1 + " = ? AND "
+      }
+      queryString += criteria.last._1 + " = ?"
+    }
+    loadLoungesByQueryString(queryString, criteria.map(_._2))
+  }
+
+  private[this] def loadLoungesByQueryString(queryString : String, parameters : List[Any], airports : Map[Int, Airport] = Map[Int, Airport]()) : List[Lounge] = {
       //open the hsqldb
       val connection = Meta.getConnection() 
       try {
-        var queryString = "SELECT * FROM " + LOUNGE_TABLE
-        
-        if (!criteria.isEmpty) {
-          queryString += " WHERE "
-          for (i <- 0 until criteria.size - 1) {
-            queryString += criteria(i)._1 + " = ? AND "
-          }
-          queryString += criteria.last._1 + " = ?"
-        }
-        
         val preparedStatement = connection.prepareStatement(queryString)
         
-        for (i <- 0 until criteria.size) {
-          preparedStatement.setObject(i + 1, criteria(i)._2)
+        for (i <- 0 until parameters.size) {
+          preparedStatement.setObject(i + 1, parameters(i))
         }
         
         

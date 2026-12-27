@@ -349,6 +349,7 @@ ADD,VIE,107129,2024,Eurostat avia_par_at
 ADF,ESB,105069,2024,Eurostat avia_par_tr
 ADF,IST,146952,2024,Eurostat avia_par_tr
 ADF,SAW,111475,2024,Eurostat avia_par_tr
+ADK,ANC,10120,2025,US BTS via Wikipedia
 ADL,ASP,107367,2024,BITRE Australia
 ADL,BNE,875326,2024,BITRE Australia
 ADL,CBR,186144,2024,BITRE Australia
@@ -444,6 +445,7 @@ AEX,SAL,5997,2024,US DOT T-100 International
 AEX,SAP,18711,2024,US DOT T-100 International
 AEY,LGW,11135,2024,Eurostat avia_par_is
 AEY,RKV,166294,2024,Eurostat avia_par_is
+AFL,CGB,43311,2024,ANAC Brazil
 AGA,BVA,74217,2024,Eurostat avia_par_fr
 AGA,CRL,97183,2024,Eurostat avia_par_be
 AGA,FKB,31657,2024,Eurostat avia_par_de
@@ -697,7 +699,7 @@ AJU,SSA,27209,2024,ANAC Brazil
 AJU,VCP,81978,2024,ANAC Brazil
 AKL,BHE,218022,2016,Estimate from Infometrics New Zealand national total
 AKL,CHC,3125568,2016,Estimate from Infometrics New Zealand national total
-AKL,CHT,188170,2016,Estimate from Infometrics New Zealand national total
+AKL,CHT,5000,2026,Guess from the size of the island
 AKL,DFW,62686,2024,US DOT T-100 International
 AKL,DUD,221046,2016,Estimate from Infometrics New Zealand national total
 AKL,GIS,112166,2016,Estimate from Infometrics New Zealand national total
@@ -729,6 +731,8 @@ AKL,WLG,2700000,2016,Statista
 AKL,WRE,40180,2016,Estimate from Infometrics New Zealand national total
 AKL,WSZ,24890,2016,Estimate from Infometrics New Zealand national total
 AKL,ZQN,47853,2016,Estimate from Infometrics New Zealand national total
+AKN,ANC,51680,2025,US BTS via Wikipedia
+AKN,DLG,2080,2025,US BTS via Wikipedia
 ALA,AYT,300822,2024,Eurostat avia_par_tr
 ALA,BJV,23420,2023,Eurostat avia_par_tr
 ALA,DEL,233008,2024,DGCA India
@@ -1235,19 +1239,26 @@ AMS,YYZ,548808,2024,Eurostat avia_par_nl
 AMS,ZAG,234086,2024,Eurostat avia_par_nl
 AMS,ZRH,816734,2024,Eurostat avia_par_nl
 AMS,ZTH,199553,2024,Eurostat avia_par_el
+ANC,ANI,5660,2026,US BTS via Wikipedia
+ANC,BET,144000,2022,US BTS via Wikipedia
 ANC,DEN,218938,2026,US BTS via Wikipedia
 ANC,DFW,140484,2026,US BTS via Wikipedia
+ANC,DLG,46880,2025,US BTS via Wikipedia
 ANC,FAI,356330,2026,US BTS via Wikipedia
 ANC,FRA,26941,2024,US DOT T-100 International
 ANC,JNU,218634,2026,US BTS via Wikipedia
 ANC,KTN,28420,2026,US BTS via Wikipedia
+ANC,MCG,4880,2013,US BTS via Wikipedia
+ANC,OME,85460,2025,US BTS via Wikipedia
 ANC,ORD,226578,2026,US BTS via Wikipedia
 ANC,OTZ,66820,2026,US BTS via Wikipedia
 ANC,PDX,419468,2026,US BTS via Wikipedia
 ANC,PSG,7020,2026,US BTS via Wikipedia
+ANC,SCC,49040,2022,US BTS via Wikipedia
 ANC,SEA,1688360,2026,US BTS via Wikipedia
 ANC,SIT,35300,2026,US BTS via Wikipedia
 ANC,WRG,5020,2026,US BTS via Wikipedia
+ANC,YAK,7700,2020,US BTS via Wikipedia
 ANC,YVR,30360,2024,US DOT T-100 International
 ANC,YZF,1447,2024,US DOT T-100 International
 ANF,CLO,57218,2024,Aerocivil Colombia
@@ -1363,6 +1374,8 @@ AQP,TPP,21046,2024,Estimate from CORPAC Peru national total
 AQP,TRU,60399,2024,Estimate from CORPAC Peru national total
 AQP,TYL,24660,2024,Estimate from CORPAC Peru national total
 AQP,YMS,4987,2024,Estimate from CORPAC Peru national total
+ARC,FAI,2600,2015,US BTS via Wikipedia
+ARD,KOE,41007,2024,Airport total via Wikipedia
 ARI,SCL,637369,2023,JAC Chile via Wikipedia
 ARN,ATH,172168,2024,Eurostat avia_par_el
 ARN,AYT,148031,2024,Eurostat avia_par_se
@@ -1748,6 +1761,7 @@ ATQ,PNQ,115584,2024,DGCA India
 ATQ,SHJ,192725,2024,DGCA India
 ATQ,SIN,131116,2024,DGCA India
 ATQ,SXR,147904,2024,DGCA India
+ATT,BET,3520,2023,US BTS via Wikipedia
 AUA,BAQ,6408,2024,Aerocivil Colombia
 AUA,BGA,2018,2024,Aerocivil Colombia
 AUA,BOG,187300,2024,Aerocivil Colombia
@@ -2784,6 +2798,11 @@ BES,PMO,17978,2024,Eurostat avia_par_fr
 BES,SEN,20268,2019,Eurostat avia_par_uk
 BES,TLN,38966,2024,Eurostat avia_par_fr
 BES,TLS,22967,2024,Eurostat avia_par_fr
+BET,EMK,9440,2022,US BTS via Wikipedia
+BET,KKI,5120,2015,US BTS via Wikipedia
+BET,KWN,8240,2022,US BTS via Wikipedia
+BET,MOU,6000,2011,US BTS via Wikipedia
+BET,VAK,9740,2015,US BTS via Wikipedia
 BEY,CDG,303412,2024,Eurostat avia_par_fr
 BEY,DLM,40243,2023,Eurostat avia_par_tr
 BEY,DUS,75601,2024,Eurostat avia_par_de
@@ -6110,7 +6129,7 @@ CGY,USU,1417,2024,Estimate from CAB Philippines national total
 CGY,VRC,6150,2024,Estimate from CAB Philippines national total
 CGY,WNP,14454,2024,Estimate from CAB Philippines national total
 CGY,ZAM,23631,2024,Estimate from CAB Philippines national total
-CHC,CHT,143903,2016,Estimate from Infometrics New Zealand national total
+CHC,CHT,5000,2026,Guess from the size of the island
 CHC,DUD,102689,2016,Estimate from Infometrics New Zealand national total
 CHC,GIS,58559,2016,Estimate from Infometrics New Zealand national total
 CHC,HKK,5414,2016,Estimate from Infometrics New Zealand national total
@@ -6222,10 +6241,7 @@ CHS,SNA,17579,2024,US DOT airfare report 1a
 CHS,SWF,13217,2024,US DOT airfare report 1a
 CHS,TPA,75613,2024,US DOT airfare report 1a
 CHS,YYZ,20077,2024,US DOT T-100 International
-CHT,DUD,36054,2016,Estimate from Infometrics New Zealand national total
-CHT,NPE,35151,2016,Estimate from Infometrics New Zealand national total
-CHT,PMR,35274,2016,Estimate from Infometrics New Zealand national total
-CHT,WLG,60157,2016,Estimate from Infometrics New Zealand national total
+CHT,WLG,5000,2026,Guess from the size of the island
 CIA,CLJ,45015,2024,Eurostat avia_par_ro
 CIA,CRL,180128,2024,Eurostat avia_par_be
 CIA,EDI,100969,2024,Eurostat avia_par_it
@@ -8013,6 +8029,7 @@ DJJ,KOE,2111,2024,Estimate from BPS Indonesia national total
 DJJ,LOP,3900,2024,Estimate from BPS Indonesia national total
 DJJ,LUV,22902,2024,Estimate from BPS Indonesia national total
 DJJ,MDC,4218,2024,Estimate from BPS Indonesia national total
+DJJ,MKQ,175857,2024,Airport total via Wikipedia (split is a guess)
 DJJ,MLG,1547,2024,Estimate from BPS Indonesia national total
 DJJ,NBX,21931,2024,Estimate from BPS Indonesia national total
 DJJ,PDG,6820,2024,Estimate from BPS Indonesia national total
@@ -8028,7 +8045,9 @@ DJJ,SUB,36393,2024,Estimate from BPS Indonesia national total
 DJJ,TIM,10515,2024,Estimate from BPS Indonesia national total
 DJJ,TKG,5185,2024,Estimate from BPS Indonesia national total
 DJJ,UPG,15586,2024,Estimate from BPS Indonesia national total
+DJJ,WMX,342927,2024,Airport total via Wikipedia
 DJJ,YIA,39099,2024,Estimate from BPS Indonesia national total
+DLG,KGK,1540,2025,US BTS via Wikipedia
 DLI,HAN,195647,2024,Estimate from GSO Vietnam national total
 DLI,HPH,22799,2024,Estimate from GSO Vietnam national total
 DLI,HUI,11243,2024,Estimate from GSO Vietnam national total
@@ -9010,6 +9029,7 @@ EMA,VLC,40811,2019,Eurostat avia_par_uk
 EMA,WMI,43012,2019,Eurostat avia_par_uk
 EMA,WRO,74358,2019,Eurostat avia_par_uk
 EMA,ZTH,65945,2019,Eurostat avia_par_uk
+EMK,SXP,2000,2011,US BTS via Wikipedia
 ENE,HLP,2926,2024,Estimate from BPS Indonesia national total
 ENE,KNO,8911,2024,Estimate from BPS Indonesia national total
 ENE,PDG,1419,2024,Estimate from BPS Indonesia national total
@@ -9267,6 +9287,7 @@ EZE,YYZ,37123,2024,ANAC Brazil
 EZE,ZRH,13803,2024,ANAC Brazil
 EZS,IST,268693,2024,Eurostat avia_par_tr
 EZS,SAW,353306,2024,Eurostat avia_par_tr
+FAI,HUS,1780,2024,US BTS via Wikipedia
 FAO,FKB,47296,2023,Eurostat avia_par_pt
 FAO,FMM,42426,2024,Eurostat avia_par_pt
 FAO,FRA,184876,2024,Eurostat avia_par_pt
@@ -9613,6 +9634,8 @@ FLR,PRG,23157,2024,Eurostat avia_par_it
 FLR,TIA,25262,2023,Eurostat avia_par_it
 FLR,VIE,92471,2024,Eurostat avia_par_it
 FLR,ZRH,214903,2024,Eurostat avia_par_it
+FLS,LST,9715,2025,Airport total via Wikipedia (split is a guess)
+FLS,MEB,9714,2025,Airport total via Wikipedia (split is a guess)
 FLW,HOR,28746,2024,Eurostat avia_par_pt
 FLW,PDL,64414,2024,Eurostat avia_par_pt
 FLW,TER,15733,2024,Eurostat avia_par_pt
@@ -9931,6 +9954,7 @@ FUK,GUM,29947,2024,US DOT T-100 International
 FUK,HND,8647386,2024,MLIT Japan via Wikipedia
 FUK,HNL,63161,2024,US DOT T-100 International
 FUK,OKA,2061207,2023,MLIT Japan
+FUK,TSJ,212665,2015,Airport total via Wikipedia (split is a guess)
 GAU,HYD,223725,2024,DGCA India
 GAU,IMF,513694,2024,DGCA India
 GAU,IXA,270249,2024,DGCA India
@@ -10554,6 +10578,7 @@ GZT,STR,24967,2024,Eurostat avia_par_tr
 GZT,TZX,32049,2024,Eurostat avia_par_tr
 HAA,HFT,20687,2019,Statistics Norway 08509
 HAA,TOS,21152,2019,Eurostat avia_par_no
+HAC,HND,180257,2015,Airport total via Wikipedia
 HAJ,HER,139861,2024,Eurostat avia_par_el
 HAJ,HRG,233148,2024,Eurostat avia_par_de
 HAJ,IST,232958,2024,Eurostat avia_par_de
@@ -11012,6 +11037,7 @@ HNL,YVR,318631,2024,US DOT T-100 International
 HNL,YYC,52970,2024,US DOT T-100 International
 HNL,YYZ,21177,2024,US DOT T-100 International
 HNS,JNU,12940,2026,US BTS via Wikipedia
+HNS,SGY,1740,2015,US BTS via Wikipedia
 HOF,JED,646554,2024,Estimate from GACA Saudi Arabia national total
 HOF,KMC,26702,2024,Estimate from GACA Saudi Arabia national total
 HOF,MED,279925,2024,Estimate from GACA Saudi Arabia national total
@@ -12164,8 +12190,10 @@ JNB,ZRH,165169,2024,Eurostat avia_par_ch
 JNU,KTN,34120,2026,US BTS via Wikipedia
 JNU,PSG,19760,2026,US BTS via Wikipedia
 JNU,SEA,379420,2026,US BTS via Wikipedia
+JNU,SGY,14140,2015,US BTS via Wikipedia
 JNU,SIT,51840,2026,US BTS via Wikipedia
 JNU,WRG,6700,2026,US BTS via Wikipedia
+JNU,YAK,5940,2020,US BTS via Wikipedia
 JOG,KDI,2395,2024,Estimate from BPS Indonesia national total
 JOG,KNO,107748,2024,Estimate from BPS Indonesia national total
 JOG,KOE,4508,2024,Estimate from BPS Indonesia national total
@@ -12647,6 +12675,7 @@ KSU,OSL,185802,2019,Eurostat avia_par_no
 KSU,TRD,6765,2019,Statistics Norway 08509
 KSY,SAW,269247,2024,Eurostat avia_par_tr
 KTA,PER,608586,2024,BITRE Australia
+KTD,OKA,17208,2015,Airport total via Wikipedia
 KTG,SUB,2370,2024,Estimate from BPS Indonesia national total
 KTG,YIA,2539,2024,Estimate from BPS Indonesia national total
 KTM,LUA,8334,2024,Estimate from CAAN Nepal national total
@@ -12773,6 +12802,7 @@ KWI,TZX,111454,2024,Eurostat avia_par_tr
 KWY,NBO,2963,2025,Estimate from ACI Africa national total
 KYA,MED,35682,2024,Eurostat avia_par_tr
 KYA,SAW,373117,2024,Eurostat avia_par_tr
+KZS,RHO,5434,2018,Airport total via Wikipedia
 LAD,LIS,464375,2024,Eurostat avia_par_pt
 LAN,MBJ,2234,2024,US DOT T-100 International
 LAN,PUJ,5799,2024,US DOT T-100 International
@@ -13043,6 +13073,7 @@ LDE,NAP,19630,2024,Eurostat avia_par_fr
 LDE,ORY,173442,2024,Eurostat avia_par_fr
 LDE,PMO,17606,2024,Eurostat avia_par_fr
 LDE,STN,81486,2024,Eurostat avia_par_fr
+LDH,SYD,30623,2025,Airport total via Wikipedia
 LDU,LGK,11719,2024,Estimate from MAVCOM Malaysia national total
 LDU,MUR,1303,2024,Estimate from MAVCOM Malaysia national total
 LDU,MYY,4052,2024,Estimate from MAVCOM Malaysia national total
@@ -13073,6 +13104,7 @@ LEJ,STR,59117,2019,Eurostat avia_par_de
 LEJ,TFS,72135,2024,Eurostat avia_par_de
 LEJ,VAR,30876,2024,Eurostat avia_par_de
 LEJ,VIE,57006,2024,Eurostat avia_par_de
+LET,LPD,3205,2024,Aerocivil Colombia
 LET,MDE,24587,2024,Aerocivil Colombia
 LET,PEI,11061,2024,Aerocivil Colombia
 LET,SMR,2023,2024,Aerocivil Colombia
@@ -13743,6 +13775,8 @@ LWY,SZB,4705,2024,Estimate from MAVCOM Malaysia national total
 LWY,TGG,2112,2024,Estimate from MAVCOM Malaysia national total
 LXR,MAD,84154,2023,Eurostat avia_par_es
 LXS,SKG,21106,2024,Eurostat avia_par_el
+LYR,OSL,116415,2019,Eurostat avia_par_no
+LYR,TOS,55589,2019,Eurostat avia_par_no
 LYS,MAD,270206,2024,Eurostat avia_par_es
 LYS,MAH,55206,2024,Eurostat avia_par_es
 LYS,MIR,114925,2024,Eurostat avia_par_fr
@@ -13772,6 +13806,7 @@ LYS,TUN,296773,2024,Eurostat avia_par_fr
 LYS,VCE,124239,2024,Eurostat avia_par_it
 LYS,VIE,71089,2023,Eurostat avia_par_fr
 LYS,YUL,173957,2024,Eurostat avia_par_fr
+LZN,TSA,252172,2025,CAA Taiwan via Wikipedia
 MAA,MCT,180408,2024,DGCA India
 MAA,MRU,12488,2024,DGCA India
 MAA,PAT,104792,2024,DGCA India
@@ -14400,6 +14435,7 @@ MKE,TPA,129906,2024,US DOT airfare report 1a
 MKM,PEN,4243,2024,Estimate from MAVCOM Malaysia national total
 MKM,SZB,4968,2024,Estimate from MAVCOM Malaysia national total
 MKM,TGG,2225,2024,Estimate from MAVCOM Malaysia national total
+MKQ,UPG,175857,2024,Airport total via Wikipedia (split is a guess)
 MKW,PLM,1540,2024,Estimate from BPS Indonesia national total
 MKW,SOQ,11588,2024,Estimate from BPS Indonesia national total
 MKW,SUB,6826,2024,Estimate from BPS Indonesia national total
@@ -14460,6 +14496,7 @@ MLM,TIJ,469020,2024,AFAC Mexico via Wikipedia
 MLM,ZIH,16198,2024,AFAC Mexico via Wikipedia
 MLN,SVQ,20476,2024,Eurostat avia_par_es
 MLX,SAW,294692,2024,Eurostat avia_par_tr
+MMD,OKA,42444,2015,Airport total via Wikipedia
 MMX,OHD,23262,2023,Eurostat avia_par_se
 MMX,OTP,34682,2023,Eurostat avia_par_se
 MMX,PMI,21098,2024,Eurostat avia_par_se
@@ -14496,6 +14533,7 @@ MOF,PLM,1484,2024,Estimate from BPS Indonesia national total
 MOF,SUB,5487,2024,Estimate from BPS Indonesia national total
 MOF,UPG,2203,2024,Estimate from BPS Indonesia national total
 MOF,YIA,5945,2024,Estimate from BPS Indonesia national total
+MOH,UPG,214069,2024,Airport total via Wikipedia
 MOL,OSL,354012,2019,Eurostat avia_par_no
 MPH,SFS,2310,2024,Estimate from CAB Philippines national total
 MPH,TAC,1707,2024,Estimate from CAB Philippines national total
@@ -14875,6 +14913,7 @@ NDC,PNQ,13376,2024,DGCA India
 NDR,NRN,60608,2024,Eurostat avia_par_de
 NDR,RTM,44991,2024,Eurostat avia_par_nl
 NEV,STT,3921,2024,US DOT T-100 International
+NGS,TSJ,37529,2015,Airport total via Wikipedia (split is a guess)
 NKT,SAW,71270,2024,Eurostat avia_par_tr
 NNT,UTH,2389,2024,Estimate from CAAT Thailand national total
 NNT,UTP,3142,2024,Estimate from CAAT Thailand national total
@@ -15084,6 +15123,7 @@ OMA,SFO,61967,2024,US DOT airfare report 1a
 OMA,SJC,17329,2024,US DOT airfare report 1a
 OMA,SNA,29391,2024,US DOT airfare report 1a
 OMA,TPA,60269,2024,US DOT airfare report 1a
+OME,SMK,3140,2025,US BTS via Wikipedia
 OMR,OTP,81840,2024,Eurostat avia_par_ro
 OMR,WAW,10915,2024,Eurostat avia_par_ro
 ONT,ORD,63267,2024,US DOT airfare report 1a
@@ -15761,6 +15801,7 @@ PPS,TUG,2513,2024,Estimate from CAB Philippines national total
 PPS,VRC,1751,2024,Estimate from CAB Philippines national total
 PPS,WNP,4048,2024,Estimate from CAB Philippines national total
 PPS,ZAM,7392,2024,Estimate from CAB Philippines national total
+PPT,RGI,133564,2025,Airport total via aeroports-voyages.fr
 PPT,SEA,53613,2024,US DOT T-100 International
 PPT,SFO,147658,2024,US DOT T-100 International
 PQC,PXU,4277,2024,Estimate from GSO Vietnam national total
@@ -16169,6 +16210,7 @@ SEA,SNA,724644,2024,US DOT airfare report 1a
 SEA,TPA,238299,2024,US DOT airfare report 1a
 SEA,TPE,433653,2024,US DOT T-100 International
 SEA,WRG,9140,2026,US BTS via Wikipedia
+SEA,YAK,6420,2020,US BTS via Wikipedia
 SEA,YEG,77379,2024,US DOT T-100 International
 SEA,YLW,13107,2024,US DOT T-100 International
 SEA,YUL,37769,2024,US DOT T-100 International

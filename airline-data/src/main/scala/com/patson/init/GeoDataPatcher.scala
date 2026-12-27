@@ -23,6 +23,7 @@ object GeoDataPatcher extends App {
     var cities = Await.result(getCityFuture, Duration.Inf)
     println("FROM " + cities.length)
     cities = cities ++ AdditionalLoader.loadAdditionalCities(incomeInfo)
+    val airportTowns = AdditionalLoader.loadAirportTowns(incomeInfo)
     println("TO " + cities.length)
     
     //cities.foreach(println)
@@ -31,12 +32,12 @@ object GeoDataPatcher extends App {
     try {
 //      AirportSource.deleteAllAirports()
       CitySource.deleteAllCitites()
-      CitySource.saveCities(cities)
+      CitySource.saveCities(cities ++ airportTowns.values)
     } catch {
       case e : Throwable => e.printStackTrace()
     }
     
-    val airports = GeoDataGenerator.buildAirportData(GeoDataGenerator.getAirport(), GeoDataGenerator.getRunway(), cities)
+    val airports = GeoDataGenerator.buildAirportData(GeoDataGenerator.getAirport(), GeoDataGenerator.getRunway(), cities, airportTowns)
 
     GeoDataGenerator.buildCountryData(airports)
 

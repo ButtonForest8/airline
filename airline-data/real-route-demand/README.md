@@ -45,8 +45,11 @@ Left alone on purpose, as real data only raises demand.
 ## Domestic demand is probably too low
 
 - Uzbekistan: game 650. Airports count 2.5 million domestic passengers a year, so a third is about 4,000.
-- Most of Alaska and northern Canada, Svalbard, and parts of Indonesia and the Pacific: airports with population 0 in the game get no
-  demand, with or without data. 97 airports in Canada, 47 in the US.
+- Northern Canada, most of French Polynesia and Papua New Guinea, and small villages in Alaska: these airports had population 0 until
+  2026-12-27, when they got the towns in [airport-towns.csv](../airport-towns.csv). 45 routes to such airports have real data (Svalbard, larger
+  places in Alaska, a few elsewhere), the others only have the formula. Canada publishes no passengers by route or small airport.
+- Remote towns get the "isolated town" bonus of the formula, only to their nearest hubs (1, plus 1 for every 300 people) and at most 5% of the
+  people per hub, week and passenger type. That gives them about as many trips per person as real places in Alaska, at a third.
 - Routes of 50 km or less get no demand.
 - Small airports missing from the game or without data in Sweden, Finland, Denmark, India and Colombia.
 
@@ -65,8 +68,17 @@ Left alone on purpose, as real data only raises demand.
 - Routes with a source starting with "Estimate from" only have a real national total (Indonesia, Vietnam, Malaysia, Philippines, Saudi Arabia,
   South Africa, Kenya, Ethiopia, Nepal, New Zealand, Peru, Bolivia, part of Thailand). In countries with known routes, the same method put a
   bit under half of the traffic on the right route. Greenland is estimated from airport totals.
+- The "gateway" bonus of the formula gave every main airport of a country trips to almost 250 others, also those of an island with 120 people. Below
+  about 16,000 people it now only goes to the partners where it is highest (1, plus the square of the population in thousands), and at most 5% of
+  the people per partner, week and passenger type. Norfolk Island and Christmas Island now get close to a third of their real traffic. Islands with
+  5,000 to 40,000 people, mostly in the Caribbean, probably still get more than that (not checked against real figures): Sint Maarten, with 16,100
+  people, has 12,593 trips a week, Saint Kitts 11,605, Antigua 12,594 and the British Virgin Islands 8,984. Left alone on purpose, as they
+  have a lot of tourism. To lower them, change `getPartnerCount` in `GatewayAirportFeature`.
+- Chatham Islands has a guess of 15,000 passengers a year. The estimate from the New Zealand national total gave it 500,000, for 300 people.
+- Routes with a source starting with "Airport total" have all passengers of a small airport on its only or main route. Where it says that the split
+  is a guess, they are divided over two routes. Japan's are from 2015.
 - The New Zealand total is from 2016. Norway, and some other European routes, are from 2019.
-- Mexico, Japan, Taiwan, Chile, Ecuador, Mongolia, Hawaii and Alaska, and the busiest Thai routes come from tables on Wikipedia.
+- Mexico, Japan, Taiwan, Chile, Ecuador, Mongolia, Hawaii and Alaska (some routes there are from 2011 to 2015), and the busiest Thai routes come from tables on Wikipedia.
 
 ## International demand
 

@@ -1,5 +1,6 @@
 package com.patson
 
+import com.patson.data.AirportSource
 import com.patson.model.{PassengerType, _}
 import org.scalatest.{Matchers, WordSpecLike}
  
@@ -61,9 +62,60 @@ class DemandGeneratorSpec extends WordSpecLike with Matchers {
       }
       routes.map(route => Set(route(0), route(1))).distinct.size shouldBe routes.size
     }
+    "cover Longyearbyen".in {
+      val longyearbyen = airport("LYR", "NO", 78.25, 15.47, 2417, 10)
+      totalDemand(oslo, longyearbyen).should(be >= 200 and be <= 260)
+      totalDemand(tromso, longyearbyen).should(be >= 130 and be <= 170)
+    }
     "leave routes without data alone".in {
       val unlisted = airport("XXX", "NO", 69.68, 18.92, 48589, 4)
       totalDemand(oslo, unlisted).should(be < 50)
+    }
+  }
+
+  "isolated towns".must {
+    def town(population : Long) = {
+      val result = Airport("ZZZ", "", "", 56.54, -79.25, "CA", "", "NA", size = 2, baseIncome = 50235, basePopulation = population, 0, id = 1) //where Sanikiluaq is
+      result.initFeatures(List(AirportFeature(AirportFeatureType.ISOLATED_TOWN, 3)))
+      result
+    }
+    lazy val hubs = AirportSource.loadAllAirports().filter(_.basePopulation >= IsolatedTownFeature.HUB_MIN_POP)
+    def trips(from : Airport) = hubs.map(to => PassengerType.values.toList.map(DemandGenerator.computeDemandBetweenAirports(from, to, 0, _).total).sum)
+
+    "only get as many trips as they have people for".in {
+      trips(town(1000)).sum.should(be >= 50 and be <= 250)
+      trips(town(100)).sum.should(be >= 5 and be <= 20)
+      trips(town(1000)).count(_ > 0) should be <= 4
+    }
+    "get more trips to more hubs when they are bigger".in {
+      trips(town(6000)).sum should be > trips(town(1000)).sum * 3
+      trips(town(6000)).count(_ > 0) should be > 15
+    }
+  }
+
+  "small gateway airports".must {
+    lazy val gateways = AirportSource.loadAllAirports(loadFeatures = true).filter(airport => airport.basePopulation > 0 && GatewayAirportFeature.isGateway(airport))
+    def island(population : Long) = { //where Norfolk Island is
+      val result = Airport("ZZZ", "", "", -29.04, 167.94, "NF", "", "OC", size = 2, baseIncome = 50235, basePopulation = population, 0, id = -1)
+      result.initFeatures(List(AirportFeature(AirportFeatureType.GATEWAY_AIRPORT, 0)))
+      result
+    }
+    def trips(from : Airport, to : Airport) = List(PassengerType.BUSINESS, PassengerType.TOURIST).map(DemandGenerator.computeDemandBetweenAirports(from, to, 0, _).total).sum
+    def bonusTrips(population : Long) = gateways.filter(_.iata != "NLK").map(gateway => trips(island(population), gateway))
+
+    "only get as many trips as they have people for".in {
+      bonusTrips(900).sum.should(be >= 30 and be <= 200)
+      bonusTrips(900).count(_ > 0) shouldBe 1
+      bonusTrips(100).sum.should(be >= 5 and be <= 20)
+    }
+    "get the same trips in both directions".in {
+      gateways.filter(_.iata != "NLK").map(gateway => trips(gateway, island(900))).sum.should(be >= 30 and be <= 200)
+    }
+    "keep all partners when they are bigger".in {
+      GatewayAirportFeature.getPartnerCount(900) shouldBe 1
+      GatewayAirportFeature.getPartnerCount(16000) should be >= gateways.size
+      GatewayAirportFeature.getPartnerCount(20000000) should be >= gateways.size
+      bonusTrips(20000).sum should be > bonusTrips(900).sum * 10
     }
   }
 

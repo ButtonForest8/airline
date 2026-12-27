@@ -45,17 +45,18 @@ object GeoDataGenerator extends App {
 
     var cities = Await.result(getCityFuture, Duration.Inf)
     cities = cities ++ AdditionalLoader.loadAdditionalCities(incomeInfo)
+    val airportTowns = AdditionalLoader.loadAirportTowns(incomeInfo)
 
     //make sure cities are saved first as we need the id for airport info
     try {
       //      AirportSource.deleteAllAirports()
       CitySource.deleteAllCitites()
-      CitySource.saveCities(cities)
+      CitySource.saveCities(cities ++ airportTowns.values)
     } catch {
       case e : Throwable => e.printStackTrace()
     }
 
-    val airports = buildAirportData(getAirport(), getRunway(), cities)
+    val airports = buildAirportData(getAirport(), getRunway(), cities, airportTowns)
 
     AirportAnimationPatcher.patchAirportAnimations()
 
@@ -244,7 +245,7 @@ object GeoDataGenerator extends App {
     collection.immutable.HashMap() ++ incomeMap
   }
 
-  def buildAirportData(airportFuture : Future[List[CsvAirport]], runwayFuture : Future[Map[Int, List[Runway]]], citites : List[City]) : List[Airport] = {
+  def buildAirportData(airportFuture : Future[List[CsvAirport]], runwayFuture : Future[Map[Int, List[Runway]]], citites : List[City], airportTowns : Map[String, City]) : List[Airport] = {
     val combinedFuture = Future.sequence(Seq(airportFuture, runwayFuture))
     val results = Await.result(combinedFuture, Duration.Inf)
 
@@ -254,7 +255,7 @@ object GeoDataGenerator extends App {
     println(rawAirportResult.size + " airports")
     println(runwayResult.size + " solid runways")
     println(citites.size + " cities")
-    val airportsWithCities = generateAirportData(rawAirportResult, runwayResult, citites)
+    val airportsWithCities = generateAirportData(rawAirportResult, runwayResult, citites, airportTowns)
 
     //Meta.resetDatabase
 
@@ -270,7 +271,7 @@ object GeoDataGenerator extends App {
 
 
 
-  def generateAirportData(rawAirportResult : List[CsvAirport], runwayResult : Map[Int, List[Runway]], cities : List[City]) : List[(Airport, List[(City, Double)])] = {
+  def generateAirportData(rawAirportResult : List[CsvAirport], runwayResult : Map[Int, List[Runway]], cities : List[City], airportTowns : Map[String, City]) : List[(Airport, List[(City, Double)])] = {
     //keyed by object identity (not case class equality) since Airport carries mutable vars that change during this method
     val citiesServedByAirport = new java.util.IdentityHashMap[Airport, ListBuffer[(City, Double)]]()
     def addCityServed(airport : Airport, city : City, share : Double) : Unit = {
@@ -356,7 +357,9 @@ object GeoDataGenerator extends App {
     }
 
     val airports = airportResult.map { airport =>
-      val citiesServed : List[(City, Double)] = Option(citiesServedByAirport.get(airport)).map(_.toList).getOrElse(List.empty)
+      val citiesInRange : List[(City, Double)] = Option(citiesServedByAirport.get(airport)).map(_.toList).getOrElse(List.empty)
+      //without any people there is no demand at all, so such an airport gets the town it is there for
+      val citiesServed = if (citiesInRange.exists { case (city, share) => (city.population * share).toLong > 0 }) citiesInRange else airportTowns.get(airport.iata).map((_, 1.0)).toList
       val power = citiesServed.foldLeft(0.toLong) {
         case (foldLong, Tuple2(city, weight)) => foldLong + (city.population.toLong * weight).toLong * city.income
       }

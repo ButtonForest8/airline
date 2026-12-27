@@ -741,6 +741,40 @@ object AirportSource {
     }
   }
 
+  /**
+    * Saves only the population, income and cities of the airports. The cities have to be saved already
+    */
+  def updateAirportPopulations(airportsWithCities : List[(Airport, List[(City, Double)])]) = {
+    val connection = Meta.getConnection()
+    try {
+      connection.setAutoCommit(false)
+      val airportStatement = connection.prepareStatement("UPDATE " + AIRPORT_TABLE + " SET income = ?, population = ? WHERE id = ?")
+      val purgeStatement = connection.prepareStatement("DELETE FROM " + AIRPORT_CITY_SHARE_TABLE + " WHERE airport = ?")
+      val cityStatement = connection.prepareStatement("INSERT INTO " + AIRPORT_CITY_SHARE_TABLE + "(airport, city, share) VALUES(?,?,?)")
+      airportsWithCities.foreach { case (airport, citiesServed) =>
+        airportStatement.setInt(1, airport.baseIncome)
+        airportStatement.setLong(2, airport.basePopulation)
+        airportStatement.setInt(3, airport.id)
+        airportStatement.executeUpdate()
+        purgeStatement.setInt(1, airport.id)
+        purgeStatement.executeUpdate()
+        citiesServed.foreach { case (city, share) =>
+          cityStatement.setInt(1, airport.id)
+          cityStatement.setInt(2, city.id)
+          cityStatement.setDouble(3, share)
+          cityStatement.executeUpdate()
+        }
+      }
+      airportStatement.close()
+      purgeStatement.close()
+      cityStatement.close()
+      connection.commit()
+      airportsWithCities.foreach { case (airport, _) => AirportCache.invalidateAirport(airport.id) }
+    } finally {
+      connection.close()
+    }
+  }
+
   def updateAirports(airportsWithCities : List[(Airport, List[(City, Double)])]) = {
     Class.forName(DB_DRIVER);
     val connection = Meta.getConnection()

@@ -74,6 +74,23 @@ object AdditionalLoader {
     additionalCities.toList.foreach(println)
     additionalCities.toList
   }
+
+  /**
+    * Towns of airports that no city in the other files belongs to, by the IATA code of the airport
+    */
+  def loadAirportTowns(incomeInfo : Map[String, Int]) : Map[String, City] = {
+    val source = scala.io.Source.fromFile("airport-towns.csv", "UTF-8")
+    try {
+      source.getLines().filter(line => !line.startsWith("#") && !line.trim.isEmpty).map { line =>
+        val tokens = line.trim.split(",(?=([^\"]*\"[^\"]*\")*[^\"]*$)", -1).map(_.stripPrefix("\"").stripSuffix("\""))
+        val countryCode = tokens(4)
+        val town = City(name = tokens(1), latitude = tokens(2).toDouble, longitude = tokens(3).toDouble, countryCode = countryCode, population = tokens(5).toInt, income = incomeInfo.getOrElse(countryCode, Country.DEFAULT_UNKNOWN_INCOME))
+        (tokens(0), town)
+      }.toMap
+    } finally {
+      source.close()
+    }
+  }
   
 //  def getAirport() : Future[List[Airport]]= {
 //    val airportSource = Source(scala.io.Source.fromFile("airports.csv").getLines())

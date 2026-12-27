@@ -43,16 +43,17 @@ object AirportGeoPatcher extends App {
 
     var cities = Await.result(getCityFuture, Duration.Inf)
     cities = cities ++ AdditionalLoader.loadAdditionalCities(incomeInfo)
+    val airportTowns = AdditionalLoader.loadAirportTowns(incomeInfo)
     //make sure cities are saved first as we need the id for airport info
     try {
       //      AirportSource.deleteAllAirports()
       CitySource.deleteAllCitites()
-      CitySource.saveCities(cities)
+      CitySource.saveCities(cities ++ airportTowns.values)
     } catch {
       case e : Throwable => e.printStackTrace()
     }
 
-    val computedAirports = GeoDataGenerator.generateAirportData(csvAirports, runways, cities)
+    val computedAirports = GeoDataGenerator.generateAirportData(csvAirports, runways, cities, airportTowns)
 
     val newAirports = computedAirports.filter(_._1.id == 0)
     val updatingAirports = computedAirports.filter(_._1.id > 0)
